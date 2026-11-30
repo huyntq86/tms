@@ -9,6 +9,8 @@
 {% if it.kind == 'bool' %}<input type="hidden" name="{{ it.key }}" value="off"><input type="checkbox" name="{{ it.key }}" {{ 'checked' if it.value }} style="width:auto" {{ 'disabled' if not has_perm(P.SETTINGS) }}>
 {% elif it.kind == 'choice' %}<select name="{{ it.key }}">{% for c in it.choices %}<option value="{{ c }}" {{ 'selected' if it.value == c }}>{{ c }}</option>{% endfor %}</select>
 {% elif it.kind == 'list' %}<input name="{{ it.key }}" value="{{ it.value|join(', ') }}">
+{% elif it.kind == 'brackets' %}<textarea name="{{ it.key }}" rows="4" class="mono" placeholder="5000000, 5&#10;10000000, 10&#10;0, 35">{% for a, b in it.value %}{{ a }}, {{ b }}
+{% endfor %}</textarea><br><span class="muted">Mỗi dòng: mức thu nhập tính thuế trên của bậc, thuế suất %. Bậc cuối ghi mức trên = 0.</span><br>
 {% elif it.kind == 'json' %}<textarea name="{{ it.key }}" rows="3" class="mono">{{ it.value|tojson }}</textarea>
 {% else %}<input name="{{ it.key }}" value="{{ it.value }}">{% endif %}
 <span class="muted">mặc định: {{ it.default|tojson }}</span></td></tr>{% endfor %}</table></div>{% endfor %}

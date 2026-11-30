@@ -41,11 +41,15 @@ def _validate_driver_refs(team_id, user_id, driver_id=None):
             raise Conflict("Tài khoản đã liên kết với tài xế khác", field_errors={"user_id": ["Đã liên kết"]})
 
 
+EXTRA_FIELDS = ("id_number", "bank_name", "bank_account", "bank_holder")
+
+
 def create_driver(driver_code: str, full_name: str, phone: str | None = None, team_id: int | None = None,
-                  user_id: int | None = None) -> Driver:
+                  user_id: int | None = None, **extra) -> Driver:
     _validate_driver_refs(team_id, user_id)
     d = Driver(driver_code=driver_code.strip().upper(), full_name=full_name.strip(), phone=phone,
-               team_id=team_id, user_id=user_id, status=DriverStatus.ACTIVE)
+               team_id=team_id, user_id=user_id, status=DriverStatus.ACTIVE,
+               **{k: extra[k] for k in EXTRA_FIELDS if k in extra})
     db.session.add(d)
     try:
         db.session.flush()
@@ -64,7 +68,7 @@ def update_driver(driver_id: int, **fields) -> Driver:
         _validate_driver_refs(fields.get("team_id", d.team_id), fields.get("user_id", d.user_id), d.id)
     if "status" in fields and fields["status"] not in (DriverStatus.ACTIVE, DriverStatus.INACTIVE):
         raise Unprocessable("Trạng thái không hợp lệ")
-    for k in ("full_name", "phone", "team_id", "user_id", "status"):
+    for k in ("full_name", "phone", "team_id", "user_id", "status", *EXTRA_FIELDS):
         if k in fields:
             setattr(d, k, fields[k])
     # driver_code không cho đổi để giữ truy vết lịch sử

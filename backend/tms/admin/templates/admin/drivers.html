@@ -16,6 +16,10 @@
   <label>Điện thoại<input name="phone" value="{{ edit.phone or '' if edit else '' }}"></label>
   <label>Đội<select name="team_id"><option value="">—</option>{% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if edit and edit.team_id == t.id }}>{{ t.name }}</option>{% endfor %}</select></label>
   <label>Tài khoản đăng nhập<select name="user_id"><option value="">—</option>{% for u in driver_users %}<option value="{{ u.id }}" {{ 'selected' if edit and edit.user_id == u.id }}>{{ u.username }}</option>{% endfor %}</select></label>
+  <label>Số CCCD<input name="id_number" value="{{ edit.id_number or '' if edit else '' }}"></label>
+  <label>Ngân hàng<input name="bank_name" value="{{ edit.bank_name or '' if edit else '' }}" placeholder="VCB, ACB…"></label>
+  <label>Số tài khoản<input name="bank_account" value="{{ edit.bank_account or '' if edit else '' }}"></label>
+  <label>Chủ tài khoản<input name="bank_holder" value="{{ edit.bank_holder or '' if edit else '' }}" placeholder="Để trống = họ tên"></label>
   {% if edit %}<label>Trạng thái<select name="status"><option value="ACTIVE">Hoạt động</option><option value="INACTIVE" {{ 'selected' if edit.status == 'INACTIVE' }}>Ngừng hoạt động</option></select></label>{% endif %}
   <div class="actions"><button class="btn">Lưu</button>{% if edit %}<a href="{{ url_for('admin.drivers') }}">Hủy</a>{% endif %}</div>
 </form>

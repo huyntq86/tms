@@ -372,7 +372,8 @@ def drivers():
             raise AppError("Không có quyền", status=403)
         did = f_int("id")
         fields = dict(full_name=f_str("full_name", True), phone=f_str("phone"), team_id=f_int("team_id"),
-                      user_id=f_int("user_id"))
+                      user_id=f_int("user_id"), id_number=f_str("id_number"), bank_name=f_str("bank_name"),
+                      bank_account=f_str("bank_account"), bank_holder=f_str("bank_holder"))
         if did:
             fields["status"] = f_str("status", default="ACTIVE")
             fleet_service.update_driver(did, **fields)

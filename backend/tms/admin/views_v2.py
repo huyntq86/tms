@@ -479,6 +479,12 @@ def settings():
                 v = "on" in request.form.getlist(k)
             elif it["kind"] == "list":
                 v = [x.strip() for x in (request.form.get(k) or "").split(",") if x.strip()]
+            elif it["kind"] == "brackets":
+                v = request.form.get(k) or ""
+                if v.strip() == "\n".join(f"{a}, {b}" for a, b in it["value"]).strip():
+                    continue
+                settings_service.set_value(k, v, g.user.id)
+                continue
             elif it["kind"] == "json":
                 import json
 

@@ -112,7 +112,7 @@ def seed_v2(db_, team, users, areas, start, drivers):
                  radius_m=1500),
         Location(code="ICDTANAN", name="ICD Tân Cảng Sóng Thần", kind="DEPOT", area_id=areas["BINHDUONG"],
                  lat=10.8962, lng=106.7406, radius_m=800),
-        Location(code="KHOKH001", name="Kho Công ty May Bình Dương", kind="CUSTOMER", customer_id=cust.id,
+        Location(code="KHOKH001", name="Kho Công ty May Bình Dương", kind="WAREHOUSE", customer_id=cust.id,
                  area_id=areas["BINHDUONG"], lat=11.0450, lng=106.6700, radius_m=300),
         Location(code="BAIXE", name="Bãi xe công ty", kind="YARD", area_id=areas["CATLAI"], lat=10.8000,
                  lng=106.7500, radius_m=300, allow_checkin=True),
