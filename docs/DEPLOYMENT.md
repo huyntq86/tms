@@ -1,0 +1,60 @@
+# Runbook triển khai & vận hành
+
+## Môi trường
+
+Dev → Staging → UAT → Production. Mỗi môi trường có `deploy/.env` riêng (không commit), DB riêng.
+
+## Triển khai lần đầu (staging/production)
+
+```bash
+git clone https://github.com/huyntq86/tms.git /opt/dapms && cd /opt/dapms/deploy
+cp .env.example .env && vi .env            # đặt SECRET_KEY, JWT_SECRET, mật khẩu DB, SERVER_NAME
+mkdir -p certs certbot                     # đặt fullchain.pem / privkey.pem (Let's Encrypt hoặc chứng chỉ công ty)
+docker compose --env-file .env up -d --build
+docker compose exec api flask --app wsgi create-admin --username admin
+```
+
+Service `migrate` chạy `flask db upgrade` trước khi `api` khởi động. DB không publish port.
+
+Chỉ dùng trên staging, không chạy trên production: `docker compose exec api flask --app wsgi seed-demo`.
+
+## Cập nhật phiên bản
+
+```bash
+cd /opt/dapms && git pull
+./deploy/scripts/backup.sh                 # luôn backup trước migration
+cd deploy && docker compose --env-file .env up -d --build
+```
+
+Rollback ứng dụng: `git checkout <tag cũ>` rồi `up -d --build`. Migration phải tương thích ngược ít nhất 1 phiên bản
+(thêm cột nullable trước, xóa cột ở bản sau). Nếu cần quay DB: `flask db downgrade <rev>` hoặc restore từ backup.
+
+## Backup / restore (RPO 24h, RTO 4h đề xuất)
+
+```cron
+30 2 * * *  cd /opt/dapms/deploy && ./scripts/backup.sh >> /var/log/tms-backup.log 2>&1
+*/5 * * * * cd /opt/dapms/deploy && ./scripts/healthcheck.sh >/dev/null
+```
+
+- Backup: `pg_dump -Fc` → mã hóa GPG AES256 → giữ `BACKUP_RETENTION_DAYS` ngày → `rclone` ra ngoài máy chủ (nếu cấu hình).
+- Diễn tập hằng tháng (T13): `./scripts/restore_verify.sh <file>` – khôi phục vào DB tạm, so số bản ghi + tổng tiền.
+- Khôi phục thật: dừng `api`, `dropdb/createdb`, `pg_restore`, chạy `flask db upgrade`, khởi động lại.
+
+## Giám sát
+
+- `GET /health` (liveness), `GET /ready` (DB). Docker healthcheck dùng `/health`.
+- Log JSON một dòng/request kèm `request_id`, `user_id`, `status`, `duration_ms`; không log token, mật khẩu, body.
+- `healthcheck.sh` cảnh báo qua `ALERT_WEBHOOK` khi: `/ready` lỗi, đĩa ≥ 85%, không có backup trong 24h, nhiều lỗi 5xx.
+
+## Bảo mật
+
+- Mật khẩu Argon2id; khóa tạm sau `LOGIN_MAX_FAILED` lần sai; Nginx rate-limit `/auth/login` và `/admin/login`.
+- Access token 15 phút; refresh token xoay vòng 30 ngày, lưu dạng SHA-256; phát hiện dùng lại → thu hồi phiên.
+- Khóa tài khoản / đổi vai trò / đặt lại mật khẩu → thu hồi mọi phiên.
+- Web Admin: cookie HttpOnly + SameSite=Lax + Secure (prod), CSRF token cho mọi form POST. Tài xế không đăng nhập web.
+- HSTS, X-Frame-Options DENY, nosniff qua Nginx. `create_app('prod')` từ chối khởi động nếu SECRET_KEY còn mặc định.
+
+## Phát hành mobile
+
+Xem `mobile/README.md`. Ký Android bằng keystore của khách hàng (không commit `*.jks`, `key.properties`);
+iOS qua tài khoản Apple Developer của khách hàng. Build với `--dart-define=API_BASE_URL=https://<domain>`.
