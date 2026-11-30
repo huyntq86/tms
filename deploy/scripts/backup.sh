@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# M10-03: backup PostgreSQL hằng ngày, mã hóa, giữ N ngày, đồng bộ ra ngoài máy chủ.
+# Cron gợi ý (02:30 hằng ngày):  30 2 * * * cd /opt/dapms/deploy && ./scripts/backup.sh >> /var/log/tms-backup.log 2>&1
+set -euo pipefail
+cd "$(dirname "$0")/.."
+set -a; source .env; set +a
+
+STAMP=$(date +%Y%m%d_%H%M%S)
+mkdir -p "$BACKUP_DIR"
+OUT="$BACKUP_DIR/tms_${STAMP}.dump.gpg"
+
+alert() {
+  echo "[backup] FAILED: $1" >&2
+  if [[ -n "${ALERT_WEBHOOK:-}" ]]; then
+    curl -fsS -X POST -H 'Content-Type: application/json' \
+      -d "{\"text\":\"[DAPMS] Backup thất bại $(hostname) ${STAMP}: $1\"}" "$ALERT_WEBHOOK" || true
+  fi
+}
+trap 'alert "line $LINENO"' ERR
+
+docker compose exec -T db pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --no-owner \
+  | gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 -o "$OUT"
+
+# Kiểm tra file hợp lệ (giải mã + đọc mục lục)
+gpg --batch --quiet --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" -d "$OUT" \
+  | docker compose exec -T db pg_restore -l >/dev/null
+
+sha256sum "$OUT" > "$OUT.sha256"
+find "$BACKUP_DIR" -name 'tms_*.dump.gpg*' -mtime +"${BACKUP_RETENTION_DAYS:-30}" -delete
+
+if [[ -n "${BACKUP_REMOTE:-}" ]]; then
+  rclone copy "$OUT" "$BACKUP_REMOTE/" && rclone copy "$OUT.sha256" "$BACKUP_REMOTE/"
+fi
+echo "[backup] OK $OUT ($(du -h "$OUT" | cut -f1))"
