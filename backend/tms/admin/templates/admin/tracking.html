@@ -1,0 +1,36 @@
+{% extends "admin/base.html" %}
+{% block title %}Bản đồ theo dõi{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Bản đồ theo dõi</h1><p class="sub" id="info">Vị trí mới nhất của tài xế đang trong ca (app gửi định kỳ khi đang làm). Tự làm mới mỗi 60 giây.</p></div></div>
+<div id="map"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const map = L.map('map').setView([10.80, 106.72], 11);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+const layer = L.layerGroup().addTo(map);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load() {
+  const path = q.get('trip_id') ? '?trip_id=' + q.get('trip_id') : q.get('shift_id') ? '?shift_id=' + q.get('shift_id') : '';
+  const r = await fetch('{{ url_for("admin.tracking_json") }}' + path, {credentials: 'same-origin'});
+  const data = await r.json();
+  layer.clearLayers();
+  if (data.points) {
+    const pts = data.points.map(p => [p.lat, p.lng]);
+    document.getElementById('info').textContent = pts.length + ' điểm vị trí';
+    if (pts.length) { L.polyline(pts, {color: '#0f5c4c', weight: 4}).addTo(layer); L.marker(pts[pts.length - 1]).addTo(layer); map.fitBounds(pts, {padding: [30, 30]}); }
+    return;
+  }
+  const bounds = [];
+  for (const d of data.items) {
+    if (d.lat == null) continue;
+    bounds.push([d.lat, d.lng]);
+    const trip = d.trip ? `<br>Chuyến <a href="/admin/trips/${d.trip.id}">${esc(d.trip.code)}</a> (${esc(d.trip.status)})` : '<br>Đang rảnh';
+    L.marker([d.lat, d.lng]).addTo(layer).bindPopup(`<b>${esc(d.code)} · ${esc(d.driver)}</b><br>${esc(d.plate || '')}<br>${new Date(d.at).toLocaleString('vi-VN')}${trip}`);
+  }
+  document.getElementById('info').textContent = data.items.length + ' tài xế trong ca · cập nhật ' + new Date().toLocaleTimeString('vi-VN');
+  if (bounds.length) map.fitBounds(bounds, {padding: [40, 40], maxZoom: 14});
+}
+load(); if (!q.get('trip_id') && !q.get('shift_id')) setInterval(load, 60000);
+</script>
+{% endblock %}

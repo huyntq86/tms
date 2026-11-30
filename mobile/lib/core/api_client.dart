@@ -127,6 +127,47 @@ class ApiClient {
 
   Future<Map<String, dynamic>> delete(String path) => request('DELETE', path);
 
+  /// Upload ảnh / PDF (multipart, field "file") -> {"id", "url", ...}. Tự refresh token khi 401.
+  Future<Map<String, dynamic>> uploadFile(String filePath) async {
+    Future<Map<String, dynamic>> send() async {
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/v1/attachments');
+      var attempt = 0;
+      while (true) {
+        attempt++;
+        try {
+          final req = http.MultipartRequest('POST', uri)
+            ..headers['Accept'] = 'application/json'
+            ..files.add(await http.MultipartFile.fromPath('file', filePath));
+          if (_accessToken != null) req.headers['Authorization'] = 'Bearer $_accessToken';
+          final streamed = await _http.send(req).timeout(const Duration(seconds: 60));
+          return _decode(await http.Response.fromStream(streamed));
+        } on SocketException catch (e) {
+          if (attempt >= AppConfig.maxNetworkRetries) throw NetworkException(e);
+        } on TimeoutException catch (e) {
+          if (attempt >= AppConfig.maxNetworkRetries) throw NetworkException(e);
+        } on http.ClientException catch (e) {
+          if (attempt >= AppConfig.maxNetworkRetries) throw NetworkException(e);
+        }
+        await Future<void>.delayed(Duration(milliseconds: 800 * attempt));
+      }
+    }
+
+    try {
+      return await send();
+    } on ApiException catch (e) {
+      if (!e.isUnauthorized) rethrow;
+      if (!await _refresh()) {
+        onSessionExpired?.call();
+        rethrow;
+      }
+      return send();
+    }
+  }
+
+  /// URL tuyệt đối + header để hiển thị ảnh có xác thực (Image.network).
+  String absoluteUrl(String path) => '${AppConfig.apiBaseUrl}$path';
+  Map<String, String> get authHeaders => {if (_accessToken != null) 'Authorization': 'Bearer $_accessToken'};
+
   /// Request có xác thực; tự refresh khi access token hết hạn rồi gửi lại một lần.
   Future<Map<String, dynamic>> request(String method, String path,
       {Object? body, Map<String, String>? query, String? idempotencyKey}) async {

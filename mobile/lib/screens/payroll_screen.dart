@@ -17,6 +17,8 @@ class _PayrollScreenState extends State<PayrollScreen> {
   String _month = monthKey(DateTime.now());
   Map<String, dynamic>? _summary;
   Payroll? _payroll;
+  List<Map<String, dynamic>> _lines = [];
+  List<String> _warnings = [];
   Object? _error;
   bool _loading = true;
 
@@ -35,11 +37,18 @@ class _PayrollScreenState extends State<PayrollScreen> {
     try {
       final s = await api.get('/api/v1/payrolls/me/summary', query: {'month': _month});
       Payroll? p;
+      var lines = <Map<String, dynamic>>[];
+      var warnings = <String>[];
       final pj = s['payroll'] as Map<String, dynamic>?;
       if (pj != null) {
         p = Payroll.fromJson(await api.get('/api/v1/payrolls/${pj['id']}'));
+        final l = await api.get('/api/v1/payrolls/${pj['id']}/lines');
+        lines = (l['items'] as List).cast<Map<String, dynamic>>();
+        warnings = ((l['warnings'] as List?) ?? const []).map((e) => '$e').toList();
       }
       setState(() {
+        _lines = lines;
+        _warnings = warnings;
         _summary = s;
         _payroll = p;
       });
@@ -106,13 +115,21 @@ class _PayrollScreenState extends State<PayrollScreen> {
                               Text(_payroll!.isFinal ? 'Bảng tiền công đã chốt' : 'Bảng tiền công (đang đối soát)',
                                   style: theme.textTheme.titleMedium),
                               const SizedBox(height: 6),
-                              KeyValue('Tiền công', formatVnd(_payroll!.workAmount)),
-                              if (_payroll!.adjustmentAmount != '0')
-                                KeyValue('Điều chỉnh', formatVnd(_payroll!.adjustmentAmount)),
-                              KeyValue('Tổng', formatVnd(_payroll!.totalAmount), bold: true),
-                              const SizedBox(height: 4),
-                              Text('Tiền công theo sản lượng; chưa gồm lương cơ bản, phụ cấp, thuế, bảo hiểm.',
-                                  style: theme.textTheme.bodySmall),
+                              if (_lines.isEmpty) ...[
+                                KeyValue('Tiền công', formatVnd(_payroll!.workAmount)),
+                                if (_payroll!.adjustmentAmount != '0')
+                                  KeyValue('Điều chỉnh', formatVnd(_payroll!.adjustmentAmount)),
+                                KeyValue('Tổng', formatVnd(_payroll!.totalAmount), bold: true),
+                                const SizedBox(height: 4),
+                                Text('Tiền công theo sản lượng; chưa gồm lương cơ bản, phụ cấp, thuế, bảo hiểm.',
+                                    style: theme.textTheme.bodySmall),
+                              ] else ...[
+                                for (final ln in _lines)
+                                  KeyValue((ln['description'] as String?) ?? '', formatVnd(ln['amount'] as String?)),
+                                const Divider(),
+                                KeyValue('Thực lĩnh', formatVnd(_payroll!.totalAmount), bold: true),
+                                for (final w in _warnings) Text(w, style: const TextStyle(color: Color(0xFFA86500))),
+                              ],
                             ]),
                           ),
                         ),

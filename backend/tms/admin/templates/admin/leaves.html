@@ -1,0 +1,14 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge, pager with context %}
+{% block title %}Nghỉ phép{% endblock %}
+{% block content %}
+<h1>Nghỉ phép</h1><p class="sub">Tài xế xin nghỉ trên app; nghỉ có lương được tính công theo cấu hình lương.</p>
+{% if has_perm(P.LEAVE_APPROVE) %}<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="create"><h2 class="wide">Ghi nhận thay tài xế</h2>
+<label>Tài xế<select name="driver_id">{% for d in drivers %}<option value="{{ d.id }}">{{ d.full_name }}</option>{% endfor %}</select></label>
+<label>Từ<input type="date" name="date_from" required></label><label>Đến<input type="date" name="date_to" required></label>
+<label>Loại<select name="leave_type"><option value="PAID">Có lương</option><option value="UNPAID">Không lương</option><option value="SICK">Ốm</option></select></label><label>Lý do<input name="reason"></label><div><button class="btn">Lưu</button></div></form>{% endif %}
+<div class="card"><table><thead><tr><th>Tài xế</th><th>Từ</th><th>Đến</th><th>Loại</th><th>Lý do</th><th>TT</th><th></th></tr></thead>
+{% for x in data['items'] %}<tr><td>{{ x.driver.full_name }}</td><td>{{ x.date_from | dmy }}</td><td>{{ x.date_to | dmy }}</td><td>{{ {'PAID':'Có lương','UNPAID':'Không lương','SICK':'Ốm'}[x.leave_type] }}</td><td>{{ x.reason or '' }}</td><td>{{ badge(x.status) }}</td>
+<td>{% if x.status == 'PENDING' and has_perm(P.LEAVE_APPROVE) %}<form method="post" class="actions">{{ csrf() }}<input type="hidden" name="id" value="{{ x.id }}"><button class="btn sm" name="action" value="approve">Duyệt</button><button class="btn sm danger" name="action" value="reject">Từ chối</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="empty">Chưa có</td></tr>{% endfor %}</table>{{ pager(data, 'admin.leaves') }}</div>
+{% endblock %}

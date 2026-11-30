@@ -33,7 +33,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy same-origin always;
 
-    client_max_body_size 6m;
+    client_max_body_size 12m;
     server_tokens off;
 
     access_log /var/log/nginx/access.log tms;

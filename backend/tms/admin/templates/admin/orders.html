@@ -1,0 +1,40 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge, pager with context %}
+{% block title %}Đơn hàng{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Đơn hàng (Booking / Bill / nội địa)</h1><p class="sub">Tạo đơn → thêm container → tạo chuyến → giao cho tài xế ở Bảng điều độ.</p></div>
+<form method="get" class="actions">
+  <label>Loại<select name="kind"><option value="">Tất cả</option>{% for k, l in OrderKind.LABELS.items() %}<option value="{{ k }}" {{ 'selected' if request.args.kind == k }}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Trạng thái<select name="status"><option value="">Tất cả</option>{% for k, l in OrderStatus.LABELS.items() %}<option value="{{ k }}" {{ 'selected' if request.args.status == k }}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Số booking/bill<input name="q" value="{{ request.args.q or '' }}"></label><button class="btn ghost">Lọc</button></form></div>
+{% if has_perm(P.DISPATCH) %}
+<div class="grid g2">
+<form class="card form" method="post">{{ csrf() }}<h2 class="wide">Tạo đơn</h2>
+  <label>Loại *<select name="kind">{% for k, l in OrderKind.LABELS.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+  <label>Số Booking / Bill *<input name="ref_no" required></label>
+  <label>Khách hàng *<select name="customer_id" required>{% for c in customers %}<option value="{{ c.id }}">{{ c.code }} · {{ c.name }}</option>{% endfor %}</select></label>
+  <label>Hãng tàu<select name="shipping_line_id"><option value="">—</option>{% for s in lines %}<option value="{{ s.id }}">{{ s.code }}</option>{% endfor %}</select></label>
+  <label>Tàu / chuyến<input name="vessel"></label>
+  <label>Cắt máng (CY)<input type="datetime-local" name="cutoff_cy"></label>
+  <label>Cắt SI<input type="datetime-local" name="cutoff_si"></label>
+  <label>Hạn lưu bãi<input type="date" name="storage_deadline"></label>
+  <label>Hạn trả rỗng<input type="date" name="empty_return_deadline"></label>
+  <label class="wide">Ghi chú<input name="note"></label>
+  <div><button class="btn">Tạo đơn</button></div>
+</form>
+<form class="card form" method="post" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="action" value="import">
+  <h2 class="wide">Nhập từ Excel</h2>
+  <p class="wide muted" style="margin:0">Cột: <span class="mono">kind, ref_no, customer_code, shipping_line_code, vessel, cutoff_cy, size_type, container_no, seal_no, weight_kg, loc_a_code, loc_b_code, loc_c_code</span>. Mỗi dòng = 1 container; cùng kind + ref_no + hãng tàu gộp thành 1 đơn.</p>
+  <label class="wide">File .xlsx<input type="file" name="file" accept=".xlsx" required></label>
+  <div class="actions"><button class="btn ghost">Kiểm tra trước</button></div>
+</form>
+</div>
+{% endif %}
+<div class="card"><table>
+  <thead><tr><th>Số</th><th>Loại</th><th>Khách hàng</th><th>Hãng tàu</th><th>Cắt máng</th><th class="num">Cont</th><th>Trạng thái</th></tr></thead>
+  {% for o in data['items'] %}<tr><td><a class="mono" href="{{ url_for('admin.order_detail', order_id=o.id) }}">{{ o.ref_no }}</a></td><td>{{ OrderKind.LABELS[o.kind] }}</td>
+    <td>{{ o.customer.name }}</td><td>{{ o.shipping_line.code if o.shipping_line else '—' }}</td><td>{{ o.cutoff_cy | dt }}</td>
+    <td class="num">{{ o.containers|length }}</td><td>{{ badge(o.status, OrderStatus.LABELS.get(o.status)) }}</td></tr>
+  {% else %}<tr><td colspan="7" class="empty">Chưa có đơn</td></tr>{% endfor %}
+</table>{{ pager(data, 'admin.orders') }}</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "admin/base.html" %}
+{% block title %}Danh mục{% endblock %}
+{% block content %}
+<h1>Danh mục vận hành & giá</h1>
+<p class="sub">Khách hàng, địa điểm, romooc, giấy tờ, bảng giá chuyến, phụ phí, hồ sơ lương… Mọi thay đổi đều ghi nhật ký.</p>
+<div class="grid g3">
+{% for title, items in groups %}
+  <div class="card"><h2>{{ title }}</h2>
+    <table>{% for r in items %}<tr><td><a href="{{ url_for('admin.res_list', name=r.name) }}">{{ r.label }}</a></td></tr>{% endfor %}</table>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge with context %}
+{% block title %}Ca trực điều độ{% endblock %}
+{% block content %}
+<h1>Ca trực điều độ</h1><p class="sub">Mở ca trực với trưởng ca phụ trách; khi hết ca ghi biên bản giao ca (hệ thống tự liệt kê chuyến còn mở).</p>
+<form class="card form" method="post">{{ csrf() }}<h2 class="wide">Mở ca trực</h2>
+<label>Ngày<input type="date" name="work_date" value="{{ today.isoformat() }}" required></label><label>Tên ca<input name="name" value="Ca ngày" required></label>
+<label>Bắt đầu<input type="datetime-local" name="starts_at" required></label><label>Kết thúc<input type="datetime-local" name="ends_at" required></label>
+<label>Trưởng ca<select name="lead_user_id">{% for u in leads if u.role in ('SHIFT_LEAD','MANAGER') %}<option value="{{ u.id }}">{{ u.full_name }}</option>{% endfor %}</select></label>
+<div><button class="btn">Mở ca</button></div></form>
+<div class="card"><table><thead><tr><th>Ngày</th><th>Ca</th><th>Thời gian</th><th>Trưởng ca</th><th>Giao ca</th><th>TT</th></tr></thead>
+{% for d in rows %}<tr><td>{{ d.work_date | dmy }}</td><td>{{ d.name }}</td><td>{{ d.starts_at | dt }} → {{ d.ends_at | dt }}</td><td>{{ users[d.lead_user_id].full_name if d.lead_user_id in users else d.lead_user_id }}</td>
+<td style="white-space:pre-line">{% if d.status == 'OPEN' %}<form method="post" class="form" style="grid-template-columns:1fr">{{ csrf() }}<input type="hidden" name="action" value="handover"><input type="hidden" name="duty_id" value="{{ d.id }}"><textarea name="note" rows="2" placeholder="Biên bản giao ca" required></textarea><select name="to_user_id"><option value="">Giao cho…</option>{% for u in leads %}<option value="{{ u.id }}">{{ u.full_name }}</option>{% endfor %}</select><button class="btn sm">Giao ca</button></form>{% else %}{{ d.handover_note or '' }}{% endif %}</td>
+<td>{{ badge(d.status) }}</td></tr>{% else %}<tr><td colspan="6" class="empty">Chưa có ca trực</td></tr>{% endfor %}</table></div>
+{% endblock %}

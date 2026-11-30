@@ -15,6 +15,9 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY --chown=app:app . .
+# Ảnh EIR / hóa đơn / chứng từ (mount volume 'uploads')
+RUN mkdir -p /data/uploads && chown app:app /data/uploads
+ENV UPLOAD_DIR=/data/uploads
 USER app
 
 EXPOSE 8000

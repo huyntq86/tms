@@ -29,6 +29,14 @@ cd deploy && docker compose --env-file .env up -d --build
 Rollback ứng dụng: `git checkout <tag cũ>` rồi `up -d --build`. Migration phải tương thích ngược ít nhất 1 phiên bản
 (thêm cột nullable trước, xóa cột ở bản sau). Nếu cần quay DB: `flask db downgrade <rev>` hoặc restore từ backup.
 
+### Nâng cấp lên v0.2
+
+- Migration `0002` thêm ~30 bảng mới (đơn hàng, chuyến, ca, tạm ứng, chi phí, lương v2) – không sửa dữ liệu cũ.
+  Kỳ lương cũ giữ cách tính `QTY`; kỳ mới theo cấu hình `payroll.default_mode`.
+- Thêm volume `uploads` (ảnh chứng từ) và service `scheduler` (chạy `flask run-alerts` mỗi 15 phút).
+- Reverse proxy phải cho phép upload ≥ 10 MB: `client_max_body_size 12m;` trong server block của DAPMS.
+- Tài khoản mới theo vai trò: Điều độ (DISPATCHER), Trưởng ca (SHIFT_LEAD), Thủ quỹ (CASHIER) – tạo ở Web Admin › Tài khoản.
+
 ## Backup / restore (RPO 24h, RTO 4h đề xuất)
 
 ```cron
@@ -36,7 +44,7 @@ Rollback ứng dụng: `git checkout <tag cũ>` rồi `up -d --build`. Migration
 */5 * * * * cd /opt/dapms/deploy && ./scripts/healthcheck.sh >/dev/null
 ```
 
-- Backup: `pg_dump -Fc` → mã hóa GPG AES256 → giữ `BACKUP_RETENTION_DAYS` ngày → `rclone` ra ngoài máy chủ (nếu cấu hình).
+- Backup: `pg_dump -Fc` + nén thư mục ảnh `uploads` → mã hóa GPG AES256 → giữ `BACKUP_RETENTION_DAYS` ngày → `rclone` ra ngoài máy chủ (nếu cấu hình).
 - Diễn tập hằng tháng (T13): `./scripts/restore_verify.sh <file>` – khôi phục vào DB tạm, so số bản ghi + tổng tiền.
 - Khôi phục thật: dừng `api`, `dropdb/createdb`, `pg_restore`, chạy `flask db upgrade`, khởi động lại.
 

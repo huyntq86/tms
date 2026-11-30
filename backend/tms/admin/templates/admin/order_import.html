@@ -1,0 +1,12 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf with context %}
+{% block title %}Kiểm tra file đơn hàng{% endblock %}
+{% block content %}
+<h1>Kiểm tra file đơn hàng</h1>
+<p class="sub">{{ res.total }} dòng · <strong>{{ res.errors }}</strong> dòng lỗi. Sửa file rồi tải lại; chỉ nhập khi không còn lỗi.</p>
+<div class="card"><table><thead><tr><th>Dòng</th><th>Dữ liệu</th><th>Lỗi</th></tr></thead>
+{% for r in res.rows %}<tr><td>{{ r.row }}</td><td class="mono">{{ r.data.kind }} · {{ r.data.ref_no }} · {{ r.data.size_type }} · {{ r.data.container_no or '' }}</td><td style="color:var(--err)">{{ r.errors|join('; ') }}</td></tr>{% endfor %}</table></div>
+{% if not res.errors %}<form method="post" enctype="multipart/form-data" class="card form">{{ csrf() }}<input type="hidden" name="action" value="import"><input type="hidden" name="commit" value="1">
+<label class="wide">Chọn lại file để xác nhận nhập<input type="file" name="file" accept=".xlsx" required></label><div><button class="btn">Nhập dữ liệu</button></div></form>{% endif %}
+<a href="{{ url_for('admin.orders') }}">‹ Đơn hàng</a>
+{% endblock %}

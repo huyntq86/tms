@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}DAPMS{% endblock %} · Chấm công tài xế</title>
   <link rel="stylesheet" href="{{ url_for('admin.static', filename='admin.css') }}">
+  {% block head %}{% endblock %}
 </head>
 <body>
 <div class="shell">
@@ -12,12 +13,13 @@
     <div class="brand"><span class="mark">D</span> DAPMS</div>
     <nav>
       {% for label, ep in menu %}
-        <a href="{{ url_for(ep) }}" class="{{ 'active' if request.endpoint == ep or (request.endpoint or '').startswith(ep ~ '_') }}">{{ label }}</a>
+        {% if ep %}<a href="{{ url_for(ep) }}" class="{{ 'active' if request.endpoint == ep or (request.endpoint or '').startswith(ep ~ '_') }}">{{ label }}</a>
+        {% else %}<div class="navsec">{{ label[2:] }}</div>{% endif %}
       {% endfor %}
     </nav>
     {% if g.user %}
     <div class="me">
-      <div><strong>{{ g.user.full_name }}</strong></div>
+      <div><strong>{{ g.user.full_name }}</strong> <a class="bell" href="{{ url_for('admin.notifications') }}" title="Thông báo">🔔{% if unread %}<span>{{ unread }}</span>{% endif %}</a></div>
       <div class="role">{{ Role.LABELS[g.user.role] }}</div>
       <div style="margin-top:8px">
         <a href="{{ url_for('admin.password') }}" style="color:#9fd0c2">Đổi mật khẩu</a> ·

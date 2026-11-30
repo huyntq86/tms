@@ -26,9 +26,15 @@ gpg --batch --quiet --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" -
   | docker compose exec -T db pg_restore -l >/dev/null
 
 sha256sum "$OUT" > "$OUT.sha256"
-find "$BACKUP_DIR" -name 'tms_*.dump.gpg*' -mtime +"${BACKUP_RETENTION_DAYS:-30}" -delete
+
+# Ảnh chứng từ (EIR, hóa đơn) trong volume uploads
+FILES="$BACKUP_DIR/tms_${STAMP}.uploads.tgz.gpg"
+docker compose exec -T api tar -C /data -czf - uploads \
+  | gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 -o "$FILES"
+
+find "$BACKUP_DIR" -name 'tms_*.gpg*' -mtime +"${BACKUP_RETENTION_DAYS:-30}" -delete
 
 if [[ -n "${BACKUP_REMOTE:-}" ]]; then
-  rclone copy "$OUT" "$BACKUP_REMOTE/" && rclone copy "$OUT.sha256" "$BACKUP_REMOTE/"
+  rclone copy "$OUT" "$BACKUP_REMOTE/" && rclone copy "$OUT.sha256" "$BACKUP_REMOTE/" && rclone copy "$FILES" "$BACKUP_REMOTE/"
 fi
 echo "[backup] OK $OUT ($(du -h "$OUT" | cut -f1))"

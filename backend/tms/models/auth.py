@@ -12,10 +12,16 @@ class Role:
     ACCOUNTANT = "ACCOUNTANT"
     CLOSER = "CLOSER"
     ADMIN = "ADMIN"
-    ALL = (DRIVER, MANAGER, ACCOUNTANT, CLOSER, ADMIN)
+    DISPATCHER = "DISPATCHER"
+    SHIFT_LEAD = "SHIFT_LEAD"
+    CASHIER = "CASHIER"
+    ALL = (DRIVER, MANAGER, ACCOUNTANT, CLOSER, ADMIN, DISPATCHER, SHIFT_LEAD, CASHIER)
     LABELS = {
         DRIVER: "Tài xế",
-        MANAGER: "Quản lý",
+        DISPATCHER: "Điều độ viên",
+        SHIFT_LEAD: "Trưởng ca điều độ",
+        CASHIER: "Thủ quỹ",
+        MANAGER: "Quản lý đội xe",
         ACCOUNTANT: "Kế toán",
         CLOSER: "Người chốt kỳ",
         ADMIN: "Quản trị",

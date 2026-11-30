@@ -37,6 +37,23 @@ services:
       migrate: { condition: service_completed_successfully }
     networks: [internal]
     expose: ["8000"]
+    volumes:
+      - uploads:/data/uploads
+
+  # Cảnh báo định kỳ (giấy tờ hết hạn, bảo trì, cắt máng, lệnh chưa nhận, quên check-out, tạm ứng quá hạn)
+  # + xóa vị trí GPS quá hạn lưu. Không cần cron trên máy chủ.
+  scheduler:
+    build: ../backend
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [internal]
+    volumes:
+      - uploads:/data/uploads
+    command: ["sh", "-c", "while true; do flask --app wsgi run-alerts || true; sleep 900; done"]
+    healthcheck:
+      disable: true
 
   nginx:
     image: nginx:1.27-alpine
@@ -55,6 +72,7 @@ services:
 
 volumes:
   pgdata:
+  uploads:
 
 networks:
   internal:

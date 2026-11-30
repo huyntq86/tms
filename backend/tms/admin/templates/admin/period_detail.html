@@ -6,9 +6,11 @@
 <div class="head">
   <div>
     <h1>Kỳ lương {{ p.month }}/{{ p.year }}</h1>
-    <p class="sub" style="margin:0">{{ period_badge(p.status) }} · phiên bản {{ p.version }} · tổng hợp lần {{ p.calc_run }}{% if p.last_calculated_at %} lúc {{ p.last_calculated_at | dt }}{% endif %}</p>
+    <p class="sub" style="margin:0">{{ period_badge(p.status) }} · cách tính <strong>{{ 'theo chuyến + ca' if p.mode == 'TRIP' else 'tự khai sản lượng' }}</strong> · phiên bản {{ p.version }} · tổng hợp lần {{ p.calc_run }}{% if p.last_calculated_at %} lúc {{ p.last_calculated_at | dt }}{% endif %}</p>
   </div>
   <div class="actions">
+    {% if has_perm(P.PERIOD_MANAGE) and not p.calc_run and p.status != 'CLOSED' %}<form method="post" action="{{ url_for('admin.period_mode', period_id=p.id) }}" class="inline">{{ csrf() }}<input type="hidden" name="mode" value="{{ 'QTY' if p.mode == 'TRIP' else 'TRIP' }}"><button class="btn ghost">Đổi sang {{ 'tự khai sản lượng' if p.mode == 'TRIP' else 'theo chuyến + ca' }}</button></form>{% endif %}
+    {% if has_perm(P.REPORT_EXPORT) and p.status == 'CLOSED' %}<a class="btn ghost" href="{{ url_for('admin.bank_file', period_id=p.id) }}">File chuyển khoản</a>{% endif %}
     {% if has_perm(P.REPORT_EXPORT) and p.calc_run %}<a class="btn ghost" href="{{ url_for('admin.period_export', period_id=p.id) }}">Xuất Excel{% if p.status != 'CLOSED' %} (tạm tính){% endif %}</a>{% endif %}
     {% if p.status != 'CLOSED' and has_perm(P.PERIOD_MANAGE) %}
       <form method="post" action="{{ url_for('admin.period_action', period_id=p.id, action='calculate') }}" class="inline">{{ csrf() }}<button class="btn {{ 'warn' if p.needs_recalc }}">{{ 'Tổng hợp lại' if p.calc_run else 'Tổng hợp' }}</button></form>
@@ -28,10 +30,13 @@
 
 {% if p.needs_recalc %}<div class="warnbox">Dữ liệu công đã duyệt thay đổi sau lần tổng hợp gần nhất. Cần <strong>tổng hợp lại</strong> trước khi xác nhận/chốt.</div>{% endif %}
 {% set pend = pending.attendances %}
-{% if pend or pending.adjustments %}
+{% if pend or pending.adjustments or pending.trips_unapproved or pending.shifts_unreviewed or pending.pay_items_pending %}
 <div class="warnbox">Hồ sơ tồn đọng chặn chốt kỳ:
   {% for s, c in pend.items() %}{{ c }} bản {{ AttStatus.LABELS[s] | lower }}{{ ', ' if not loop.last }}{% endfor %}
   {% if pending.adjustments %} · {{ pending.adjustments }} khoản điều chỉnh chờ duyệt{% endif %}
+  {% if pending.trips_unapproved %} · <a href="{{ url_for('admin.trips', status='COMPLETED') }}">{{ pending.trips_unapproved }} chuyến chưa duyệt</a>{% endif %}
+  {% if pending.shifts_unreviewed %} · <a href="{{ url_for('admin.shifts', status='OPEN') }}">{{ pending.shifts_unreviewed }} ca chưa đóng / chưa xét</a>{% endif %}
+  {% if pending.pay_items_pending %} · <a href="{{ url_for('admin.pay_items', period_id=p.id) }}">{{ pending.pay_items_pending }} thưởng/phạt chờ duyệt</a>{% endif %}
   · <a href="{{ url_for('admin.attendances', period_id=p.id, status='DRAFT,SUBMITTED,RETURNED') }}">Xem</a>
 </div>
 {% endif %}

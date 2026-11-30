@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, String
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Model, TimestampMixin
@@ -20,6 +20,11 @@ class Driver(TimestampMixin, Model):
     phone: Mapped[str | None] = mapped_column(String(20))
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id"), index=True)
     status: Mapped[str] = mapped_column(String(10), default=DriverStatus.ACTIVE)
+    id_number: Mapped[str | None] = mapped_column(String(20))
+    bank_name: Mapped[str | None] = mapped_column(String(100))
+    bank_account: Mapped[str | None] = mapped_column(String(30))
+    bank_holder: Mapped[str | None] = mapped_column(String(120))
+    location_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user = relationship("User")
     team = relationship("Team")
@@ -32,6 +37,11 @@ class Vehicle(TimestampMixin, Model):
     plate_normalized: Mapped[str] = mapped_column(String(20), unique=True)
     vehicle_type: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(10), default="ACTIVE")
+    odometer_km: Mapped[int | None] = mapped_column(Integer)
+    maint_interval_km: Mapped[int | None] = mapped_column(Integer)
+    maint_interval_days: Mapped[int | None] = mapped_column(Integer)
+    last_maint_km: Mapped[int | None] = mapped_column(Integer)
+    last_maint_date: Mapped[date | None] = mapped_column(Date)
 
 
 class VehicleAssignment(TimestampMixin, Model):

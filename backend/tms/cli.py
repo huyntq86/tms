@@ -25,6 +25,13 @@ def register_cli(app):
         db.session.commit()
         click.echo(f"Đã tạo admin: {u.username}")
 
+    @app.cli.command("run-alerts")
+    def run_alerts():
+        """Cảnh báo định kỳ (giấy tờ, bảo trì, cắt máng, chuyến, ca, tạm ứng) + xóa vị trí cũ. Cron 15 phút."""
+        from .services import alerts_service
+
+        click.echo(alerts_service.run_all())
+
     @app.cli.command("seed-demo")
     def seed_demo():
         """Dữ liệu mẫu theo SRS mục 10 (chỉ dùng cho dev/staging)."""
@@ -69,3 +76,64 @@ def seed(db_):
     for wt, ar, price in [(t20, cl, 150000), (t20, bd, 200000), (t20, dn, 250000),
                           (t40, cl, 200000), (t40, bd, 250000), (t40, dn, 300000)]:
         catalog_service.create_rule(wt.id, ar.id, Decimal(price), start, actor_id=admin_id)
+
+    seed_v2(db_, team, users, {"CATLAI": cl.id, "BINHDUONG": bd.id, "DONGNAI": dn.id}, start, [d1, d2])
+
+
+def seed_v2(db_, team, users, areas, start, drivers):
+    """Dữ liệu mẫu v0.2: vai trò điều độ / trưởng ca / thủ quỹ, khách hàng, hãng tàu, địa điểm, romooc,
+    loại chi phí, bảng giá chuyến, phụ phí, hồ sơ lương."""
+    from .models import (
+        Customer,
+        ExpenseCategory,
+        Location,
+        Partner,
+        SalaryProfile,
+        ShippingLine,
+        SurchargeRule,
+        Trailer,
+        TripRate,
+    )
+    from .services import user_service
+
+    for username, name, role in [("dieudo", "Điều độ viên", Role.DISPATCHER),
+                                 ("truongca", "Trưởng ca điều độ", Role.SHIFT_LEAD),
+                                 ("thuquy", "Thủ quỹ", Role.CASHIER)]:
+        u = user_service.create_user(username, "Demo@123", name, role, [team.id] if role != Role.CASHIER else [])
+        u.must_change_password = False
+        users[username] = u
+    s = db_.session
+    cust = Customer(code="KH001", name="Công ty May Bình Dương", tax_code="3700000001")
+    s.add_all([cust, Partner(code="NX001", name="Vận tải Đối tác A"),
+               ShippingLine(code="MSK", name="Maersk"), ShippingLine(code="ONE", name="Ocean Network Express")])
+    s.flush()
+    locs = [
+        Location(code="CATLAI", name="Cảng Cát Lái", kind="PORT", area_id=areas["CATLAI"], lat=10.7626, lng=106.7880,
+                 radius_m=1500),
+        Location(code="ICDTANAN", name="ICD Tân Cảng Sóng Thần", kind="DEPOT", area_id=areas["BINHDUONG"],
+                 lat=10.8962, lng=106.7406, radius_m=800),
+        Location(code="KHOKH001", name="Kho Công ty May Bình Dương", kind="CUSTOMER", customer_id=cust.id,
+                 area_id=areas["BINHDUONG"], lat=11.0450, lng=106.6700, radius_m=300),
+        Location(code="BAIXE", name="Bãi xe công ty", kind="YARD", area_id=areas["CATLAI"], lat=10.8000,
+                 lng=106.7500, radius_m=300, allow_checkin=True),
+    ]
+    s.add_all(locs)
+    s.add_all([Trailer(plate="51R-001.11", plate_normalized="51R00111", trailer_type="Sàn 40'"),
+               Trailer(plate="51R-002.22", plate_normalized="51R00222", trailer_type="Xương 40'")])
+    s.add_all([ExpenseCategory(code="NANG", name="Phí nâng cont", requires_invoice=True, report_group="LIFT_ON"),
+               ExpenseCategory(code="HA", name="Phí hạ cont", requires_invoice=True, report_group="LIFT_OFF"),
+               ExpenseCategory(code="CAUDUONG", name="Phí cầu đường (BOT)", report_group="TOLL"),
+               ExpenseCategory(code="DAU", name="Dầu", report_group="FUEL"),
+               ExpenseCategory(code="KHAC", name="Chi phí khác", report_group="OTHER")])
+    for job, size, price in [("EXPORT", "20", 600000), ("EXPORT", "40", 800000), ("IMPORT", "20", 600000),
+                             ("IMPORT", "40", 800000), ("ANY", None, 500000)]:
+        s.add(TripRate(rate_kind="PAY", scope="TRIP", job_type=job, size_group=size, basis="FLAT", unit="PER_TRIP",
+                       price=Decimal(price), valid_from=start))
+    s.add(SurchargeRule(code="CHO", name="Chờ quá 2 giờ (mỗi giờ)", kind="WAIT", amount=Decimal(50000),
+                        threshold_minutes=120, block_minutes=60, valid_from=start))
+    s.add(SurchargeRule(code="DEM", name="Chạy đêm 22h-5h", kind="NIGHT", amount=Decimal(100000),
+                        start_time="22:00", end_time="05:00", valid_from=start))
+    for d in drivers:
+        s.add(SalaryProfile(driver_id=d.id, valid_from=start, base_salary=Decimal(6000000), standard_days=26,
+                            insurance_salary=Decimal(5000000)))
+    s.commit()

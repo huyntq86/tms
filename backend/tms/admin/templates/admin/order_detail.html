@@ -1,0 +1,44 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge with context %}
+{% block title %}Đơn {{ o.ref_no }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ OrderKind.LABELS[o.kind] }} <span class="mono">{{ o.ref_no }}</span> {{ badge(o.status, OrderStatus.LABELS.get(o.status)) }}</h1>
+<p class="sub"><a href="{{ url_for('admin.orders') }}">‹ Đơn hàng</a> · {{ o.customer.name }} · {{ o.shipping_line.name if o.shipping_line else 'chưa có hãng tàu' }} · Tàu {{ o.vessel or '—' }} · Cắt máng {{ o.cutoff_cy | dt }}</p></div></div>
+{% set editable = has_perm(P.DISPATCH) and o.status not in ('DONE', 'CANCELLED') %}
+<div class="grid g2">
+<div class="card"><h2>Container ({{ o.containers|length }})</h2>
+<table><thead><tr><th>Số cont</th><th>Seal</th><th>Cỡ</th><th>Lấy</th><th>Đóng/giao</th><th>Hạ/trả</th><th>TT</th></tr></thead>
+{% for c in o.containers %}<tr><td class="mono">{{ c.container_no or '(chưa có)' }}</td><td class="mono">{{ c.seal_no or '—' }}</td><td>{{ c.size_type }}</td>
+<td>{{ c.loc_a.name if c.loc_a else '—' }}</td><td>{{ c.loc_b.name if c.loc_b else '—' }}</td><td>{{ c.loc_c.name if c.loc_c else '—' }}</td><td>{{ badge(c.status) }}</td></tr>
+{% if editable %}<tr><td colspan="7"><form method="post" class="actions">{{ csrf() }}<input type="hidden" name="action" value="update_container"><input type="hidden" name="container_id" value="{{ c.id }}">
+<input name="container_no" placeholder="Số cont" value="{{ c.container_no or '' }}" style="width:150px"><input name="seal_no" placeholder="Seal" value="{{ c.seal_no or '' }}" style="width:110px"><input name="weight_kg" placeholder="Kg" value="{{ c.weight_kg or '' }}" style="width:80px"><button class="btn sm ghost">Lưu</button></form></td></tr>{% endif %}
+{% else %}<tr><td colspan="7" class="empty">Chưa có container</td></tr>{% endfor %}</table></div>
+{% if editable %}
+<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="container"><h2 class="wide">Thêm container</h2>
+<label>Cỡ / loại *<input name="size_type" value="40HC" required></label><label>Số lượng<input name="count" value="1"></label>
+<label>Số cont (ISO 6346)<input name="container_no"></label><label>Seal<input name="seal_no"></label><label>Trọng lượng (kg)<input name="weight_kg"></label>
+{% for k, lbl in [('loc_a_id', 'Điểm lấy (rỗng/hàng)'), ('loc_b_id', 'Kho đóng / giao hàng'), ('loc_c_id', 'Điểm hạ / trả rỗng')] %}
+<label>{{ lbl }}<select name="{{ k }}"><option value="">—</option>{% for l in locations %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}</select></label>{% endfor %}
+<div><button class="btn">Thêm</button></div></form>
+{% endif %}
+</div>
+<div class="card"><div class="head"><h2>Chuyến của đơn</h2>
+{% if editable %}<form method="post" class="actions">{{ csrf() }}<input type="hidden" name="action" value="trips">
+<label style="flex-direction:row"><input type="checkbox" name="per_container" value="1" checked style="width:auto"> Mỗi container 1 chuyến</label>
+<button class="btn">Tạo chuyến cho cont chưa có chuyến</button></form>{% endif %}</div>
+<table><thead><tr><th>Chuyến</th><th>Cont</th><th>Chặng</th><th>Tài xế / xe</th><th>TT</th></tr></thead>
+{% for t in trips %}<tr><td><a class="mono" href="{{ url_for('admin.trip_detail', trip_id=t.id) }}">{{ t.code }}</a></td><td class="mono">{{ t.containers|map(attribute='container_no')|map('default', '?')|join(', ') }}</td>
+<td><div class="legs">{% for lg in t.legs %}<span class="leg {{ lg.status }}">{{ LegType.LABELS.get(lg.leg_type) }}</span>{% endfor %}</div></td>
+<td>{{ t.driver.full_name if t.driver else (t.partner.name if t.partner else '—') }} {{ t.vehicle.license_plate if t.vehicle else '' }}</td><td>{{ badge(t.status, TripStatus.LABELS.get(t.status)) }}</td></tr>
+{% else %}<tr><td colspan="5" class="empty">Chưa có chuyến</td></tr>{% endfor %}</table></div>
+{% if editable %}
+<div class="grid g2">
+<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="update"><h2 class="wide">Sửa thông tin đơn</h2>
+<label>Tàu<input name="vessel" value="{{ o.vessel or '' }}"></label>
+<label>Cắt máng<input type="datetime-local" name="cutoff_cy" value="{{ o.cutoff_cy | dtl }}"></label>
+<label class="wide">Ghi chú<input name="note" value="{{ o.note or '' }}"></label><div><button class="btn ghost">Lưu</button></div></form>
+<form class="card form" method="post" onsubmit="return confirm('Hủy đơn và các chuyến chưa chạy?')">{{ csrf() }}<input type="hidden" name="action" value="cancel"><h2 class="wide">Hủy đơn</h2>
+<label class="wide">Lý do *<input name="reason" required></label><div><button class="btn danger">Hủy đơn</button></div></form>
+</div>
+{% endif %}
+{% endblock %}

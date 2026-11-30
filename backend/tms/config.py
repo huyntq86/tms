@@ -33,7 +33,8 @@ class Config:
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
 
     JSON_AS_ASCII = False
-    MAX_CONTENT_LENGTH = 5 * 1024 * 1024
+    MAX_CONTENT_LENGTH = 10 * 1024 * 1024
+    UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/tmp/tms-uploads")
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 

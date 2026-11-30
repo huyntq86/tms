@@ -2,16 +2,18 @@ import 'package:flutter/widgets.dart';
 
 import '../models.dart';
 import 'api_client.dart';
+import 'outbox.dart';
 
 enum SessionState { loading, signedOut, signedIn }
 
 /// Trạng thái đăng nhập + danh mục dùng chung. Truy cập qua AppScope.of(context).
 class AppSession extends ChangeNotifier {
-  AppSession(this.api) {
+  AppSession(this.api) : outbox = Outbox(api) {
     api.onSessionExpired = _expire;
   }
 
   final ApiClient api;
+  final Outbox outbox;
   SessionState state = SessionState.loading;
   Map<String, dynamic>? user;
   Map<String, dynamic>? driver;

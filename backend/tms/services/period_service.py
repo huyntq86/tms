@@ -29,7 +29,8 @@ def create_period(year: int, month: int, commit: bool = True) -> PayrollPeriod:
     if find_period(year, month):
         raise Conflict(f"Kỳ {year:04d}-{month:02d} đã tồn tại", code="PERIOD_EXISTS")
     start, end = month_bounds(year, month)
-    p = PayrollPeriod(year=year, month=month, start_date=start, end_date=end, status=PeriodStatus.OPEN)
+    p = PayrollPeriod(year=year, month=month, start_date=start, end_date=end, status=PeriodStatus.OPEN,
+                      mode=_default_mode())
     db.session.add(p)
     db.session.flush()
     audit("period.create", "payroll_period", p.id, after={"code": p.code})
@@ -45,12 +46,30 @@ def get_or_create_period_for(day: date) -> PayrollPeriod:
     try:
         with db.session.begin_nested():
             start, end = month_bounds(day.year, day.month)
-            p = PayrollPeriod(year=day.year, month=day.month, start_date=start, end_date=end)
+            p = PayrollPeriod(year=day.year, month=day.month, start_date=start, end_date=end, mode=_default_mode())
             db.session.add(p)
         return p
     except IntegrityError:
         # Tiến trình khác vừa tạo kỳ này
         return find_period(day.year, day.month)
+
+
+def _default_mode() -> str:
+    from . import settings_service
+
+    return settings_service.get("payroll.default_mode")
+
+
+def set_mode(period_id: int, mode: str) -> PayrollPeriod:
+    p = lock_period(period_id, write=True)
+    if mode not in ("QTY", "TRIP"):
+        raise Unprocessable("mode = QTY / TRIP")
+    if p.status == PeriodStatus.CLOSED or p.calc_run:
+        raise Conflict("Chỉ đổi cách tính khi kỳ chưa tổng hợp", code="INVALID_STATE")
+    p.mode = mode
+    audit("period.mode", "payroll_period", p.id, after={"mode": mode})
+    db.session.commit()
+    return p
 
 
 def lock_period(period_id: int, write: bool = False) -> PayrollPeriod:

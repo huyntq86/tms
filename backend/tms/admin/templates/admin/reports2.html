@@ -1,0 +1,13 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Báo cáo vận hành</h1><p class="sub">{% for k, v in reports.items() %}<a href="{{ url_for('admin.reports2', kind=k) }}" class="{{ 'btn sm' if k == kind else 'btn sm ghost' }}">{{ v[0] }}</a> {% endfor %}</p></div>
+<form method="get" class="actions"><input type="hidden" name="kind" value="{{ kind }}">
+{% if kind == 'customer' %}<label>Khách hàng<select name="customer_id">{% for c in customers %}<option value="{{ c.id }}" {{ 'selected' if request.args.customer_id == c.id|string }}>{{ c.name }}</option>{% endfor %}</select></label>{% endif %}
+{% if kind != 'ledger' %}<label>Từ<input type="date" name="date_from" value="{{ d_from.isoformat() }}"></label><label>Đến<input type="date" name="date_to" value="{{ d_to.isoformat() }}"></label>{% endif %}
+<button class="btn ghost">Xem</button><button class="btn" name="export" value="xlsx">Xuất Excel</button></form></div>
+<div class="card"><h2>{{ title }}</h2><div style="overflow:auto"><table><thead><tr>{% for k, l in cols %}<th>{{ l }}</th>{% endfor %}</tr></thead>
+{% for r in rows %}<tr>{% for k, l in cols %}{% set v = r[k] %}<td class="{{ 'num' if k in ('revenue','driver_pay','expenses','partner_cost','margin','trip_pay','balance','lift_on','lift_off','other') }}">{% if k in ('revenue','driver_pay','expenses','partner_cost','margin','trip_pay','balance','lift_on','lift_off','other') %}{{ v | vnd }}{% else %}{{ v if v is not none else '—' }}{% endif %}</td>{% endfor %}</tr>
+{% else %}<tr><td colspan="{{ cols|length }}" class="empty">{{ 'Chọn khách hàng' if kind == 'customer' and not request.args.customer_id else 'Không có dữ liệu' }}</td></tr>{% endfor %}</table></div>
+{% if extra %}<p class="muted">Tổng: {% for k, v in extra.items() %}{{ k }} = {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}</div>
+{% endblock %}

@@ -16,9 +16,26 @@ from ..models import AttStatus, AuthSession, PeriodStatus, Role, User
 
 MENU = [
     ("Tổng quan", "admin.dashboard", None),
+    ("— Điều độ", None, (P.DISPATCH, P.TRIP_APPROVE, P.TRACK_VIEW, P.SHIFT_REVIEW)),
+    ("Đơn hàng & container", "admin.orders", (P.DISPATCH,)),
+    ("Bảng điều độ / chuyến", "admin.trips", (P.DISPATCH, P.TRIP_APPROVE, P.TRACK_VIEW)),
+    ("Ca tài xế (check-in)", "admin.shifts", (P.SHIFT_REVIEW, P.TRACK_VIEW)),
+    ("Bản đồ theo dõi", "admin.tracking", (P.TRACK_VIEW,)),
+    ("Ca trực điều độ", "admin.duty", (P.DUTY,)),
+    ("Nghỉ phép", "admin.leaves", (P.LEAVE_APPROVE,)),
+    ("— Tiền", None, (P.ADV_APPROVE, P.CASH, P.EXPENSE_VIEW, P.SETTLEMENT, P.PAYITEM_CREATE, P.PAYITEM_APPROVE)),
+    ("Tạm ứng", "admin.advances", (P.ADV_APPROVE, P.CASH, P.SETTLEMENT)),
+    ("Chi phí chuyến", "admin.expenses", (P.EXPENSE_VIEW, P.EXPENSE_REVIEW)),
+    ("Công nợ & giải trừ", "admin.ledger", (P.SETTLEMENT, P.CASH)),
+    ("Thưởng / phạt", "admin.pay_items", (P.PAYITEM_CREATE, P.PAYITEM_APPROVE)),
+    ("— Lương & báo cáo", None, (P.ATT_VIEW, P.PERIOD_VIEW, P.REPORT_VIEW)),
     ("Chấm công & duyệt", "admin.attendances", (P.ATT_REVIEW, P.ATT_VIEW)),
     ("Kỳ lương", "admin.periods", (P.PERIOD_VIEW,)),
     ("Báo cáo", "admin.reports", (P.REPORT_VIEW,)),
+    ("Báo cáo vận hành", "admin.reports2", (P.REPORT_VIEW,)),
+    ("— Khai báo", None, (P.CATALOG_VIEW, P.MASTER_MANAGE, P.USER_MANAGE)),
+    ("Danh mục vận hành & giá", "admin.res_index", (P.CATALOG_VIEW,)),
+    ("Cấu hình", "admin.settings", (P.SETTINGS, P.PAYRULES)),
     ("Tài xế", "admin.drivers", (P.MASTER_MANAGE, P.ATT_REVIEW)),
     ("Xe & phân bổ", "admin.vehicles", (P.MASTER_MANAGE,)),
     ("Loại công & khu vực", "admin.catalog", (P.CATALOG_MANAGE,)),
@@ -171,6 +188,15 @@ def dt_local(v):
     return f"{s[8:10]}/{s[5:7]}/{s[:4]} {s[11:16]}" if s else "—"
 
 
+def _unread(user):
+    if not user:
+        return 0
+    from ..models import Notification
+
+    return db.session.scalar(select(func.count()).where(Notification.user_id == user.id,
+                                                        Notification.read_at.is_(None))) or 0
+
+
 def register_template_helpers(app_or_bp):
     @app_or_bp.app_context_processor
     def _ctx():
@@ -178,6 +204,7 @@ def register_template_helpers(app_or_bp):
             "csrf_token": csrf_token, "menu": menu_for(getattr(g, "user", None)), "P": P,
             "has_perm": lambda p: has_perm(getattr(g, "user", None), p),
             "AttStatus": AttStatus, "PeriodStatus": PeriodStatus, "Role": Role,
+            "unread": _unread(getattr(g, "user", None)),
         }
 
     app_or_bp.add_app_template_filter(vnd, "vnd")

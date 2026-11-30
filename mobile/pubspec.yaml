@@ -1,7 +1,7 @@
 name: dapms_driver
 description: DAPMS - Ứng dụng chấm công cho tài xế container (Android/iOS).
 publish_to: "none"
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -14,6 +14,8 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   intl: ^0.19.0
   uuid: ^4.4.0
+  geolocator: ^13.0.1
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:

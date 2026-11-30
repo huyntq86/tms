@@ -2,6 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -38,6 +39,8 @@ class PayrollPeriod(TimestampMixin, Model):
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date] = mapped_column(Date)  # exclusive
     status: Mapped[str] = mapped_column(String(10), default=PeriodStatus.OPEN)
+    # QTY = tiền công theo sản lượng tự khai (v0.1); TRIP = lương đầy đủ theo chuyến + ca (v0.2)
+    mode: Mapped[str] = mapped_column(String(5), default="QTY")
     version: Mapped[int] = mapped_column(Integer, default=1)
     calc_run: Mapped[int] = mapped_column(Integer, default=0)
     needs_recalc: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -71,6 +74,11 @@ class Payroll(Model):
     work_amount: Mapped[Decimal] = mapped_column(MONEY, default=0)
     adjustment_amount: Mapped[Decimal] = mapped_column(MONEY, default=0)
     total_amount: Mapped[Decimal] = mapped_column(MONEY, default=0)
+    # v0.2: lương đầy đủ (total_amount = thực nhận)
+    gross_amount: Mapped[Decimal | None] = mapped_column(MONEY)
+    deduction_amount: Mapped[Decimal | None] = mapped_column(MONEY)
+    trip_count: Mapped[int | None] = mapped_column(Integer)
+    warnings: Mapped[list | None] = mapped_column(JSON)
     # Snapshot thông tin tài xế
     driver_code: Mapped[str] = mapped_column(String(30))
     driver_name: Mapped[str] = mapped_column(String(120))
@@ -79,6 +87,7 @@ class Payroll(Model):
 
     period = relationship("PayrollPeriod")
     details = relationship("PayrollDetail", cascade="all, delete-orphan", order_by="PayrollDetail.work_date")
+    lines = relationship("PayrollLine", cascade="all, delete-orphan", order_by="PayrollLine.seq")
 
 
 class PayrollDetail(Model):

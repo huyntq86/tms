@@ -79,3 +79,70 @@ POST /api/v1/attendances/1001/details
 {"id": 5001, "quantity": 3, "unit_price": "150000", "amount": "450000", "currency": "VND",
  "price_missing": false, "attendance_version": 3, ...}
 ```
+
+## v0.2 – Điều độ, ca, tiền (bổ sung)
+
+Mã lỗi mới: `NOT_AVAILABLE` (tài xế/xe/romooc không khả dụng: chưa vào ca, giấy tờ hết hạn, đang sửa), `CONSENT_REQUIRED`,
+`LEG_ORDER`, `PHOTO_REQUIRED`, `NO_OPEN_SHIFT`, `OVER_LIMIT`, `ADVANCE_LIMIT`, `INVOICE_DUPLICATE`, `IMPORT_HAS_ERRORS`,
+`DUTY_OVERLAP`.
+
+### Danh mục khai báo (CRUD chung)
+
+`GET /res/{name}` · `GET /res/{name}/meta` · `POST /res/{name}` · `PATCH /res/{name}/{id}` · `DELETE /res/{name}/{id}` (nếu cho phép xóa).
+`name` ∈ `customers, partners, shipping-lines, locations, trailers, documents, maintenances, expense-categories,
+allowance-types, trip-rates, surcharge-rules, salary-profiles, driver-allowances`. `meta` trả danh sách trường để dựng form.
+
+### Điều độ
+
+| Method | Path | Quyền | Ghi chú |
+| --- | --- | --- | --- |
+| GET/POST | `/orders` | DISPATCH | Đơn Booking/Bill/nội địa (`kind` EXPORT/IMPORT/DOMESTIC) |
+| GET/PATCH | `/orders/{id}` | DISPATCH | Kèm danh sách container |
+| POST | `/orders/{id}/cancel` | DISPATCH | `{reason}` |
+| POST | `/orders/{id}/containers` | DISPATCH | Số cont kiểm tra ISO 6346 |
+| PATCH | `/containers/{id}` | DISPATCH | |
+| POST | `/orders/{id}/trips` | DISPATCH | Tạo chuyến theo mẫu chặng (`per_container`, `leg_types`) |
+| POST | `/orders/import?commit=1` | DISPATCH | multipart `file` .xlsx; không `commit` = kiểm tra trước |
+| GET | `/trips` | theo phạm vi | Bảng điều độ: `status, driver_id, order_id, date_from, date_to, q, period_id` |
+| POST | `/trips` | DISPATCH | Chuyến tùy chỉnh `{order_id, container_ids, legs:[{leg_type, location_id}]}` |
+| GET/PATCH | `/trips/{id}` | | Chi tiết + sự kiện + ảnh |
+| POST | `/trips/{id}/{action}` | | `assign, unassign, outsource, accept, reject, skip-leg, reassign, cancel, approve, revoke, override, pay-line` |
+| GET | `/trips/{id}/pay-preview` | TRIP_APPROVE | Tiền chuyến dự tính + `missing` |
+| GET | `/availability` | DISPATCH | Tài xế trong ca, xe, vấn đề khả dụng |
+| GET | `/shifts` · POST `/shifts/{id}/review` · `/shifts/{id}/force-close` | SHIFT_REVIEW | |
+| GET | `/tracking/live` · `/tracking/path?trip_id=|shift_id=` | TRACK_VIEW | |
+| GET | `/dashboard/dispatch` | | Số chuyến theo trạng thái, tài xế rảnh, cắt máng sắp tới |
+| GET/PATCH | `/settings` | SETTINGS | Cấu hình nghiệp vụ (key → value) |
+| POST | `/attachments` · GET `/attachments/{id}` | | Upload ảnh JPG/PNG/WEBP/PDF ≤ 8 MB (multipart `file`) |
+
+### App tài xế
+
+| Method | Path | Ghi chú |
+| --- | --- | --- |
+| GET | `/me/summary` | Ca, lệnh đang chạy, chuyến tháng, dư tạm ứng, thông báo chưa đọc |
+| GET | `/me/shift` · `/me/shift/options` | Ca hiện tại, xe/romooc chọn được |
+| POST | `/me/shift/check-in` | **Bắt buộc** `Idempotency-Key`; `{vehicle_id, trailer_id, lat, lng, accuracy_m, mock_location, odo, checklist, photo_ids, consent}` |
+| POST | `/me/shift/check-out` | Không cho khi còn chuyến đang chạy |
+| POST | `/me/locations` | `{points:[{lat,lng,at,accuracy_m}]}` – chỉ nhận khi đang trong ca |
+| GET | `/me/trips?active=1` | |
+| POST | `/me/trips/{id}/milestone` | `{leg_id, action: ARRIVE|DONE, lat, lng, client_at, photo_ids, container_no, seal_no, note}` – hỗ trợ `Idempotency-Key` (offline) |
+| POST | `/me/trips/{id}/incident` | `{kind, note, photo_ids}` |
+| GET | `/me/ledger` · `/me/payslips` · `/me/notifications` · POST `/me/notifications/read` | |
+| GET | `/expense-categories` | |
+
+### Tiền
+
+| Method | Path | Quyền | Ghi chú |
+| --- | --- | --- | --- |
+| GET/POST | `/advances` | tài xế / ADV_APPROVE | Hạn mức duyệt theo cấu hình `advance.limit_*` |
+| POST | `/advances/{id}/approve|reject|pay|cancel` | ADV_APPROVE / CASH | Không tự duyệt của mình |
+| GET/POST | `/expenses` | tài xế / EXPENSE_REVIEW | VAT tự tách; trùng (số HĐ + MST) → 409 |
+| POST | `/expenses/{id}/approve|reject` | EXPENSE_REVIEW | |
+| GET/POST | `/settlements` | SETTLEMENT | Giải trừ `{driver_id, expense_ids, resolution: CARRY|CASH|PAYROLL}` |
+| GET | `/ledger/{driver_id}` · POST `/ledger/{driver_id}/cash` | CASH | `direction` REFUND / PAYOUT |
+| GET/POST | `/pay-items` · POST `/pay-items/{id}/approve|reject` | PAYITEM_* | Thưởng / phạt / cộng / trừ |
+| GET/POST | `/leaves` · POST `/leaves/{id}/approve|reject` | LEAVE_APPROVE | |
+| POST | `/payroll-periods/{id}/mode` | PERIOD_MANAGE | `QTY` (v0.1) / `TRIP` (chuyến + ca), chỉ trước khi tổng hợp |
+| GET | `/payrolls/{id}/lines` | | Dòng phiếu lương v0.2 |
+| GET | `/payroll-periods/{id}/bank-file` | REPORT_EXPORT | File chuyển khoản (kỳ đã chốt) |
+| GET | `/reports/customer-cost?customer_id=` · `/reports/trip-margin` · `/reports/driver-performance` · `/reports/ledger` | REPORT_VIEW | |

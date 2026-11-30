@@ -14,6 +14,16 @@
   <div class="card stat"><div class="k">Điều chỉnh</div><div class="v">{{ p.adjustment_amount | vnd }}</div></div>
   <div class="card stat"><div class="k">Tổng (VND)</div><div class="v">{{ p.total_amount | vnd }}</div></div>
 </div>
+{% if p.warnings %}<div class="warnbox">{{ p.warnings|join(' · ') }}</div>{% endif %}
+{% if p.lines %}
+<div class="card">
+  <h2>Phiếu lương (tính theo chuyến + ca)</h2>
+  <table><thead><tr><th>Nhóm</th><th>Nội dung</th><th class="num">SL</th><th class="num">Số tiền</th></tr></thead>
+  {% for ln in p.lines %}<tr><td><span class="badge">{{ ln.group }}</span></td><td>{{ ln.description }}</td><td class="num">{{ ln.quantity if ln.quantity is not none else '' }}</td><td class="num">{{ ln.amount | vnd }}</td></tr>{% endfor %}
+  <tfoot><tr><td colspan="3">Thu nhập {{ p.gross_amount | vnd }} · Khấu trừ {{ p.deduction_amount | vnd }} · Thực lĩnh</td><td class="num">{{ p.total_amount | vnd }}</td></tr></tfoot></table>
+</div>
+{% endif %}
+{% if p.details %}
 <div class="card">
   <h2>Chi tiết (snapshot tại thời điểm tổng hợp)</h2>
   <table>
@@ -31,6 +41,7 @@
     <tfoot><tr><td colspan="6">Tổng</td><td class="num">{{ p.total_amount | vnd }}</td><td></td></tr></tfoot>
   </table>
 </div>
+{% endif %}
 {% if runs|length > 1 %}
 <div class="card">
   <h2>Các lần tổng hợp</h2>

@@ -113,3 +113,26 @@ select[multiple] { min-height: 70px; }
 .login h1 { margin-bottom: 2px; }
 .warnbox { border-left: 4px solid var(--accent); background: #fff8ee; padding: 10px 14px; border-radius: 0 6px 6px 0; margin-bottom: 12px; }
 details summary { cursor: pointer; font-weight: 600; }
+
+/* v0.2 */
+.side .navsec { color: #6f877d; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; padding: 14px 10px 4px; }
+.bell { position: relative; margin-left: 6px; }
+.bell span { background: var(--err); color: #fff; border-radius: 999px; font-size: 10px; padding: 0 5px; margin-left: 2px; }
+.b-PLANNED, .b-NEW, .b-REQUESTED { background: #eceee9; }
+.b-ASSIGNED, .b-NEEDS_REVIEW { background: #fff1dc; color: var(--warn); }
+.b-ACCEPTED, .b-IN_PROGRESS, .b-ARRIVED { background: #e3ecf8; color: var(--info); }
+.b-COMPLETED, .b-DONE, .b-PAID, .b-SETTLED { background: #e0f2e7; color: var(--ok); }
+.b-CANCELLED, .b-SKIPPED { background: #f1e6e6; color: #7a4a4a; }
+.legs { display: flex; gap: 6px; flex-wrap: wrap; }
+.leg { border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 12.5px; background: #fafbf8; }
+.leg.DONE { border-color: #9fd3b2; background: #eef8f1; }
+.leg.ARRIVED { border-color: #a7c1e6; background: #eef3fb; }
+.leg.SKIPPED { opacity: .55; text-decoration: line-through; }
+.thumbs img { width: 84px; height: 84px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); margin: 4px 4px 0 0; }
+.tl { list-style: none; padding: 0; margin: 0; }
+.tl li { padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.warnbox { background: #fff6e6; border: 1px solid #f0d29c; border-radius: 6px; padding: 8px 12px; color: #7a4d00; margin-bottom: 12px; }
+details.act { display: inline-block; margin: 0 6px 6px 0; }
+details.act > summary { list-style: none; cursor: pointer; }
+details.act[open] > form { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: #fafbf8; min-width: 280px; }
+#map { height: calc(100vh - 160px); min-height: 420px; border-radius: 8px; border: 1px solid var(--line); }

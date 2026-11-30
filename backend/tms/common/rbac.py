@@ -34,28 +34,61 @@ class P:
     IMPORT = "import.catalog"
     USER_MANAGE = "user.manage"
     AUDIT_VIEW = "audit.view"
+    # ---- v0.2 ----
+    OPS_CATALOG = "ops.catalog"           # khách hàng, đối tác, hãng tàu, địa điểm
+    DISPATCH = "dispatch.manage"          # đơn hàng, container, tạo / giao chuyến
+    TRIP_APPROVE = "trip.approve"         # duyệt chuyến hoàn thành, đặt tiền tay
+    SHIFT_REVIEW = "shift.review"         # duyệt ca ngoài vùng / bất thường
+    DUTY = "duty.manage"                  # ca trực điều độ, giao ca
+    TRACK_VIEW = "tracking.view"
+    FLEET_MANAGE = "fleet.manage"         # romooc, giấy tờ, bảo trì
+    PAYRULES = "payrules.manage"          # giá chuyến, phụ phí, hồ sơ lương, phụ cấp, cấu hình lương
+    PAYITEM_CREATE = "payitem.create"
+    PAYITEM_APPROVE = "payitem.approve"
+    LEAVE_APPROVE = "leave.approve"
+    ADV_APPROVE = "advance.approve"
+    CASH = "cash.manage"                  # chi tạm ứng, thu hoàn ứng
+    EXPENSE_REVIEW = "expense.review"
+    EXPENSE_VIEW = "expense.view"
+    SETTLEMENT = "settlement.manage"
+    SETTINGS = "settings.manage"
 
 
 ROLE_PERMS: dict[str, set[str]] = {
     Role.DRIVER: {P.ATT_OWN, P.PAYROLL_OWN, P.CATALOG_VIEW},
-    Role.MANAGER: {P.ATT_REVIEW, P.ATT_VIEW, P.CATALOG_VIEW, P.REPORT_VIEW, P.PERIOD_VIEW},
+    Role.DISPATCHER: {
+        P.CATALOG_VIEW, P.OPS_CATALOG, P.DISPATCH, P.TRACK_VIEW, P.ATT_VIEW, P.REPORT_VIEW, P.EXPENSE_VIEW,
+    },
+    Role.SHIFT_LEAD: {
+        P.CATALOG_VIEW, P.OPS_CATALOG, P.DISPATCH, P.TRACK_VIEW, P.TRIP_APPROVE, P.SHIFT_REVIEW, P.DUTY,
+        P.ATT_VIEW, P.ATT_REVIEW, P.REPORT_VIEW, P.ADV_APPROVE, P.PAYITEM_CREATE, P.LEAVE_APPROVE, P.EXPENSE_VIEW,
+        P.PERIOD_VIEW,
+    },
+    Role.MANAGER: {
+        P.ATT_REVIEW, P.ATT_VIEW, P.CATALOG_VIEW, P.REPORT_VIEW, P.PERIOD_VIEW, P.TRACK_VIEW, P.TRIP_APPROVE,
+        P.SHIFT_REVIEW, P.FLEET_MANAGE, P.ADV_APPROVE, P.PAYITEM_CREATE, P.PAYITEM_APPROVE, P.LEAVE_APPROVE,
+        P.EXPENSE_VIEW, P.DUTY, P.OPS_CATALOG,
+    },
     Role.ACCOUNTANT: {
         P.ATT_VIEW, P.ATT_REVOKE, P.CATALOG_VIEW, P.CATALOG_MANAGE, P.PRICING_MANAGE, P.PERIOD_VIEW,
         P.PERIOD_MANAGE, P.PAYROLL_VIEW, P.ADJ_CREATE, P.REPORT_VIEW, P.REPORT_EXPORT, P.IMPORT,
+        P.PAYRULES, P.PAYITEM_CREATE, P.EXPENSE_REVIEW, P.EXPENSE_VIEW, P.SETTLEMENT, P.SETTINGS, P.OPS_CATALOG,
     },
+    Role.CASHIER: {P.CATALOG_VIEW, P.CASH, P.EXPENSE_VIEW, P.REPORT_VIEW},
     Role.CLOSER: {
         P.ATT_VIEW, P.CATALOG_VIEW, P.PERIOD_VIEW, P.PERIOD_APPROVE, P.PERIOD_CLOSE, P.PAYROLL_VIEW,
-        P.ADJ_APPROVE, P.REPORT_VIEW, P.REPORT_EXPORT,
+        P.ADJ_APPROVE, P.REPORT_VIEW, P.REPORT_EXPORT, P.ADV_APPROVE, P.PAYITEM_APPROVE, P.EXPENSE_VIEW,
     },
     # Admin: tài khoản, quyền, danh mục; không mặc nhiên sửa lương đã chốt
     Role.ADMIN: {
         P.USER_MANAGE, P.MASTER_MANAGE, P.CATALOG_VIEW, P.CATALOG_MANAGE, P.AUDIT_VIEW, P.ATT_VIEW,
-        P.PERIOD_VIEW, P.REPORT_VIEW, P.IMPORT,
+        P.PERIOD_VIEW, P.REPORT_VIEW, P.IMPORT, P.OPS_CATALOG, P.FLEET_MANAGE, P.SETTINGS, P.TRACK_VIEW,
     },
 }
 
-# Vai trò được thấy toàn bộ tài xế; Quản lý bị giới hạn theo đội; Tài xế chỉ thấy mình.
-ALL_SCOPE_ROLES = {Role.ACCOUNTANT, Role.CLOSER, Role.ADMIN}
+# Vai trò được thấy toàn bộ tài xế; Quản lý / điều độ / trưởng ca bị giới hạn theo đội; Tài xế chỉ thấy mình.
+ALL_SCOPE_ROLES = {Role.ACCOUNTANT, Role.CLOSER, Role.ADMIN, Role.CASHIER}
+TEAM_SCOPE_ROLES = {Role.MANAGER, Role.DISPATCHER, Role.SHIFT_LEAD}
 
 
 def has_perm(user: User | None, perm: str) -> bool:
@@ -98,7 +131,7 @@ def data_scope(user: User) -> DataScope:
     if user.role == Role.DRIVER:
         d = db.session.scalar(select(Driver).where(Driver.user_id == user.id))
         return DataScope(driver_id=d.id if d else -1)
-    if user.role == Role.MANAGER:
+    if user.role in TEAM_SCOPE_ROLES:
         ids = db.session.scalars(select(ManagerScope.team_id).where(ManagerScope.user_id == user.id)).all()
         return DataScope(team_ids=tuple(ids))
     return DataScope()

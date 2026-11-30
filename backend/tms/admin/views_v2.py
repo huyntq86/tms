@@ -1,0 +1,573 @@
+"""Web Admin v0.2: danh mục khai báo, đơn hàng, bảng điều độ, chuyến, ca, bản đồ, tạm ứng, chi phí, giải trừ,
+thưởng phạt, nghỉ phép, ca trực, cấu hình, thông báo, báo cáo v2."""
+
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+
+from flask import Response, abort, flash, g, jsonify, redirect, render_template, request, send_file, url_for
+from sqlalchemy import func, select, update
+
+from ..common.errors import AppError
+from ..common.rbac import P, data_scope, has_perm
+from ..common.timeutil import BUSINESS_TZ, business_date, utcnow
+from ..extensions import db
+from ..models import (
+    AdvStatus,
+    Customer,
+    Driver,
+    DriverShift,
+    DutyShift,
+    ExpenseCategory,
+    ExpStatus,
+    LeaveRequest,
+    LegType,
+    Location,
+    Notification,
+    Order,
+    OrderKind,
+    OrderStatus,
+    Partner,
+    PayItem,
+    PayrollPeriod,
+    ShiftStatus,
+    ShippingLine,
+    Trailer,
+    TripStatus,
+    User,
+    Vehicle,
+)
+from ..services import (
+    attachment_service,
+    cash_service,
+    dispatch_service,
+    report_v2,
+    resources,
+    settings_service,
+    shift_service,
+)
+from . import bp
+from .support import a_int, f_date, f_decimal, f_int, f_str, page, paged
+
+
+@bp.app_template_filter("dtl")
+def dtl(v):
+    """Giá trị cho <input type=datetime-local> theo giờ VN."""
+    return v.astimezone(BUSINESS_TZ).strftime("%Y-%m-%dT%H:%M") if v else ""
+
+
+def _back(default_ep="admin.dashboard", **kw):
+    return redirect(request.referrer or url_for(default_ep, **kw))
+
+
+def _dt(name):
+    v = f_str(name)
+    if not v:
+        return None
+    try:
+        return datetime.fromisoformat(v).replace(tzinfo=BUSINESS_TZ)
+    except ValueError as exc:
+        raise AppError(f"{name}: ngày giờ không hợp lệ", status=422) from exc
+
+
+def _drivers():
+    return db.session.scalars(data_scope(g.user).apply(select(Driver).where(Driver.status == "ACTIVE")
+                                                       .order_by(Driver.driver_code), Driver.id)).all()
+
+
+def _a_date(name, default=None):
+    v = request.args.get(name)
+    try:
+        return date.fromisoformat(v) if v else default
+    except ValueError:
+        return default
+
+
+# ================================================================== danh mục khai báo
+
+RES_GROUPS = [
+    ("Vận hành", ["customers", "partners", "shipping-lines", "locations"]),
+    ("Đội xe", ["trailers", "documents", "maintenances"]),
+    ("Tiền & lương", ["trip-rates", "surcharge-rules", "expense-categories", "salary-profiles", "allowance-types",
+                      "driver-allowances"]),
+]
+
+
+@bp.route("/r")
+@page()
+def res_index():
+    groups = [(g_, [resources.RESOURCES[n] for n in names if has_perm(g.user, resources.RESOURCES[n].view_perm)])
+              for g_, names in RES_GROUPS]
+    return render_template("admin/res_index.html", groups=[x for x in groups if x[1]])
+
+
+@bp.route("/r/<name>", methods=["GET", "POST"])
+@page()
+def res_list(name):
+    r = resources.get_resource(name)
+    if not has_perm(g.user, r.view_perm):
+        abort(403)
+    if request.method == "POST":
+        if request.form.get("action") == "delete":
+            resources.delete(r, g.user, f_int("id", True))
+            flash("Đã xóa", "success")
+            return redirect(url_for("admin.res_list", name=name))
+        data = {}
+        for f in r.fields:
+            if f.kind == "bool":
+                data[f.name] = request.form.get(f.name) == "on"
+            elif f.name in request.form:
+                data[f.name] = request.form.get(f.name)
+        obj_id = f_int("id")
+        if obj_id:
+            resources.update(r, g.user, obj_id, data)
+        else:
+            resources.create(r, g.user, data)
+        flash("Đã lưu", "success")
+        return redirect(url_for("admin.res_list", name=name, **{k: v for k, v in request.args.items() if k != "edit"}))
+    filters = {k: request.args.get(k) for k in r.filters}
+    data = paged(resources.list_stmt(r, g.user, request.args.get("q"), filters), per_page=50)
+    rows = [resources.to_dict(r, o) for o in data["items"]]
+    edit = resources.to_dict(r, resources.get(r, g.user, a_int("edit"))) if a_int("edit") else None
+    opts = {f.name: resources.options(r, f) for f in r.fields if f.kind == "fk"}
+    return render_template("admin/res_list.html", r=r, rows=rows, data=data, edit=edit, opts=opts,
+                           can_edit=has_perm(g.user, r.edit_perm), filters=filters)
+
+
+# ================================================================== đơn hàng
+
+@bp.route("/orders", methods=["GET", "POST"])
+@page(P.DISPATCH, P.REPORT_VIEW)
+def orders():
+    if request.method == "POST":
+        if request.form.get("action") == "import":
+            f = request.files.get("file")
+            if not f:
+                raise AppError("Chọn file", status=422)
+            res = report_v2.import_orders(g.user, f.read(), request.form.get("commit") == "1")
+            if res.get("committed"):
+                flash(f"Đã nhập {res['total']} dòng, {res['orders']} đơn", "success")
+                return redirect(url_for("admin.orders"))
+            return render_template("admin/order_import.html", res=res)
+        o = dispatch_service.create_order(
+            g.user, f_str("kind", True), f_str("ref_no", True), f_int("customer_id", True),
+            shipping_line_id=f_int("shipping_line_id"), vessel=f_str("vessel"), cutoff_si=_dt("cutoff_si"),
+            cutoff_cy=_dt("cutoff_cy"), storage_deadline=f_date("storage_deadline"),
+            empty_return_deadline=f_date("empty_return_deadline"), note=f_str("note"))
+        flash(f"Đã tạo đơn {o.ref_no}", "success")
+        return redirect(url_for("admin.order_detail", order_id=o.id))
+    stmt = select(Order).order_by(Order.id.desc())
+    for k in ("status", "kind"):
+        if request.args.get(k):
+            stmt = stmt.where(getattr(Order, k) == request.args[k])
+    if request.args.get("q"):
+        stmt = stmt.where(Order.ref_no.ilike(f"%{request.args['q']}%"))
+    return render_template("admin/orders.html", data=paged(stmt), OrderKind=OrderKind, OrderStatus=OrderStatus,
+                           customers=db.session.scalars(select(Customer).where(Customer.active.is_(True))
+                                                        .order_by(Customer.name)).all(),
+                           lines=db.session.scalars(select(ShippingLine).order_by(ShippingLine.code)).all())
+
+
+@bp.route("/orders/<int:order_id>", methods=["GET", "POST"])
+@page(P.DISPATCH, P.REPORT_VIEW)
+def order_detail(order_id):
+    o = db.session.get(Order, order_id) or abort(404)
+    if request.method == "POST":
+        act = request.form.get("action")
+        if act == "container":
+            for _ in range(max(f_int("count") or 1, 1)):
+                dispatch_service.add_container(g.user, o.id, f_str("size_type", True), f_str("container_no"),
+                                               f_str("seal_no"), f_int("weight_kg"), f_int("loc_a_id"),
+                                               f_int("loc_b_id"), f_int("loc_c_id"), note=f_str("note"))
+            flash("Đã thêm container", "success")
+        elif act == "update_container":
+            dispatch_service.update_container(g.user, f_int("container_id", True), container_no=f_str("container_no"),
+                                              seal_no=f_str("seal_no"), weight_kg=f_int("weight_kg"))
+            flash("Đã cập nhật", "success")
+        elif act == "trips":
+            lts = request.form.getlist("leg_types") or None
+            ts = dispatch_service.create_trips_for_order(g.user, o.id, request.form.get("per_container") == "1", lts)
+            flash(f"Đã tạo {len(ts)} chuyến", "success")
+        elif act == "update":
+            dispatch_service.update_order(g.user, o.id, cutoff_cy=_dt("cutoff_cy"), cutoff_si=_dt("cutoff_si"),
+                                          vessel=f_str("vessel"), note=f_str("note"))
+            flash("Đã lưu", "success")
+        elif act == "cancel":
+            dispatch_service.cancel_order(g.user, o.id, f_str("reason", True))
+            flash("Đã hủy đơn", "success")
+        return redirect(url_for("admin.order_detail", order_id=o.id))
+    trips = db.session.scalars(dispatch_service.board_stmt(g.user, order_id=o.id)).all()
+    return render_template("admin/order_detail.html", o=o, trips=trips, OrderKind=OrderKind, LegType=LegType,
+                           OrderStatus=OrderStatus, TripStatus=TripStatus,
+                           locations=db.session.scalars(select(Location).where(Location.active.is_(True))
+                                                        .order_by(Location.name)).all())
+
+
+# ================================================================== điều độ / chuyến
+
+@bp.route("/trips")
+@page(P.DISPATCH, P.TRIP_APPROVE, P.TRACK_VIEW, P.ATT_VIEW)
+def trips():
+    stmt = dispatch_service.board_stmt(g.user, request.args.get("status"), a_int("driver_id"), a_int("order_id"),
+                                       _a_date("date_from"), _a_date("date_to"), request.args.get("q"))
+    avail = []
+    if has_perm(g.user, P.DISPATCH):
+        for d in _drivers():
+            sh = dispatch_service.open_shift(d.id)
+            avail.append({"d": d, "shift": sh})
+    return render_template("admin/trips.html", data=paged(stmt, 40), TripStatus=TripStatus, avail=avail,
+                           drivers=_drivers(),
+                           dash=report_v2.dispatch_dashboard(g.user) if any(
+                               has_perm(g.user, p) for p in (P.DISPATCH, P.TRACK_VIEW, P.TRIP_APPROVE)) else None)
+
+
+@bp.route("/trips/<int:trip_id>", methods=["GET", "POST"])
+@page(P.DISPATCH, P.TRIP_APPROVE, P.TRACK_VIEW, P.ATT_VIEW)
+def trip_detail(trip_id):
+    t = dispatch_service.get_trip(g.user, trip_id)
+    if request.method == "POST":
+        act, s = request.form.get("action"), dispatch_service
+        ver = f_int("version")
+        if act == "assign":
+            s.assign(g.user, t.id, f_int("driver_id", True), f_int("vehicle_id"), f_int("trailer_id"), ver,
+                     request.form.get("force") == "1")
+        elif act == "unassign":
+            s.unassign(g.user, t.id, f_str("reason"))
+        elif act == "outsource":
+            s.outsource(g.user, t.id, f_int("partner_id", True), f_decimal("partner_cost"), f_str("note"))
+        elif act == "milestone":
+            s.milestone(g.user, t.id, f_int("leg_id", True), f_str("kind", True).upper(), note=f_str("note"),
+                        client_at=_dt("at"))
+        elif act == "skip":
+            s.skip_leg(g.user, t.id, f_int("leg_id", True), f_str("reason", True))
+        elif act == "reassign":
+            s.reassign_remaining(g.user, t.id, f_int("driver_id", True), f_int("vehicle_id"), f_str("reason", True))
+        elif act == "cancel":
+            s.cancel_trip(g.user, t.id, f_str("reason", True))
+        elif act == "approve":
+            s.approve_trip(g.user, t.id, ver)
+        elif act == "revoke":
+            s.revoke_trip(g.user, t.id, f_str("reason", True))
+        elif act == "override":
+            km = f_str("distance_km")
+            s.set_override(g.user, t.id, f_decimal("amount"), f_str("reason"), float(km) if km else None)
+        elif act == "pay_line":
+            s.add_manual_line(g.user, t.id, f_int("driver_id"), f_decimal("amount", True), f_str("description", True))
+        elif act == "note":
+            s.update_trip(g.user, t.id, version=ver, dispatch_note=f_str("note"))
+        else:
+            abort(400)
+        flash("Đã cập nhật chuyến", "success")
+        return redirect(url_for("admin.trip_detail", trip_id=t.id))
+    evs = [(e, attachment_service.list_for("TRIP_EVENT", e.id)) for e in dispatch_service.events(t)]
+    preview = dispatch_service.preview_pay(t) if t.status == TripStatus.COMPLETED else None
+    exps = db.session.scalars(select(cash_service.Expense).where(cash_service.Expense.trip_id == t.id)).all()
+    return render_template("admin/trip_detail.html", t=t, evs=evs, preview=preview, exps=exps, TripStatus=TripStatus,
+                           LegType=LegType, drivers=_drivers(),
+                           vehicles=db.session.scalars(select(Vehicle).where(Vehicle.status == "ACTIVE")
+                                                       .order_by(Vehicle.license_plate)).all(),
+                           trailers=db.session.scalars(select(Trailer).where(Trailer.status == "ACTIVE")
+                                                       .order_by(Trailer.plate)).all(),
+                           partners=db.session.scalars(select(Partner).where(Partner.active.is_(True))).all(),
+                           problems={d.id: dispatch_service.availability_problems(d, None, None) for d in _drivers()})
+
+
+@bp.route("/attachments/<int:att_id>")
+@page()
+def attachment(att_id):
+    att, path = attachment_service.open_for(g.user, att_id)
+    return send_file(path, mimetype=att.mime, download_name=att.filename, max_age=3600)
+
+
+# ================================================================== ca làm việc, theo dõi
+
+@bp.route("/shifts", methods=["GET", "POST"])
+@page(P.SHIFT_REVIEW, P.TRACK_VIEW, P.ATT_VIEW)
+def shifts():
+    if request.method == "POST":
+        sid, act = f_int("shift_id", True), request.form.get("action")
+        if act == "close":
+            shift_service.force_close(g.user, sid, f_str("note", True))
+        else:
+            shift_service.review(g.user, sid, act == "approve", f_str("note"))
+        flash("Đã xử lý ca", "success")
+        return _back("admin.shifts")
+    stmt = shift_service.shifts_stmt(g.user, _a_date("date_from"), _a_date("date_to"), request.args.get("status"),
+                                     a_int("driver_id"))
+    return render_template("admin/shifts.html", data=paged(stmt, 40), ShiftStatus=ShiftStatus, drivers=_drivers())
+
+
+@bp.route("/tracking")
+@page(P.TRACK_VIEW)
+def tracking():
+    return render_template("admin/tracking.html")
+
+
+@bp.route("/tracking.json")
+@page(P.TRACK_VIEW)
+def tracking_json():
+    if a_int("trip_id") or a_int("shift_id"):
+        return jsonify({"points": shift_service.track(g.user, a_int("trip_id"), a_int("shift_id"))})
+    return jsonify({"items": shift_service.live_positions(g.user)})
+
+
+@bp.route("/duty", methods=["GET", "POST"])
+@page(P.DUTY)
+def duty():
+    if request.method == "POST":
+        if request.form.get("action") == "handover":
+            shift_service.handover(g.user, f_int("duty_id", True), f_str("note", True), f_int("to_user_id"))
+            flash("Đã giao ca", "success")
+        else:
+            shift_service.open_duty(g.user, f_date("work_date", True), f_str("name", True), _dt("starts_at"),
+                                    _dt("ends_at"), f_int("lead_user_id", True), f_int("team_id"))
+            flash("Đã mở ca trực", "success")
+        return redirect(url_for("admin.duty"))
+    rows = db.session.scalars(select(DutyShift).order_by(DutyShift.starts_at.desc()).limit(60)).all()
+    leads = db.session.scalars(select(User).where(User.role.in_(["SHIFT_LEAD", "MANAGER", "DISPATCHER"]),
+                                                  User.status == "ACTIVE").order_by(User.full_name)).all()
+    return render_template("admin/duty.html", rows=rows, leads=leads, users={u.id: u for u in leads},
+                           today=business_date())
+
+
+# ================================================================== tạm ứng / chi phí / giải trừ
+
+@bp.route("/advances", methods=["GET", "POST"])
+@page(P.ADV_APPROVE, P.CASH, P.SETTLEMENT, P.EXPENSE_VIEW)
+def advances():
+    if request.method == "POST":
+        act = request.form.get("action")
+        if act == "create":
+            cash_service.request_advance(g.user, f_decimal("amount", True), f_str("purpose", True), f_str("reason"),
+                                         driver_id=f_int("driver_id", True))
+        elif act in ("approve", "reject"):
+            cash_service.decide_advance(g.user, f_int("id", True), act == "approve", f_str("note"))
+        elif act == "pay":
+            cash_service.pay_advance(g.user, f_int("id", True), f_str("method") or "CASH", f_str("ref"))
+        flash("Đã cập nhật tạm ứng", "success")
+        return _back("admin.advances")
+    stmt = cash_service.advances_stmt(g.user, request.args.get("status"), a_int("driver_id"))
+    return render_template("admin/advances.html", data=paged(stmt, 40), AdvStatus=AdvStatus, drivers=_drivers())
+
+
+@bp.route("/expenses", methods=["GET", "POST"])
+@page(P.EXPENSE_VIEW, P.EXPENSE_REVIEW)
+def expenses():
+    if request.method == "POST":
+        act = request.form.get("action")
+        if act == "create":
+            cash_service.create_expense(
+                g.user, f_int("category_id", True), f_date("spent_on", True), total=f_decimal("total", True),
+                vat_rate=f_decimal("vat_rate") or Decimal(0), trip_id=f_int("trip_id"),
+                invoice_no=f_str("invoice_no"), invoice_date=f_date("invoice_date"),
+                supplier_name=f_str("supplier_name"), supplier_tax_code=f_str("supplier_tax_code"),
+                payment_source=f_str("payment_source") or "COMPANY", note=f_str("note"), driver_id=f_int("driver_id"))
+        else:
+            cash_service.review_expense(g.user, f_int("id", True), act == "approve", f_str("note"),
+                                        invoice_no=f_str("invoice_no"), supplier_tax_code=f_str("supplier_tax_code"))
+        flash("Đã lưu chi phí", "success")
+        return _back("admin.expenses")
+    stmt = cash_service.expenses_stmt(g.user, request.args.get("status"), a_int("driver_id"), a_int("trip_id"),
+                                      _a_date("date_from"), _a_date("date_to"))
+    data = paged(stmt, 40)
+    photos = {e.id: attachment_service.list_for("EXPENSE", e.id) for e in data["items"]}
+    return render_template("admin/expenses.html", data=data, photos=photos, ExpStatus=ExpStatus, drivers=_drivers(),
+                           cats=db.session.scalars(select(ExpenseCategory).where(ExpenseCategory.active.is_(True))
+                                                   .order_by(ExpenseCategory.name)).all(), today=business_date())
+
+
+@bp.route("/ledger")
+@page(P.SETTLEMENT, P.CASH, P.REPORT_VIEW)
+def ledger():
+    return render_template("admin/ledger.html", rows=report_v2.ledger_summary(g.user))
+
+
+@bp.route("/ledger/<int:driver_id>", methods=["GET", "POST"])
+@page(P.SETTLEMENT, P.CASH, P.REPORT_VIEW)
+def ledger_detail(driver_id):
+    d = db.session.get(Driver, driver_id) or abort(404)
+    if not data_scope(g.user).allows_driver(d):
+        abort(404)
+    if request.method == "POST":
+        if request.form.get("action") == "settle":
+            ids = [int(x) for x in request.form.getlist("expense_ids")]
+            s = cash_service.create_settlement(g.user, d.id, ids, f_str("resolution") or "CARRY", f_str("note"))
+            flash(f"Đã giải trừ {s.code}", "success")
+        else:
+            cash_service.record_cash(g.user, d.id, f_decimal("amount", True), f_str("direction", True),
+                                     f_str("note", True))
+            flash("Đã ghi nhận thu / chi", "success")
+        return redirect(url_for("admin.ledger_detail", driver_id=d.id))
+    entries = db.session.scalars(cash_service.ledger_stmt(g.user, d.id).limit(300)).all()
+    open_exps = db.session.scalars(cash_service.expenses_stmt(g.user, ExpStatus.APPROVED, d.id)
+                                   .where(cash_service.Expense.payment_source != "COMPANY")).all()
+    sets = db.session.scalars(cash_service.settlements_stmt(g.user, d.id).limit(50)).all()
+    return render_template("admin/ledger_detail.html", d=d, entries=entries, open_exps=open_exps, sets=sets,
+                           balance=cash_service.ledger_balance(d.id))
+
+
+# ================================================================== thưởng phạt, nghỉ phép
+
+@bp.route("/pay-items", methods=["GET", "POST"])
+@page(P.PAYITEM_CREATE, P.PAYITEM_APPROVE, P.PAYROLL_VIEW)
+def pay_items():
+    if request.method == "POST":
+        act = request.form.get("action")
+        if act == "create":
+            cash_service.create_pay_item(g.user, f_int("driver_id", True), f_int("period_id", True),
+                                         f_str("kind", True), f_decimal("amount", True), f_str("reason", True),
+                                         request.form.get("taxable") == "on", f_int("trip_id"))
+        else:
+            cash_service.decide_pay_item(g.user, f_int("id", True), act == "approve")
+        flash("Đã lưu", "success")
+        return _back("admin.pay_items")
+    stmt = data_scope(g.user).apply(select(PayItem), PayItem.driver_id).order_by(PayItem.id.desc())
+    if a_int("period_id"):
+        stmt = stmt.where(PayItem.period_id == a_int("period_id"))
+    periods = db.session.scalars(select(PayrollPeriod).order_by(PayrollPeriod.start_date.desc()).limit(12)).all()
+    return render_template("admin/pay_items.html", data=paged(stmt, 40), drivers=_drivers(), periods=periods)
+
+
+@bp.route("/leaves", methods=["GET", "POST"])
+@page(P.LEAVE_APPROVE, P.ATT_VIEW)
+def leaves():
+    if request.method == "POST":
+        if request.form.get("action") == "create":
+            shift_service.request_leave(g.user, f_date("date_from", True), f_date("date_to", True),
+                                        f_str("leave_type", True), f_str("reason"), f_int("driver_id", True))
+        else:
+            shift_service.decide_leave(g.user, f_int("id", True), request.form.get("action") == "approve")
+        flash("Đã lưu", "success")
+        return _back("admin.leaves")
+    stmt = data_scope(g.user).apply(select(LeaveRequest), LeaveRequest.driver_id).order_by(LeaveRequest.id.desc())
+    return render_template("admin/leaves.html", data=paged(stmt, 40), drivers=_drivers())
+
+
+# ================================================================== cấu hình, thông báo
+
+@bp.route("/settings", methods=["GET", "POST"])
+@page(P.SETTINGS, P.PAYRULES)
+def settings():
+    items = settings_service.all_settings()
+    if request.method == "POST":
+        if not has_perm(g.user, P.SETTINGS):
+            abort(403)
+        for it in items:
+            k = it["key"]
+            if k not in request.form:
+                continue
+            if it["kind"] == "bool":
+                v = "on" in request.form.getlist(k)
+            elif it["kind"] == "list":
+                v = [x.strip() for x in (request.form.get(k) or "").split(",") if x.strip()]
+            elif it["kind"] == "json":
+                import json
+
+                try:
+                    v = json.loads(request.form.get(k) or "null")
+                except ValueError as exc:
+                    raise AppError(f"{k}: JSON không hợp lệ", status=422) from exc
+            else:
+                v = request.form.get(k)
+            if v != it["value"]:
+                settings_service.set_value(k, v, g.user.id)
+        db.session.commit()
+        flash("Đã lưu cấu hình", "success")
+        return redirect(url_for("admin.settings"))
+    groups: dict[str, list] = {}
+    for it in items:
+        groups.setdefault(it["group"], []).append(it)
+    return render_template("admin/settings.html", groups=groups)
+
+
+@bp.route("/notifications", methods=["GET", "POST"])
+@page()
+def notifications():
+    if request.method == "POST":
+        db.session.execute(update(Notification).where(Notification.user_id == g.user.id,
+                                                      Notification.read_at.is_(None)).values(read_at=utcnow()))
+        db.session.commit()
+        return redirect(url_for("admin.notifications"))
+    stmt = select(Notification).where(Notification.user_id == g.user.id).order_by(Notification.id.desc())
+    return render_template("admin/notifications.html", data=paged(stmt, 50))
+
+
+# ================================================================== báo cáo v2
+
+REPORTS = {
+    "margin": ("Lãi gộp theo chuyến", [("trip", "Chuyến"), ("order", "Đơn"), ("customer", "Khách"),
+                                        ("completed", "Ngày"), ("driver", "Tài xế / đối tác"),
+                                        ("revenue", "Doanh thu"), ("driver_pay", "Tiền tài xế"),
+                                        ("expenses", "Chi phí"), ("partner_cost", "Thuê ngoài"), ("margin", "Lãi gộp")]),
+    "performance": ("Hiệu suất tài xế", [("driver_code", "Mã"), ("driver", "Tài xế"), ("shifts", "Ca"),
+                                         ("hours", "Giờ"), ("km", "Km"), ("trips", "Chuyến"),
+                                         ("avg_wait_min", "Chờ TB (phút)"), ("late_cutoff", "Trễ cắt máng"),
+                                         ("trip_pay", "Tiền chuyến")]),
+    "customer": ("Chi phí theo khách hàng", [("order", "Booking/Bill"), ("kind", "Loại"),
+                                              ("container_no", "Số cont"), ("size", "Cỡ"), ("truck_pick", "Xe lấy"),
+                                              ("truck_drop", "Xe hạ"), ("first_date", "Ngày đầu"),
+                                              ("last_date", "Ngày cuối"), ("site", "Kho"), ("lift_on", "Phí nâng"),
+                                              ("lift_on_inv", "HĐ nâng"), ("lift_off", "Phí hạ"),
+                                              ("lift_off_inv", "HĐ hạ"), ("other", "Khác")]),
+    "ledger": ("Công nợ tạm ứng", [("code", "Mã TX"), ("driver", "Tài xế"), ("balance", "Dư nợ"),
+                                   ("last_entry", "Phát sinh cuối"), ("oldest_advance_days", "Tuổi nợ (ngày)")]),
+}
+
+
+@bp.route("/reports2")
+@page(P.REPORT_VIEW)
+def reports2():
+    kind = request.args.get("kind", "margin")
+    if kind not in REPORTS:
+        abort(404)
+    today = business_date()
+    d_from, d_to = _a_date("date_from", today.replace(day=1)), _a_date("date_to", today)
+    rows, extra = [], None
+    if kind == "margin":
+        rows = report_v2.trip_margin(g.user, d_from, d_to)
+    elif kind == "performance":
+        rows = report_v2.driver_performance(g.user, d_from, d_to)
+    elif kind == "customer" and a_int("customer_id"):
+        res = report_v2.customer_cost(g.user, a_int("customer_id"), d_from, d_to)
+        rows, extra = res["rows"], res["totals"]
+    elif kind == "ledger":
+        rows = report_v2.ledger_summary(g.user)
+    title, cols = REPORTS[kind]
+    if request.args.get("export") == "xlsx":
+        return Response(report_v2.to_xlsx(rows, cols, title), mimetype=(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+            headers={"Content-Disposition": f'attachment; filename="{kind}_{d_from}_{d_to}.xlsx"'})
+    return render_template("admin/reports2.html", kind=kind, title=title, cols=cols, rows=rows, extra=extra,
+                           reports=REPORTS, d_from=d_from, d_to=d_to,
+                           customers=db.session.scalars(select(Customer).order_by(Customer.name)).all())
+
+
+@bp.route("/payroll-periods/<int:period_id>/bank-file")
+@page(P.REPORT_EXPORT)
+def bank_file(period_id):
+    p = db.session.get(PayrollPeriod, period_id) or abort(404)
+    if p.status != "CLOSED":
+        flash("Chỉ xuất file chuyển khoản cho kỳ đã chốt", "error")
+        return _back("admin.periods")
+    return Response(report_v2.bank_transfer_xlsx(p.id),
+                    mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="chuyen_khoan_{p.code}.xlsx"'})
+
+
+@bp.route("/payroll-periods/<int:period_id>/mode", methods=["POST"])
+@page(P.PERIOD_MANAGE)
+def period_mode(period_id):
+    from ..services import period_service
+
+    period_service.set_mode(period_id, f_str("mode", True))
+    flash("Đã đổi cách tính lương của kỳ", "success")
+    return _back("admin.periods")
+
+
+def unread_count(user) -> int:
+    if not user:
+        return 0
+    return db.session.scalar(select(func.count()).where(Notification.user_id == user.id,
+                                                        Notification.read_at.is_(None))) or 0
+
+
+_unused = (timedelta, DriverShift)

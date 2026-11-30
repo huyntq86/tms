@@ -82,3 +82,26 @@ Quản lý duyệt/trả lại → Kế toán tổng hợp kỳ → Người ch�
 3. Dựng staging bằng `deploy/docker-compose.yml`, cấu hình TLS, cron backup/healthcheck, diễn tập restore.
 4. Đo tải staging (mục tiêu p95 < 500 ms, 100 người dùng đồng thời) khi có số liệu Q09.
 5. Bổ sung OpenAPI tự sinh (ví dụ `flask-smorest`/`spectree`) từ các schema pydantic sẵn có.
+
+## v0.2 – Điều độ, ca tài xế, tiền & lương theo chuyến (M13–M20)
+
+Tham chiếu nghiệp vụ hệ thống mẫu (tms.unilogistics.vn) + đặc tả `DAPMS v0.2` (Claude Doc). Các điểm chưa chốt
+(Q13–Q30) không mã hóa cứng mà đưa thành **cấu hình** (`/admin/settings`, bảng `settings`):
+
+| Nhóm | Cấu hình chính | Mặc định |
+| --- | --- | --- |
+| Tiền chuyến | `pay.scope` TRIP / LEG, `pay.require_rate`, `pay.split_by_legs`, `pay.surcharge_enabled`, `revenue.enabled` | TRIP, bắt buộc giá |
+| Điều độ | `dispatch.require_open_shift`, `dispatch.accept_timeout_min`, `dispatch.idle_alert_hours`, `dispatch.cutoff_alert_hours`, `trip.photo_required_legs`, `trip.late_sync_minutes` | |
+| Ca | `shift.require_zone`, `shift.max_hours`, `shift.forgot_checkout_hours`, `shift.ping_minutes`, `shift.location_retention_days` | |
+| Lương | `payroll.default_mode` QTY / TRIP, `payroll.cap_base_at_standard`, `payroll.count_paid_leave`, `payroll.rounding`, `payroll.insurance_*`, `payroll.pit_*`, `payroll.salary_advance_deduct` | QTY (giữ cách v0.1) |
+| Tạm ứng / chi phí | `advance.limit_lead`, `advance.limit_manager`, `advance.max_outstanding`, `advance.settle_days`, `expense.require_photo` | 2 tr / 10 tr |
+
+Luồng chính: Đơn (Booking/Bill) → Container → Chuyến (chặng theo mẫu XUẤT: lấy rỗng → đóng hàng → hạ cảng; NHẬP:
+lấy hàng → giao kho → trả rỗng; NỘI ĐỊA) → giao tài xế đang trong ca → tài xế nhận lệnh, báo mốc từng chặng (GPS, ảnh
+EIR, số cont/seal, hỗ trợ offline) → hoàn thành → trưởng ca duyệt (bảng giá theo khách > tuyến > vùng > km > đồng giá,
+phụ phí chờ/đêm/nặng) → kỳ lương chế độ TRIP gộp: lương cơ bản theo ca, tiền chuyến, phụ phí, phụ cấp, thưởng/phạt,
+BHXH, thuế TNCN (tùy chọn), trừ ứng lương, bù trừ công nợ tạm ứng → chốt kỳ khóa chuyến.
+
+Vai trò mới: Điều độ viên, Trưởng ca điều độ, Thủ quỹ (phạm vi theo đội như Quản lý; Thủ quỹ toàn công ty).
+Kiểm thử: `tests/test_v2_flow.py` (luồng đầy đủ + ngoại lệ), `tests/test_admin_v2.py` (mọi trang web theo 7 vai trò).
+Giới hạn còn lại: app chỉ gửi vị trí khi đang mở (chưa theo dõi nền); đẩy thông báo FCM cần `FCM_SERVER_KEY`.

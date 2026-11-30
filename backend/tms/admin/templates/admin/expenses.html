@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge, pager with context %}
+{% block title %}Chi phí chuyến{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Chi phí chuyến</h1><p class="sub">Tài xế kê khai kèm ảnh hóa đơn trên app; kế toán kiểm tra số hóa đơn / MST rồi duyệt; chi phí đã duyệt được đưa vào giải trừ tạm ứng.</p></div>
+<form method="get" class="actions"><label>Trạng thái<select name="status"><option value="">Tất cả</option>{% for k, l in ExpStatus.LABELS.items() %}<option value="{{ k }}" {{ 'selected' if request.args.status == k }}>{{ l }}</option>{% endfor %}</select></label>
+<label>Tài xế<select name="driver_id"><option value="">Tất cả</option>{% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if request.args.driver_id == d.id|string }}>{{ d.full_name }}</option>{% endfor %}</select></label>
+<label>Từ<input type="date" name="date_from" value="{{ request.args.date_from or '' }}"></label><label>Đến<input type="date" name="date_to" value="{{ request.args.date_to or '' }}"></label><button class="btn ghost">Lọc</button></form></div>
+{% if has_perm(P.EXPENSE_REVIEW) %}<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="create"><h2 class="wide">Nhập chi phí (kế toán)</h2>
+<label>Loại<select name="category_id">{% for c in cats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label><label>Ngày<input type="date" name="spent_on" value="{{ today.isoformat() }}"></label>
+<label>Tổng tiền (gồm VAT)<input name="total" required></label><label>VAT %<input name="vat_rate" value="0"></label>
+<label>Tài xế (nếu tài xế ứng)<select name="driver_id"><option value="">— Công ty trả —</option>{% for d in drivers %}<option value="{{ d.id }}">{{ d.full_name }}</option>{% endfor %}</select></label>
+<label>Nguồn tiền<select name="payment_source"><option value="COMPANY">Công ty trả</option><option value="ADVANCE">Từ tạm ứng</option><option value="DRIVER_OWN">Tài xế tự trả</option></select></label>
+<label>ID chuyến<input name="trip_id"></label><label>Số hóa đơn<input name="invoice_no"></label><label>Ngày HĐ<input type="date" name="invoice_date"></label><label>Nhà cung cấp<input name="supplier_name"></label><label>MST NCC<input name="supplier_tax_code"></label><label>Ghi chú<input name="note"></label>
+<div><button class="btn">Lưu</button></div></form>{% endif %}
+<div class="card"><table><thead><tr><th>Ngày</th><th>Tài xế</th><th>Loại</th><th>Chuyến / cont</th><th>Hóa đơn</th><th class="num">Trước VAT</th><th class="num">VAT</th><th class="num">Tổng</th><th>Ảnh</th><th>TT</th><th></th></tr></thead>
+{% for e in data['items'] %}<tr><td>{{ e.spent_on | dmy }}</td><td>{{ e.driver.full_name if e.driver else 'Công ty' }}</td><td>{{ e.category.name }}</td>
+<td>{% if e.trip %}<a class="mono" href="{{ url_for('admin.trip_detail', trip_id=e.trip.id) }}">{{ e.trip.code }}</a>{% endif %}<br><span class="mono">{{ e.container.container_no if e.container else '' }}</span></td>
+<td>{{ e.invoice_no or '—' }}<br><span class="muted">{{ e.supplier_tax_code or '' }}</span></td><td class="num">{{ e.amount_before_vat | vnd }}</td><td class="num">{{ e.vat_amount | vnd }}</td><td class="num"><strong>{{ e.total | vnd }}</strong></td>
+<td class="thumbs">{% for p in photos[e.id] %}<a target="_blank" href="{{ url_for('admin.attachment', att_id=p.id) }}">{% if p.mime.startswith('image') %}<img src="{{ url_for('admin.attachment', att_id=p.id) }}" style="width:48px;height:48px" alt="">{% else %}PDF{% endif %}</a>{% endfor %}</td>
+<td>{{ badge(e.status, ExpStatus.LABELS.get(e.status)) }}{% if e.review_note %}<br><span class="muted">{{ e.review_note }}</span>{% endif %}</td>
+<td>{% if e.status == 'SUBMITTED' and has_perm(P.EXPENSE_REVIEW) %}<form method="post" class="actions">{{ csrf() }}<input type="hidden" name="id" value="{{ e.id }}"><input name="invoice_no" placeholder="Số HĐ" value="{{ e.invoice_no or '' }}" style="width:90px"><input name="note" placeholder="Ghi chú" style="width:100px"><button class="btn sm" name="action" value="approve">Duyệt</button><button class="btn sm danger" name="action" value="reject">Loại</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="11" class="empty">Không có chi phí</td></tr>{% endfor %}</table>{{ pager(data, 'admin.expenses') }}</div>
+{% endblock %}

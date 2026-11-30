@@ -1,6 +1,7 @@
 """M06: tổng hợp, phiên bản bảng lương, xác nhận, chốt kỳ, điều chỉnh có kiểm soát."""
 
 from collections import defaultdict
+from datetime import timedelta
 from decimal import Decimal
 
 from flask import current_app
@@ -16,14 +17,18 @@ from ..models import (
     Attendance,
     AttStatus,
     Driver,
+    LedgerEntry,
     Payroll,
     PayrollAdjustment,
     PayrollDetail,
     PayrollPeriod,
     PeriodStatus,
+    Settlement,
+    Trip,
+    TripStatus,
     User,
 )
-from . import period_service
+from . import payroll_v2, period_service
 
 ZERO = Decimal(0)
 
@@ -65,14 +70,23 @@ def calculate(user: User, period_id: int) -> dict:
     if period.status == PeriodStatus.CLOSED:
         raise Conflict("Kỳ đã chốt, không thể tính lại", code="PERIOD_CLOSED")
 
-    totals = _source_totals(period.id)
     run = period.calc_run + 1
     # Tính lại thay thế bản nháp cũ, không cộng dồn (T07)
     db.session.execute(
         update(Payroll).where(Payroll.period_id == period.id, Payroll.is_current.is_(True)).values(is_current=False)
     )
     grand = ZERO
-    for driver_id, t in totals.items():
+    if period.mode == "TRIP":
+        totals = {}
+        for driver_id in sorted(payroll_v2.candidate_driver_ids(period)):
+            p = payroll_v2.build_payroll(period, db.session.get(Driver, driver_id), run, user.id)
+            if p is not None:
+                db.session.add(p)
+                totals[driver_id] = p
+                grand += p.total_amount
+    else:
+        totals = _source_totals(period.id)
+    for driver_id, t in (totals.items() if period.mode != "TRIP" else []):
         driver = db.session.get(Driver, driver_id)
         payroll = Payroll(
             period_id=period.id, driver_id=driver_id, calc_run=run, is_current=True,
@@ -114,7 +128,16 @@ def pending_summary(period_id: int) -> dict:
         select(func.count()).where(PayrollAdjustment.target_period_id == period_id,
                                    PayrollAdjustment.status == AdjStatus.PENDING)
     )
-    return {"attendances": {s: c for s, c in rows}, "adjustments": pending_adj or 0}
+    out = {"attendances": {s: c for s, c in rows}, "adjustments": pending_adj or 0}
+    period = db.session.get(PayrollPeriod, period_id)
+    if period is not None and period.mode == "TRIP":
+        out.update(payroll_v2.pending(period))
+    return out
+
+
+def has_pending(pend: dict) -> bool:
+    return bool(pend["attendances"] or pend["adjustments"] or pend.get("trips_unapproved")
+                or pend.get("shifts_unreviewed") or pend.get("pay_items_pending"))
 
 
 def approve_period(user: User, period_id: int, version: int | None) -> PayrollPeriod:
@@ -141,19 +164,24 @@ def close_period(user: User, period_id: int, version: int | None) -> PayrollPeri
     if period.status != PeriodStatus.APPROVED:
         raise Conflict("Kỳ phải được xác nhận trước khi chốt", code="INVALID_STATE")
     pend = pending_summary(period.id)
-    if pend["attendances"] or pend["adjustments"]:
+    if has_pending(pend):
         raise Conflict("Còn hồ sơ chưa xử lý, không thể chốt kỳ", code="PENDING_RECORDS", extra={"pending": pend})
 
     # Đối chiếu tổng nguồn với bảng lương hiện hành
-    src = _source_totals(period.id)
     current = {p.driver_id: p for p in db.session.scalars(
         select(Payroll).where(Payroll.period_id == period.id, Payroll.is_current.is_(True))
     )}
-    mismatch = set(src) ^ set(current)
-    for driver_id, t in src.items():
-        p = current.get(driver_id)
-        if p and (p.total_amount != t["work"] + t["adj"] or p.total_quantity != t["qty"]):
-            mismatch.add(driver_id)
+    if period.mode == "TRIP":
+        src_net = payroll_v2.source_totals(period)
+        mismatch = set(src_net) ^ set(current)
+        mismatch |= {d for d, net in src_net.items() if d in current and current[d].total_amount != net}
+    else:
+        src = _source_totals(period.id)
+        mismatch = set(src) ^ set(current)
+        for driver_id, t in src.items():
+            p = current.get(driver_id)
+            if p and (p.total_amount != t["work"] + t["adj"] or p.total_quantity != t["qty"]):
+                mismatch.add(driver_id)
     if period.needs_recalc or mismatch:
         raise Conflict("Bảng lương không khớp dữ liệu nguồn, cần tổng hợp lại", code="PAYROLL_MISMATCH",
                        extra={"driver_ids": sorted(mismatch)})
@@ -163,6 +191,16 @@ def close_period(user: User, period_id: int, version: int | None) -> PayrollPeri
         .where(Attendance.period_id == period.id, Attendance.status == AttStatus.APPROVED)
         .values(status=AttStatus.LOCKED, version=Attendance.version + 1)
     )
+    if period.mode == "TRIP":
+        db.session.execute(update(Trip).where(Trip.period_id == period.id, Trip.status == TripStatus.APPROVED)
+                           .values(status=TripStatus.LOCKED, version=Trip.version + 1))
+        # Tạm ứng còn dư được trừ qua lương: ghi sổ công nợ để số dư về đúng
+        for st in db.session.scalars(select(Settlement).where(Settlement.payroll_period_id == period.id)):
+            if st.balance_after:
+                db.session.add(LedgerEntry(driver_id=st.driver_id, entry_date=period.end_date - timedelta(days=1),
+                                           kind="PAYROLL", amount=-st.balance_after, ref_type="SETTLEMENT",
+                                           ref_id=st.id, created_by=user.id,
+                                           description=f"Xử lý qua lương kỳ {period.code} ({st.code})"))
     db.session.execute(
         update(Payroll).where(Payroll.period_id == period.id, Payroll.is_current.is_(True)).values(is_final=True)
     )

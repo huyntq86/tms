@@ -1,0 +1,31 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge, pager with context %}
+{% block title %}Bảng điều độ{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Bảng điều độ</h1><p class="sub">Giao lệnh cho tài xế đang trong ca; theo dõi trạng thái từng chặng; duyệt chuyến hoàn thành để tính lương.</p></div>
+<form method="get" class="actions">
+  <label>Trạng thái<select name="status"><option value="">Tất cả</option><option value="PLANNED,ASSIGNED,ACCEPTED,IN_PROGRESS" {{ 'selected' if request.args.status == 'PLANNED,ASSIGNED,ACCEPTED,IN_PROGRESS' }}>Đang mở</option>{% for k, l in TripStatus.LABELS.items() %}<option value="{{ k }}" {{ 'selected' if request.args.status == k }}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Tài xế<select name="driver_id"><option value="">Tất cả</option>{% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if request.args.driver_id == d.id|string }}>{{ d.driver_code }} · {{ d.full_name }}</option>{% endfor %}</select></label>
+  <label>Từ<input type="date" name="date_from" value="{{ request.args.date_from or '' }}"></label><label>Đến<input type="date" name="date_to" value="{{ request.args.date_to or '' }}"></label>
+  <label>Tìm<input name="q" value="{{ request.args.q or '' }}" placeholder="mã chuyến / cont / booking"></label><button class="btn ghost">Lọc</button></form></div>
+{% if dash %}<div class="grid g4">
+  <div class="card stat"><div class="k">Chờ giao</div><div class="v">{{ dash.trips_by_status.get('PLANNED', 0) }}</div></div>
+  <div class="card stat"><div class="k">Đang chạy</div><div class="v">{{ dash.trips_by_status.get('IN_PROGRESS', 0) + dash.trips_by_status.get('ACCEPTED', 0) }}</div></div>
+  <div class="card stat"><div class="k">Tài xế trong ca / rảnh</div><div class="v">{{ dash.drivers_on_shift }} / {{ dash.drivers_free }}</div></div>
+  <div class="card stat"><div class="k">Chờ duyệt</div><div class="v">{{ dash.trips_by_status.get('COMPLETED', 0) }}</div></div>
+</div>
+{% if dash.cutoff_soon %}<div class="warnbox">Sắp / quá cắt máng: {% for o in dash.cutoff_soon %}<a href="{{ url_for('admin.order_detail', order_id=o.id) }}">{{ o.ref_no }}</a>{{ ' (QUÁ)' if o.late }}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}{% endif %}
+<div class="grid" style="grid-template-columns: 3fr 1fr">
+<div class="card"><table>
+<thead><tr><th>Chuyến</th><th>Đơn / khách</th><th>Cont</th><th>Chặng</th><th>Tài xế / xe</th><th>TT</th></tr></thead>
+{% for t in data['items'] %}<tr><td><a class="mono" href="{{ url_for('admin.trip_detail', trip_id=t.id) }}">{{ t.code }}</a></td>
+<td><span class="mono">{{ t.order.ref_no }}</span><br><span class="muted">{{ t.order.customer.name }}</span></td>
+<td class="mono">{% for c in t.containers %}{{ c.container_no or c.size_type }}<br>{% endfor %}</td>
+<td><div class="legs">{% for lg in t.legs %}<span class="leg {{ lg.status }}" title="{{ lg.location.name if lg.location else '' }}">{{ lg.seq }}. {{ lg.leg_type|replace('_', ' ')|lower }}</span>{% endfor %}</div></td>
+<td>{% if t.driver %}{{ t.driver.full_name }}<br><span class="mono muted">{{ t.vehicle.license_plate if t.vehicle else '' }}</span>{% elif t.partner %}Thuê: {{ t.partner.name }}{% else %}<span class="muted">—</span>{% endif %}</td>
+<td>{{ badge(t.status, TripStatus.LABELS.get(t.status)) }}</td></tr>
+{% else %}<tr><td colspan="6" class="empty">Không có chuyến</td></tr>{% endfor %}</table>{{ pager(data, 'admin.trips') }}</div>
+{% if avail %}<div class="card"><h2>Tài xế</h2><table>
+{% for a in avail %}<tr><td>{{ a.d.driver_code }} · {{ a.d.full_name }}<br>{% if a.shift %}<span class="badge b-OPEN">Trong ca</span> <span class="mono muted">{{ a.shift.vehicle.license_plate if a.shift.vehicle else '' }}</span>{% else %}<span class="muted">Chưa check-in</span>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
+</div>
+{% endblock %}

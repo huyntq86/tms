@@ -1,0 +1,48 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, pager with context %}
+{% block title %}{{ r.label }}{% endblock %}
+{% macro input(f, v) -%}
+  {%- if f.kind == 'bool' -%}<input type="checkbox" name="{{ f.name }}" style="width:auto" {{ 'checked' if (v if v is not none else f.default) }}>
+  {%- elif f.kind == 'choice' -%}<select name="{{ f.name }}">{% if not f.required %}<option value="">—</option>{% endif %}{% for k, lbl in f.choices.items() %}<option value="{{ k }}" {{ 'selected' if (v if v is not none else f.default) == k }}>{{ lbl }}</option>{% endfor %}</select>
+  {%- elif f.kind == 'fk' -%}<select name="{{ f.name }}">{% if not f.required %}<option value="">—</option>{% endif %}{% for id, lbl in opts[f.name] %}<option value="{{ id }}" {{ 'selected' if v == id }}>{{ lbl }}</option>{% endfor %}</select>
+  {%- elif f.kind == 'date' -%}<input type="date" name="{{ f.name }}" value="{{ v or '' }}" {{ 'required' if f.required }}>
+  {%- elif f.kind == 'time' -%}<input type="time" name="{{ f.name }}" value="{{ v or '' }}">
+  {%- elif f.kind in ('int', 'float', 'decimal') -%}<input name="{{ f.name }}" inputmode="decimal" value="{{ v if v is not none else (f.default if f.default is not none else '') }}" {{ 'required' if f.required }}>
+  {%- else -%}<input name="{{ f.name }}" value="{{ v or '' }}" {{ 'required' if f.required }} {{ 'readonly' if f.immutable and edit }}>
+  {%- endif -%}
+{%- endmacro %}
+{% block content %}
+<div class="head"><div><h1>{{ r.label }}</h1><p class="sub"><a href="{{ url_for('admin.res_index') }}">‹ Danh mục</a></p></div>
+  <form method="get" class="actions">{% for k in r.filters %}{% set f = r.field(k) %}<label>{{ f.label }}
+    {% if f.kind == 'choice' %}<select name="{{ k }}"><option value="">Tất cả</option>{% for c, l in f.choices.items() %}<option value="{{ c }}" {{ 'selected' if filters[k] == c }}>{{ l }}</option>{% endfor %}</select>
+    {% elif f.kind == 'fk' %}<select name="{{ k }}"><option value="">Tất cả</option>{% for id, l in opts[k] %}<option value="{{ id }}" {{ 'selected' if filters[k] == id|string }}>{{ l }}</option>{% endfor %}</select>
+    {% else %}<input name="{{ k }}" value="{{ filters[k] or '' }}">{% endif %}</label>{% endfor %}
+    {% if r.search %}<label>Tìm<input name="q" value="{{ request.args.q or '' }}"></label>{% endif %}<button class="btn ghost">Lọc</button></form>
+</div>
+{% if can_edit %}
+<form class="card form" method="post">
+  {{ csrf() }}<h2 class="wide">{{ 'Sửa #' ~ edit.id if edit else 'Thêm mới' }}</h2>
+  {% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}
+  {% for f in r.fields %}<label>{{ f.label }}{% if f.required %} *{% endif %}{{ input(f, edit[f.name] if edit else none) }}</label>{% endfor %}
+  <div class="actions"><button class="btn">Lưu</button>{% if edit %}<a href="{{ url_for('admin.res_list', name=r.name) }}">Hủy</a>{% endif %}</div>
+</form>
+{% endif %}
+<div class="card">
+  <table>
+    <thead><tr>{% for f in r.fields if f.list %}<th>{{ f.label }}</th>{% endfor %}<th></th></tr></thead>
+    {% for row in rows %}<tr>
+      {% for f in r.fields if f.list %}<td class="{{ 'num' if f.kind in ('decimal','int','float') }}">
+        {%- if f.kind == 'bool' %}{{ '✓' if row[f.name] else '' }}
+        {%- elif f.kind in ('choice','fk') %}{{ row[f.name ~ '_label'] or row[f.name.removesuffix('_id') ~ '_label'] or '—' }}
+        {%- elif f.kind == 'decimal' %}{{ row[f.name] | vnd }}
+        {%- elif f.kind == 'date' %}{{ row[f.name] | dmy if row[f.name] else '—' }}
+        {%- else %}{{ row[f.name] if row[f.name] is not none else '—' }}{% endif %}</td>{% endfor %}
+      <td>{% if can_edit %}<a href="{{ url_for('admin.res_list', name=r.name, edit=row.id, **filters) }}">Sửa</a>
+        {% if r.deletable %}<form class="inline" method="post" onsubmit="return confirm('Xóa?')">{{ csrf() }}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ row.id }}"><button class="btn sm danger">Xóa</button></form>{% endif %}{% endif %}</td>
+    </tr>{% else %}<tr><td colspan="20" class="empty">Chưa có dữ liệu</td></tr>{% endfor %}
+  </table>
+  <div class="pager muted">{{ data.total }} bản ghi · trang {{ data.page }}/{{ data.pages }}
+  {% if data.page > 1 %}<a href="{{ url_for('admin.res_list', name=r.name, page=data.page-1, **filters) }}">‹</a>{% endif %}
+  {% if data.page < data.pages %}<a href="{{ url_for('admin.res_list', name=r.name, page=data.page+1, **filters) }}">›</a>{% endif %}</div>
+</div>
+{% endblock %}

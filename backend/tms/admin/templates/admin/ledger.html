@@ -1,0 +1,8 @@
+{% extends "admin/base.html" %}
+{% block title %}Công nợ tạm ứng{% endblock %}
+{% block content %}
+<h1>Công nợ tạm ứng tài xế</h1><p class="sub">Dương = tài xế còn giữ tiền công ty (chưa giải trừ); âm = công ty còn nợ tài xế.</p>
+<div class="card"><table><thead><tr><th>Mã</th><th>Tài xế</th><th class="num">Dư nợ</th><th>Phát sinh cuối</th><th class="num">Tuổi nợ (ngày)</th><th></th></tr></thead>
+{% for r in rows %}<tr><td>{{ r.code }}</td><td>{{ r.driver }}</td><td class="num"><strong>{{ r.balance | vnd }}</strong></td><td>{{ r.last_entry | dmy }}</td><td class="num">{{ r.oldest_advance_days if r.oldest_advance_days is not none else '' }}</td><td><a href="{{ url_for('admin.ledger_detail', driver_id=r.driver_id) }}">Chi tiết / giải trừ</a></td></tr>
+{% else %}<tr><td colspan="6" class="empty">Chưa có phát sinh</td></tr>{% endfor %}</table></div>
+{% endblock %}

@@ -6,7 +6,8 @@ import '../core/format.dart';
 String errorText(Object e) {
   if (e is ApiException) return e.fullMessage;
   if (e is NetworkException) return e.message;
-  return 'Đã có lỗi xảy ra';
+  final t = e.toString().replaceFirst('Exception: ', '');
+  return t.isEmpty ? 'Đã có lỗi xảy ra' : t;
 }
 
 void showError(BuildContext context, Object e) {
