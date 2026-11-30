@@ -48,6 +48,26 @@ from ..services import (
 from . import bp
 from .support import a_int, f_date, f_decimal, f_int, f_str, page, paged
 
+EVENT_LABELS = {
+    "CREATE": "Tạo chuyến", "ASSIGN": "Giao lệnh", "UNASSIGN": "Rút lệnh", "ACCEPT": "Tài xế nhận lệnh",
+    "REJECT": "Tài xế từ chối", "ARRIVE": "Đến nơi", "DONE": "Hoàn thành chặng", "SKIP": "Bỏ chặng",
+    "INCIDENT": "Sự cố", "REASSIGN": "Đổi tài xế", "OUTSOURCE": "Thuê xe ngoài", "CANCEL": "Hủy chuyến",
+    "COMPLETE": "Hoàn thành chuyến", "APPROVE": "Duyệt chuyến", "REVOKE": "Thu hồi duyệt", "OVERRIDE": "Đặt tiền tay",
+    "PAY_MANUAL": "Thêm khoản tiền", "UPDATE": "Sửa chuyến", "LOCK": "Khóa theo kỳ lương",
+}
+
+
+STATUS_VI = {"OPEN": "Đang mở", "CLOSED": "Đã đóng", "NEW": "Mới", "IN_PROGRESS": "Đang chạy", "DONE": "Xong",
+             "CANCELLED": "Đã hủy", "PENDING": "Chờ duyệt", "APPROVED": "Đã duyệt", "REJECTED": "Từ chối"}
+
+
+@bp.app_context_processor
+def _v2_labels():
+    from ..models import LegStatus
+
+    return {"LegType": LegType, "LegStatus": LegStatus, "ExpStatus": ExpStatus, "EVENT_LABELS": EVENT_LABELS,
+            "ST": STATUS_VI}
+
 
 @bp.app_template_filter("dtl")
 def dtl(v):

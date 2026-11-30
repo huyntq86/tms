@@ -29,7 +29,7 @@
 <div class="card"><h2>Chặng</h2><table>
 <thead><tr><th>#</th><th>Việc</th><th>Địa điểm</th><th>Đến</th><th>Xong</th><th>Chờ</th><th>TT</th><th></th></tr></thead>
 {% for lg in t.legs %}<tr><td>{{ lg.seq }}</td><td>{{ LegType.LABELS.get(lg.leg_type) }}</td><td>{{ lg.location.name if lg.location else '—' }}</td>
-<td>{{ lg.arrived_at | dt }}</td><td>{{ lg.done_at | dt }}</td><td>{{ (lg.wait_minutes ~ "'") if lg.wait_minutes is not none else '' }}</td><td>{{ badge(lg.status) }}</td>
+<td>{{ lg.arrived_at | dt }}</td><td>{{ lg.done_at | dt }}</td><td>{{ (lg.wait_minutes ~ "'") if lg.wait_minutes is not none else '' }}</td><td>{{ badge(lg.status, LegStatus.LABELS.get(lg.status)) }}</td>
 <td>{% if has_perm(P.DISPATCH) and t.status in ('ACCEPTED', 'IN_PROGRESS') and lg.status in ('PENDING', 'ARRIVED') %}
   {% call act('Báo mốc thay', 'milestone') %}<input type="hidden" name="leg_id" value="{{ lg.id }}"><label>Mốc<select name="kind"><option value="ARRIVE">Đến nơi</option><option value="DONE">Hoàn thành</option></select></label><label>Thời điểm thực tế<input type="datetime-local" name="at"></label><label>Ghi chú (bắt buộc ghi lý do)<input name="note" required></label>{% endcall %}
   {% call act('Bỏ chặng', 'skip') %}<input type="hidden" name="leg_id" value="{{ lg.id }}"><label>Lý do<input name="reason" required></label>{% endcall %}
@@ -63,13 +63,13 @@
 
 <div class="grid g2">
 <div class="card"><h2>Nhật ký chuyến</h2><ul class="tl">
-{% for e, photos in evs %}<li><strong>{{ e.event_type }}</strong> · {{ e.at | dt }} · {{ e.actor.full_name if e.actor else '' }}
+{% for e, photos in evs %}<li><strong>{{ EVENT_LABELS.get(e.event_type, e.event_type) }}</strong> · {{ e.at | dt }} · {{ e.actor.full_name if e.actor else '' }}
   {% if e.late_sync %}<span class="badge b-PENDING">gửi trễ</span>{% endif %}{% if e.mock_location %}<span class="badge b-REJECTED">GPS giả</span>{% endif %}
   {% if e.lat %}<a class="muted" target="_blank" href="https://www.openstreetmap.org/?mlat={{ e.lat }}&mlon={{ e.lng }}#map=16/{{ e.lat }}/{{ e.lng }}">📍</a>{% endif %}
   {% if e.note %}<div>{{ e.note }}</div>{% endif %}
   {% if photos %}<div class="thumbs">{% for p in photos %}<a target="_blank" href="{{ url_for('admin.attachment', att_id=p.id) }}">{% if p.mime.startswith('image') %}<img src="{{ url_for('admin.attachment', att_id=p.id) }}" alt="">{% else %}{{ p.filename }}{% endif %}</a>{% endfor %}</div>{% endif %}
 </li>{% else %}<li class="muted">Chưa có sự kiện</li>{% endfor %}</ul></div>
 <div class="card"><h2>Chi phí của chuyến</h2><table>
-{% for e in exps %}<tr><td>{{ e.category.name }}</td><td>{{ e.invoice_no or '' }}</td><td class="num">{{ e.total | vnd }}</td><td>{{ badge(e.status) }}</td></tr>{% else %}<tr><td class="empty">Chưa có</td></tr>{% endfor %}</table></div>
+{% for e in exps %}<tr><td>{{ e.category.name }}</td><td>{{ e.invoice_no or '' }}</td><td class="num">{{ e.total | vnd }}</td><td>{{ badge(e.status, ExpStatus.LABELS.get(e.status)) }}</td></tr>{% else %}<tr><td class="empty">Chưa có</td></tr>{% endfor %}</table></div>
 </div>
 {% endblock %}

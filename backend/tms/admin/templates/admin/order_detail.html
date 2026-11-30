@@ -9,7 +9,7 @@
 <div class="card"><h2>Container ({{ o.containers|length }})</h2>
 <table><thead><tr><th>Số cont</th><th>Seal</th><th>Cỡ</th><th>Lấy</th><th>Đóng/giao</th><th>Hạ/trả</th><th>TT</th></tr></thead>
 {% for c in o.containers %}<tr><td class="mono">{{ c.container_no or '(chưa có)' }}</td><td class="mono">{{ c.seal_no or '—' }}</td><td>{{ c.size_type }}</td>
-<td>{{ c.loc_a.name if c.loc_a else '—' }}</td><td>{{ c.loc_b.name if c.loc_b else '—' }}</td><td>{{ c.loc_c.name if c.loc_c else '—' }}</td><td>{{ badge(c.status) }}</td></tr>
+<td>{{ c.loc_a.name if c.loc_a else '—' }}</td><td>{{ c.loc_b.name if c.loc_b else '—' }}</td><td>{{ c.loc_c.name if c.loc_c else '—' }}</td><td>{{ badge(c.status, ST.get(c.status)) }}</td></tr>
 {% if editable %}<tr><td colspan="7"><form method="post" class="actions">{{ csrf() }}<input type="hidden" name="action" value="update_container"><input type="hidden" name="container_id" value="{{ c.id }}">
 <input name="container_no" placeholder="Số cont" value="{{ c.container_no or '' }}" style="width:150px"><input name="seal_no" placeholder="Seal" value="{{ c.seal_no or '' }}" style="width:110px"><input name="weight_kg" placeholder="Kg" value="{{ c.weight_kg or '' }}" style="width:80px"><button class="btn sm ghost">Lưu</button></form></td></tr>{% endif %}
 {% else %}<tr><td colspan="7" class="empty">Chưa có container</td></tr>{% endfor %}</table></div>

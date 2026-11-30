@@ -21,7 +21,7 @@
 {% for t in data['items'] %}<tr><td><a class="mono" href="{{ url_for('admin.trip_detail', trip_id=t.id) }}">{{ t.code }}</a></td>
 <td><span class="mono">{{ t.order.ref_no }}</span><br><span class="muted">{{ t.order.customer.name }}</span></td>
 <td class="mono">{% for c in t.containers %}{{ c.container_no or c.size_type }}<br>{% endfor %}</td>
-<td><div class="legs">{% for lg in t.legs %}<span class="leg {{ lg.status }}" title="{{ lg.location.name if lg.location else '' }}">{{ lg.seq }}. {{ lg.leg_type|replace('_', ' ')|lower }}</span>{% endfor %}</div></td>
+<td><div class="legs">{% for lg in t.legs %}<span class="leg {{ lg.status }}" title="{{ lg.location.name if lg.location else '' }}">{{ lg.seq }}. {{ LegType.LABELS.get(lg.leg_type, lg.leg_type) }}</span>{% endfor %}</div></td>
 <td>{% if t.driver %}{{ t.driver.full_name }}<br><span class="mono muted">{{ t.vehicle.license_plate if t.vehicle else '' }}</span>{% elif t.partner %}Thuê: {{ t.partner.name }}{% else %}<span class="muted">—</span>{% endif %}</td>
 <td>{{ badge(t.status, TripStatus.LABELS.get(t.status)) }}</td></tr>
 {% else %}<tr><td colspan="6" class="empty">Không có chuyến</td></tr>{% endfor %}</table>{{ pager(data, 'admin.trips') }}</div>
