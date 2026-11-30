@@ -51,14 +51,24 @@ def update_user(user_id: int, full_name: str | None = None, role: str | None = N
             raise Unprocessable("Vai trò không hợp lệ")
         u.role = role
         revoke_all_sessions(u.id, "role_changed")
-    if team_ids is not None:
-        _set_scopes(u, team_ids)
+    if team_ids is not None or role is not None:
+        _set_scopes(u, team_ids if team_ids is not None else [s.team_id for s in u.scopes])
     audit("user.update", "user", u.id, before=before, after=snapshot(u, FIELDS))
     db.session.commit()
     return u
 
 
 def _set_scopes(u: User, team_ids: list[int]) -> None:
+    """Đội phụ trách chỉ có nghĩa với vai trò xem theo đội (Quản lý, Điều độ, Trưởng ca).
+    Vai trò khác (kế toán, chốt kỳ, thủ quỹ, quản trị: thấy toàn công ty; tài xế: chỉ thấy mình) -> xóa đội."""
+    from ..common.rbac import TEAM_SCOPE_ROLES
+
+    if u.role not in TEAM_SCOPE_ROLES:
+        u.scopes = []
+        return
+    if not team_ids:
+        raise Unprocessable(f"{Role.LABELS[u.role]} phải được gán ít nhất một đội (chỉ thấy tài xế thuộc đội đó)",
+                            field_errors={"team_ids": ["Chọn ít nhất một đội"]})
     for tid in team_ids:
         if not db.session.get(Team, tid):
             raise Unprocessable(f"Đội {tid} không tồn tại", field_errors={"team_ids": ["Không hợp lệ"]})

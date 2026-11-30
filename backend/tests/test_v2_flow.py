@@ -331,3 +331,18 @@ def test_dashboard_reports_and_alerts(api, app):
 def test_order_validation(api, bad):
     body = {"kind": "EXPORT", "ref_no": "BK1", "customer_id": CUST, **bad}
     assert api.post("dieudo", "/api/v1/orders", json=body).status_code in (404, 422)
+
+
+def test_team_scope_only_for_team_roles(app, api):
+    from tms.common.errors import Unprocessable
+    from tms.services import user_service
+
+    with app.app_context():
+        u = user_service.create_user("kt2", "Demo@1234x", "Kế toán 2", "ACCOUNTANT", [1])
+        assert u.scopes == []  # kế toán thấy toàn bộ, không giữ đội
+        with pytest.raises(Unprocessable):
+            user_service.create_user("dd2", "Demo@1234x", "Điều độ 2", "DISPATCHER", [])
+        d = user_service.create_user("dd3", "Demo@1234x", "Điều độ 3", "DISPATCHER", [1])
+        assert [s.team_id for s in d.scopes] == [1]
+        d = user_service.update_user(d.id, role="CASHIER")
+        assert d.scopes == []
