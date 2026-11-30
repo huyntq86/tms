@@ -26,6 +26,7 @@ class Config:
     # Tách quyền: người tạo khoản điều chỉnh không được tự duyệt
     REQUIRE_SEPARATE_ADJUSTMENT_APPROVER = True
 
+    SESSION_COOKIE_NAME = os.getenv("SESSION_COOKIE_NAME", "dapms_session")
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = _bool("SESSION_COOKIE_SECURE", False)
