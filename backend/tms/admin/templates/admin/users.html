@@ -1,0 +1,52 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge, pager with context %}
+{% block title %}Tài khoản{% endblock %}
+{% block content %}
+<h1>Tài khoản & phân quyền</h1>
+<p class="sub">Quản lý chỉ thấy tài xế thuộc các đội được gán. Khóa tài khoản hoặc đặt lại mật khẩu sẽ thu hồi mọi phiên đăng nhập.</p>
+<div class="grid g2">
+  <form class="card form" method="post">
+    {{ csrf() }}
+    {% if edit %}
+      <input type="hidden" name="action" value="update"><input type="hidden" name="id" value="{{ edit.id }}">
+      <h2 class="wide">Sửa {{ edit.username }}</h2>
+    {% else %}
+      <input type="hidden" name="action" value="create">
+      <h2 class="wide">Tạo tài khoản</h2>
+      <label>Tên đăng nhập<input name="username" required pattern="[A-Za-z0-9._\-]+"></label>
+      <label>Mật khẩu tạm<input name="password" type="password" minlength="8" required></label>
+    {% endif %}
+    <label>Họ tên<input name="full_name" required value="{{ edit.full_name if edit else '' }}"></label>
+    <label>Vai trò<select name="role">{% for k, l in roles.items() %}<option value="{{ k }}" {{ 'selected' if edit and edit.role == k }}>{{ l }}</option>{% endfor %}</select></label>
+    <label class="wide">Đội phụ trách (cho Quản lý)
+      <select name="team_ids" multiple>{% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if edit and t.id in edit.scopes|map(attribute='team_id')|list }}>{{ t.code }} · {{ t.name }}</option>{% endfor %}</select></label>
+    <div class="actions"><button class="btn">Lưu</button>{% if edit %}<a href="{{ url_for('admin.users') }}">Hủy</a>{% endif %}</div>
+  </form>
+  <div class="card">
+    <h2>Đội / bộ phận</h2>
+    <table>{% for t in teams %}<tr><td class="mono">{{ t.code }}</td><td>{{ t.name }}</td></tr>{% else %}<tr><td class="empty">Chưa có đội</td></tr>{% endfor %}</table>
+    <form method="post" class="form" style="margin-top:10px">{{ csrf() }}<input type="hidden" name="action" value="team">
+      <label>Mã<input name="code" required></label><label>Tên<input name="name" required></label><div><button class="btn ghost">Thêm đội</button></div></form>
+    {% if edit %}
+    <h2 style="margin-top:18px">Đặt lại mật khẩu cho {{ edit.username }}</h2>
+    <form method="post" class="form">{{ csrf() }}<input type="hidden" name="action" value="reset"><input type="hidden" name="id" value="{{ edit.id }}">
+      <label>Mật khẩu tạm mới<input name="password" type="password" minlength="8" required></label><div><button class="btn warn">Đặt lại</button></div></form>
+    {% endif %}
+  </div>
+</div>
+<div class="card">
+  <form method="get" class="actions" style="margin-bottom:10px"><input name="q" value="{{ request.args.get('q', '') }}" placeholder="Tìm tài khoản" style="max-width:260px"><button class="btn ghost sm">Tìm</button></form>
+  <table>
+    <thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Đội</th><th>Trạng thái</th><th></th></tr></thead>
+    {% for u in data["items"] %}
+    <tr><td class="mono">{{ u.username }}</td><td>{{ u.full_name }}</td><td>{{ roles[u.role] }}</td>
+      <td>{{ u.scopes|map(attribute='team')|map(attribute='code')|join(', ') or '—' }}</td>
+      <td>{{ badge(u.status if u.status == 'ACTIVE' else 'RETURNED', 'Hoạt động' if u.status == 'ACTIVE' else 'Đã khóa') }}{% if u.must_change_password %} <span class="badge">chờ đổi MK</span>{% endif %}</td>
+      <td class="actions"><a href="{{ url_for('admin.users', edit=u.id) }}">Sửa</a>
+        {% if u.id != g.user.id %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="id" value="{{ u.id }}">
+          {% if u.status == 'ACTIVE' %}<button class="btn sm danger" name="action" value="lock">Khóa</button>{% else %}<button class="btn sm ghost" name="action" value="unlock">Mở khóa</button>{% endif %}</form>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {{ pager(data, 'admin.users') }}
+</div>
+{% endblock %}

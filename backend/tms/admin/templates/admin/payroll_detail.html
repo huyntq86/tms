@@ -1,0 +1,43 @@
+{% extends "admin/base.html" %}
+{% block title %}Bảng lương {{ p.driver_code }}{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>{{ p.driver_name }} · kỳ {{ p.period.code }}</h1>
+    <p class="sub" style="margin:0">{{ p.driver_code }} · lần tính {{ p.calc_run }} · {% if p.is_final %}<span class="badge b-CLOSED">đã chốt</span>{% elif p.is_current %}<span class="badge b-PENDING">tạm tính</span>{% else %}<span class="badge">phiên bản cũ</span>{% endif %}</p>
+  </div>
+  <a class="btn ghost" href="{{ url_for('admin.period_detail', period_id=p.period_id) }}">← Kỳ lương</a>
+</div>
+<div class="grid g4">
+  <div class="card stat"><div class="k">Ngày làm</div><div class="v">{{ p.working_days }}</div></div>
+  <div class="card stat"><div class="k">Sản lượng</div><div class="v">{{ p.total_quantity }}</div></div>
+  <div class="card stat"><div class="k">Điều chỉnh</div><div class="v">{{ p.adjustment_amount | vnd }}</div></div>
+  <div class="card stat"><div class="k">Tổng (VND)</div><div class="v">{{ p.total_amount | vnd }}</div></div>
+</div>
+<div class="card">
+  <h2>Chi tiết (snapshot tại thời điểm tổng hợp)</h2>
+  <table>
+    <thead><tr><th>Ngày</th><th>Biển số</th><th>Loại công</th><th>Khu vực</th><th class="num">SL</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th><th>Nguồn</th></tr></thead>
+    <tbody>
+    {% for d in p.details %}
+      <tr><td>{{ d.work_date | dmy }}</td><td class="mono">{{ d.plate }}</td><td>{{ d.work_type_name }}</td><td>{{ d.area_name }}</td>
+        <td class="num">{{ d.quantity }} {{ d.unit }}</td><td class="num">{{ d.unit_price | vnd }}</td><td class="num">{{ d.amount | vnd }}</td>
+        <td><a href="{{ url_for('admin.attendance_detail', att_id=d.attendance_id) }}">#{{ d.attendance_id }}</a></td></tr>
+    {% endfor %}
+    {% for a in adjustments %}
+      <tr><td colspan="6">Điều chỉnh từ kỳ {{ a.source_period.code }}: {{ a.reason }}</td><td class="num">{{ a.amount | vnd }}</td><td></td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="6">Tổng</td><td class="num">{{ p.total_amount | vnd }}</td><td></td></tr></tfoot>
+  </table>
+</div>
+{% if runs|length > 1 %}
+<div class="card">
+  <h2>Các lần tổng hợp</h2>
+  <table>
+    <thead><tr><th>Lần</th><th>Thời điểm</th><th class="num">Tổng</th><th></th></tr></thead>
+    {% for r in runs %}<tr><td>{{ r.calc_run }}</td><td>{{ r.created_at | dt }}</td><td class="num">{{ r.total_amount | vnd }}</td><td>{% if r.id != p.id %}<a href="{{ url_for('admin.payroll_detail', payroll_id=r.id) }}">Xem</a>{% else %}<span class="muted">đang xem</span>{% endif %}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

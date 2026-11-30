@@ -1,0 +1,71 @@
+from flask import g, jsonify, request
+from pydantic import BaseModel, Field
+
+from ...common.http import parse_body
+from ...common.rbac import api_auth, current_user
+from ...common.serializers import driver_out, user_out
+from ...common.timeutil import business_date
+from ...extensions import db
+from ...models import Driver
+from ...services import auth_service, fleet_service
+from . import bp
+
+
+class LoginIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class RefreshIn(BaseModel):
+    refresh_token: str = Field(min_length=10, max_length=200)
+
+
+class ChangePasswordIn(BaseModel):
+    old_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+@bp.post("/auth/login")
+def login():
+    body = parse_body(LoginIn)
+    return jsonify(auth_service.login(body.username, body.password, request.headers.get("User-Agent")))
+
+
+@bp.post("/auth/refresh")
+def refresh():
+    body = parse_body(RefreshIn)
+    return jsonify(auth_service.refresh(body.refresh_token))
+
+
+@bp.post("/auth/logout")
+@api_auth()
+def logout():
+    auth_service.logout(g.session_sid)
+    return "", 204
+
+
+@bp.get("/auth/me")
+@api_auth()
+def me():
+    return jsonify(user_out(current_user()))
+
+
+@bp.post("/auth/change-password")
+@api_auth()
+def change_password():
+    body = parse_body(ChangePasswordIn)
+    auth_service.change_password(current_user(), body.old_password, body.new_password)
+    return "", 204
+
+
+@bp.get("/drivers/me")
+@api_auth()
+def driver_me():
+    user = current_user()
+    d = db.session.query(Driver).filter_by(user_id=user.id).one_or_none()
+    if d is None:
+        return jsonify({"driver": None})
+    v = fleet_service.default_vehicle(d.id, business_date())
+    out = driver_out(d)
+    out["default_vehicle"] = {"id": v.id, "license_plate": v.license_plate} if v else None
+    return jsonify({"driver": out})

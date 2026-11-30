@@ -1,0 +1,69 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, att_badge with context %}
+{% block title %}Công #{{ a.id }}{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>{{ a.driver.full_name }} · {{ a.work_date | dmy }}</h1>
+    <p class="sub" style="margin:0">#{{ a.id }} · {{ a.driver.driver_code }} · Check-in {{ a.checkin_at | dt }} · {{ att_badge(a.status) }} · phiên bản {{ a.version }}</p>
+  </div>
+  <a class="btn ghost" href="{{ url_for('admin.attendances', period_id=a.period_id) }}">← Danh sách</a>
+</div>
+
+{% if a.vehicle_changed %}
+<div class="warnbox"><strong>Đổi xe:</strong> mặc định <span class="mono">{{ a.default_plate }}</span> → thực tế <span class="mono">{{ a.actual_plate }}</span>. Lý do: {{ a.vehicle_change_reason }}</div>
+{% endif %}
+{% if a.status == 'RETURNED' and a.last_return_reason %}<div class="flash error">Lý do trả lại: {{ a.last_return_reason }}</div>{% endif %}
+
+<div class="card">
+  <h2>Sản lượng · Xe <span class="mono">{{ a.actual_plate }}</span></h2>
+  <table>
+    <thead><tr><th>Loại công</th><th>Khu vực</th><th>Đơn vị</th><th class="num">Số lượng</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
+    <tbody>
+    {% for d in a.details %}
+      <tr><td>{{ d.work_type_name }} <span class="muted mono">{{ d.work_type_code }}</span></td><td>{{ d.area_name }}</td><td>{{ d.unit }}</td>
+        <td class="num">{{ d.quantity }}</td>
+        <td class="num">{% if d.price_missing %}<span class="badge b-RETURNED">thiếu giá</span>{% else %}{{ d.unit_price | vnd }}{% endif %}</td>
+        <td class="num">{{ d.amount | vnd }}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">Chưa có dòng sản lượng</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="3">Tổng</td><td class="num">{{ a.total_quantity }}</td><td></td><td class="num">{{ a.total_amount | vnd }} VND</td></tr></tfoot>
+  </table>
+  {% if a.note %}<p class="muted">Ghi chú: {{ a.note }}</p>{% endif %}
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <h2>Xử lý</h2>
+    {% if a.status == 'SUBMITTED' and has_perm(P.ATT_REVIEW) %}
+      <form method="post" action="{{ url_for('admin.attendance_action', att_id=a.id, action='approve') }}" class="actions" style="margin-bottom:12px">
+        {{ csrf() }}<input type="hidden" name="version" value="{{ a.version }}">
+        <button class="btn">Duyệt</button>
+      </form>
+      <form method="post" action="{{ url_for('admin.attendance_action', att_id=a.id, action='reject') }}" class="form">
+        {{ csrf() }}<input type="hidden" name="version" value="{{ a.version }}">
+        <label class="wide">Lý do trả lại (bắt buộc)<textarea name="reason" rows="2" required></textarea></label>
+        <div><button class="btn danger">Trả lại tài xế</button></div>
+      </form>
+    {% elif a.status == 'APPROVED' and has_perm(P.ATT_REVOKE) %}
+      <form method="post" action="{{ url_for('admin.attendance_action', att_id=a.id, action='revoke') }}" class="form">
+        {{ csrf() }}
+        <p class="wide muted">Thu hồi duyệt sẽ đưa bản ghi về "Trả lại" và buộc tổng hợp lại bảng lương nháp.</p>
+        <label class="wide">Lý do thu hồi (bắt buộc)<textarea name="reason" rows="2" required></textarea></label>
+        <div><button class="btn danger">Thu hồi duyệt</button></div>
+      </form>
+    {% else %}
+      <p class="muted">Không có thao tác khả dụng ở trạng thái hiện tại.</p>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h2>Lịch sử trạng thái</h2>
+    <table>
+      {% for h in a.approvals %}
+        <tr><td class="muted" style="white-space:nowrap">{{ h.created_at | dt }}</td><td><strong>{{ h.action }}</strong> {{ att_badge(h.from_status) }} → {{ att_badge(h.to_status) }}<br>
+          <span class="muted">{{ h.actor.full_name }}</span>{% if h.reason %} · {{ h.reason }}{% endif %}</td></tr>
+      {% else %}<tr><td class="empty">Chưa gửi duyệt</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+{% endblock %}

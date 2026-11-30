@@ -1,0 +1,25 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import pager with context %}
+{% block title %}Nhật ký{% endblock %}
+{% block content %}
+<h1>Nhật ký thay đổi</h1>
+<p class="sub">Truy vết thay đổi giá, công, lương, tài khoản. Không lưu mật khẩu hay token.</p>
+<form class="card form" method="get">
+  <label>Hành động (tiền tố)<input name="action" value="{{ request.args.get('action', '') }}" placeholder="pricing., period.close"></label>
+  <label>Đối tượng<input name="entity_type" value="{{ request.args.get('entity_type', '') }}" placeholder="attendance, pricing_rule"></label>
+  <div><button class="btn ghost">Lọc</button></div>
+</form>
+<div class="card">
+  <table>
+    <thead><tr><th>Thời điểm</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Trước</th><th>Sau</th><th>Request ID</th></tr></thead>
+    {% for a in data["items"] %}
+    <tr><td style="white-space:nowrap">{{ a.created_at | dt }}</td><td>{{ actors.get(a.actor_id, '—') }}</td><td class="mono">{{ a.action }}</td>
+      <td class="mono">{{ a.entity_type }}#{{ a.entity_id or '' }}</td>
+      <td class="mono muted" style="max-width:260px;word-break:break-all">{{ a.before | tojson if a.before else '' }}</td>
+      <td class="mono" style="max-width:260px;word-break:break-all">{{ a.after | tojson if a.after else '' }}</td>
+      <td class="mono muted">{{ (a.request_id or '')[:8] }}</td></tr>
+    {% endfor %}
+  </table>
+  {{ pager(data, 'admin.audit') }}
+</div>
+{% endblock %}

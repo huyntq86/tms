@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, period_badge with context %}
+{% block title %}Kỳ lương{% endblock %}
+{% block content %}
+<div class="head">
+  <div><h1>Kỳ lương</h1><p class="sub" style="margin:0">Mỗi tháng là một kỳ độc lập: Đang mở → Đang đối soát → Đã xác nhận → Đã chốt.</p></div>
+  {% if has_perm(P.PERIOD_MANAGE) %}
+  <form method="post" class="actions">
+    {{ csrf() }}
+    <input type="number" name="year" value="{{ today.year }}" min="2000" max="2100" style="width:100px">
+    <input type="number" name="month" value="{{ today.month }}" min="1" max="12" style="width:80px">
+    <button class="btn">Tạo kỳ</button>
+  </form>
+  {% endif %}
+</div>
+<div class="card">
+  <table>
+    <thead><tr><th>Kỳ</th><th>Khoảng ngày</th><th>Trạng thái</th><th class="num">Lần tính</th><th class="num">Tổng tiền (VND)</th><th>Chốt lúc</th><th></th></tr></thead>
+    <tbody>
+    {% for p in rows %}
+      <tr>
+        <td><strong>{{ p.month }}/{{ p.year }}</strong></td>
+        <td>{{ p.start_date | dmy }} – {{ (p.end_date) | dmy }} <span class="muted">(không gồm)</span></td>
+        <td>{{ period_badge(p.status) }}{% if p.needs_recalc %} <span class="badge b-PENDING">cần tính lại</span>{% endif %}</td>
+        <td class="num">{{ p.calc_run }}</td>
+        <td class="num">{{ totals.get(p.id) | vnd }}</td>
+        <td>{{ p.closed_at | dt }}</td>
+        <td><a href="{{ url_for('admin.period_detail', period_id=p.id) }}">Mở</a></td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="empty">Chưa có kỳ lương. Kỳ cũng được tự tạo khi tài xế check-in ngày đầu tháng.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

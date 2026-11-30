@@ -1,0 +1,52 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, att_badge, pager with context %}
+{% block title %}Chấm công{% endblock %}
+{% block content %}
+<div class="head">
+  <div><h1>Chấm công & phê duyệt</h1><p class="sub" style="margin:0">Quản lý chỉ thấy tài xế trong phạm vi được cấp.</p></div>
+</div>
+<form class="card form" method="get">
+  <label>Kỳ
+    <select name="period_id"><option value="">— Tất cả —</option>
+      {% for p in periods %}<option value="{{ p.id }}" {{ 'selected' if period and p.id == period.id }}>{{ p.code }}</option>{% endfor %}
+    </select></label>
+  <label>Trạng thái
+    <select name="status"><option value="">— Tất cả —</option>
+      {% for s, l in AttStatus.LABELS.items() %}<option value="{{ s }}" {{ 'selected' if status == s }}>{{ l }}</option>{% endfor %}
+    </select></label>
+  <label>Tài xế
+    <select name="driver_id"><option value="">— Tất cả —</option>
+      {% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if request.args.get('driver_id') == d.id|string }}>{{ d.driver_code }} · {{ d.full_name }}</option>{% endfor %}
+    </select></label>
+  <label><span><input type="checkbox" name="vehicle_changed" value="1" style="width:auto" {{ 'checked' if request.args.get('vehicle_changed') }}> Chỉ bản đổi xe</span></label>
+  <div><button class="btn">Lọc</button></div>
+</form>
+
+<form method="post" action="{{ url_for('admin.bulk_approve') }}" class="card">
+  {{ csrf() }}
+  <table>
+    <thead><tr>
+      {% if has_perm(P.ATT_REVIEW) %}<th style="width:28px"><input type="checkbox" onclick="document.querySelectorAll('.pick').forEach(c=>c.checked=this.checked)" style="width:auto"></th>{% endif %}
+      <th>Ngày</th><th>Tài xế</th><th>Xe</th><th class="num">SL</th><th class="num">Thành tiền</th><th>Trạng thái</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for a in data["items"] %}
+      <tr>
+        {% if has_perm(P.ATT_REVIEW) %}<td>{% if a.status == 'SUBMITTED' %}<input class="pick" type="checkbox" name="ids" value="{{ a.id }}" style="width:auto">{% endif %}</td>{% endif %}
+        <td>{{ a.work_date | dmy }}</td>
+        <td>{{ a.driver.driver_code }} · {{ a.driver.full_name }}</td>
+        <td class="mono">{{ a.actual_plate }}{% if a.vehicle_changed %} <span class="badge b-PENDING" title="{{ a.vehicle_change_reason }}">đổi xe</span>{% endif %}</td>
+        <td class="num">{{ a.total_quantity }}</td>
+        <td class="num">{{ a.total_amount | vnd }}{% if a.details|selectattr('price_missing')|list %} <span class="badge b-RETURNED">thiếu giá</span>{% endif %}</td>
+        <td>{{ att_badge(a.status) }}</td>
+        <td><a href="{{ url_for('admin.attendance_detail', att_id=a.id) }}">Chi tiết</a></td>
+      </tr>
+    {% else %}<tr><td colspan="8" class="empty">Không có bản chấm công phù hợp</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <div class="actions" style="justify-content:space-between">
+    {{ pager(data, 'admin.attendances') }}
+    {% if has_perm(P.ATT_REVIEW) %}<button class="btn">Duyệt các bản đã chọn</button>{% endif %}
+  </div>
+</form>
+{% endblock %}

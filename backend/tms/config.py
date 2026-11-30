@@ -1,0 +1,53 @@
+import os
+from datetime import timedelta
+
+
+def _bool(name: str, default: bool = False) -> bool:
+    return os.getenv(name, str(default)).lower() in ("1", "true", "yes", "on")
+
+
+class Config:
+    SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-me-0123456789abcdef")
+    JWT_SECRET = os.getenv("JWT_SECRET", SECRET_KEY)
+    JWT_ALGORITHM = "HS256"
+    ACCESS_TOKEN_TTL = timedelta(minutes=int(os.getenv("ACCESS_TOKEN_MINUTES", "15")))
+    REFRESH_TOKEN_TTL = timedelta(days=int(os.getenv("REFRESH_TOKEN_DAYS", "30")))
+
+    SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "postgresql+psycopg2://postgres@localhost/tms")
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    BUSINESS_TZ = "Asia/Ho_Chi_Minh"
+    CURRENCY = "VND"
+
+    LOGIN_MAX_FAILED = int(os.getenv("LOGIN_MAX_FAILED", "5"))
+    LOGIN_LOCK_MINUTES = int(os.getenv("LOGIN_LOCK_MINUTES", "15"))
+
+    # Tách quyền: người tạo khoản điều chỉnh không được tự duyệt
+    REQUIRE_SEPARATE_ADJUSTMENT_APPROVER = True
+
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = _bool("SESSION_COOKIE_SECURE", False)
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
+
+    JSON_AS_ASCII = False
+    MAX_CONTENT_LENGTH = 5 * 1024 * 1024
+    LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+
+
+class DevConfig(Config):
+    DEBUG = True
+
+
+class TestConfig(Config):
+    TESTING = True
+    SQLALCHEMY_DATABASE_URI = os.getenv("TEST_DATABASE_URL", "postgresql+psycopg2://postgres@localhost/tms_test")
+    LOGIN_MAX_FAILED = 3
+
+
+class ProdConfig(Config):
+    SESSION_COOKIE_SECURE = True
+
+
+CONFIGS = {"dev": DevConfig, "test": TestConfig, "prod": ProdConfig}

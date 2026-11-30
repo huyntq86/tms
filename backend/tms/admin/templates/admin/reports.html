@@ -1,0 +1,37 @@
+{% extends "admin/base.html" %}
+{% block title %}Báo cáo{% endblock %}
+{% block content %}
+<h1>Báo cáo công</h1>
+<p class="sub">Mặc định chỉ tính công đã duyệt / đã khóa. Luôn tách theo đơn vị, không cộng lẫn container và công khác.</p>
+<form class="card form" method="get">
+  <label>Từ ngày<input type="date" name="date_from" value="{{ df }}"></label>
+  <label>Đến ngày<input type="date" name="date_to" value="{{ dt }}"></label>
+  <label>Nhóm theo
+    <select name="group_by">
+      {% for k, l in [('driver','Tài xế'),('day','Ngày'),('month','Tháng'),('work_type','Loại công'),('area','Khu vực'),('driver,work_type','Tài xế + loại công'),('day,area','Ngày + khu vực')] %}
+      <option value="{{ k }}" {{ 'selected' if group_by == k }}>{{ l }}</option>{% endfor %}
+    </select></label>
+  <label>Tài xế<select name="driver_id"><option value="">Tất cả</option>{% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if request.args.get('driver_id') == d.id|string }}>{{ d.driver_code }} · {{ d.full_name }}</option>{% endfor %}</select></label>
+  <label>Loại công<select name="work_type_id"><option value="">Tất cả</option>{% for w in work_types %}<option value="{{ w.id }}" {{ 'selected' if request.args.get('work_type_id') == w.id|string }}>{{ w.name }}</option>{% endfor %}</select></label>
+  <label>Khu vực<select name="area_id"><option value="">Tất cả</option>{% for a in areas %}<option value="{{ a.id }}" {{ 'selected' if request.args.get('area_id') == a.id|string }}>{{ a.name }}</option>{% endfor %}</select></label>
+  <div class="actions"><button class="btn">Xem</button>
+    {% if has_perm(P.REPORT_EXPORT) %}<button class="btn ghost" name="format" value="xlsx">Xuất Excel</button>{% endif %}</div>
+</form>
+{% set labels = {'work_date':'Ngày','month':'Tháng','driver_code':'Mã TX','full_name':'Họ tên','work_type_code':'Mã loại','work_type_name':'Loại công','unit':'Đơn vị','area_code':'Mã KV','area_name':'Khu vực','attendance_count':'Số bản công','quantity':'Số lượng','amount':'Thành tiền'} %}
+<div class="card">
+  <table>
+    <thead><tr>{% for c in report.columns %}<th class="{{ 'num' if c in ('attendance_count','quantity','amount') }}">{{ labels.get(c, c) }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for r in report.rows %}
+      <tr>{% for c in report.columns %}
+        {% if c == 'amount' %}<td class="num">{{ r[c] | vnd }}</td>
+        {% elif c == 'work_date' %}<td>{{ r[c] | dmy }}</td>
+        {% elif c in ('attendance_count','quantity') %}<td class="num">{{ r[c] }}</td>
+        {% else %}<td>{{ r[c] }}</td>{% endif %}
+      {% endfor %}</tr>
+    {% else %}<tr><td colspan="{{ report.columns|length }}" class="empty">Không có dữ liệu</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="{{ report.columns|length - 1 }}">Tổng tiền</td><td class="num">{{ report.total_amount | vnd }}</td></tr></tfoot>
+  </table>
+</div>
+{% endblock %}

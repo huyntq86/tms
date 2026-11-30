@@ -1,0 +1,103 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, period_badge, badge with context %}
+{% block title %}Kỳ {{ p.code }}{% endblock %}
+{% block content %}
+{% set order = ['OPEN', 'REVIEWING', 'APPROVED', 'CLOSED'] %}
+<div class="head">
+  <div>
+    <h1>Kỳ lương {{ p.month }}/{{ p.year }}</h1>
+    <p class="sub" style="margin:0">{{ period_badge(p.status) }} · phiên bản {{ p.version }} · tổng hợp lần {{ p.calc_run }}{% if p.last_calculated_at %} lúc {{ p.last_calculated_at | dt }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    {% if has_perm(P.REPORT_EXPORT) and p.calc_run %}<a class="btn ghost" href="{{ url_for('admin.period_export', period_id=p.id) }}">Xuất Excel{% if p.status != 'CLOSED' %} (tạm tính){% endif %}</a>{% endif %}
+    {% if p.status != 'CLOSED' and has_perm(P.PERIOD_MANAGE) %}
+      <form method="post" action="{{ url_for('admin.period_action', period_id=p.id, action='calculate') }}" class="inline">{{ csrf() }}<button class="btn {{ 'warn' if p.needs_recalc }}">{{ 'Tổng hợp lại' if p.calc_run else 'Tổng hợp' }}</button></form>
+    {% endif %}
+    {% if p.status == 'REVIEWING' and has_perm(P.PERIOD_APPROVE) %}
+      <form method="post" action="{{ url_for('admin.period_action', period_id=p.id, action='approve') }}" class="inline">{{ csrf() }}<input type="hidden" name="version" value="{{ p.version }}"><button class="btn" {{ 'disabled' if p.needs_recalc }}>Xác nhận</button></form>
+    {% endif %}
+    {% if p.status == 'APPROVED' and has_perm(P.PERIOD_CLOSE) %}
+      <form method="post" action="{{ url_for('admin.period_action', period_id=p.id, action='close') }}" class="inline" onsubmit="return confirm('Chốt kỳ {{ p.code }}? Sau khi chốt dữ liệu chỉ đọc.')">{{ csrf() }}<input type="hidden" name="version" value="{{ p.version }}"><button class="btn warn">Chốt kỳ</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="steps">
+  {% for s in order %}<span class="{{ 'now' if s == p.status else ('done' if order.index(s) < order.index(p.status)) }}">{{ PeriodStatus.LABELS[s] }}</span>{% endfor %}
+</div>
+
+{% if p.needs_recalc %}<div class="warnbox">Dữ liệu công đã duyệt thay đổi sau lần tổng hợp gần nhất. Cần <strong>tổng hợp lại</strong> trước khi xác nhận/chốt.</div>{% endif %}
+{% set pend = pending.attendances %}
+{% if pend or pending.adjustments %}
+<div class="warnbox">Hồ sơ tồn đọng chặn chốt kỳ:
+  {% for s, c in pend.items() %}{{ c }} bản {{ AttStatus.LABELS[s] | lower }}{{ ', ' if not loop.last }}{% endfor %}
+  {% if pending.adjustments %} · {{ pending.adjustments }} khoản điều chỉnh chờ duyệt{% endif %}
+  · <a href="{{ url_for('admin.attendances', period_id=p.id, status='DRAFT,SUBMITTED,RETURNED') }}">Xem</a>
+</div>
+{% endif %}
+
+{% if anomalies %}
+<div class="grid g4">
+  <div class="card stat"><div class="k">Thiếu giá</div><div class="v">{{ anomalies.counts.missing_price }}</div></div>
+  <div class="card stat"><div class="k">Nghi trùng</div><div class="v">{{ anomalies.counts.suspected_duplicates }}</div></div>
+  <div class="card stat"><div class="k">Chưa duyệt</div><div class="v">{{ anomalies.counts.not_approved }}</div></div>
+  <div class="card stat"><div class="k">Đổi xe</div><div class="v">{{ anomalies.counts.vehicle_changes }}</div></div>
+</div>
+{% if anomalies.suspected_duplicates or anomalies.missing_price or anomalies.shared_vehicle_same_day or anomalies.large_quantity %}
+<details class="card"><summary>Chi tiết bất thường</summary>
+  <table style="margin-top:10px">
+    {% for x in anomalies.missing_price %}<tr><td>{{ badge('RETURNED', 'Thiếu giá') }}</td><td>{{ x.driver_code }} · {{ x.work_date | dmy }}</td><td><a href="{{ url_for('admin.attendance_detail', att_id=x.attendance_id) }}">#{{ x.attendance_id }}</a></td></tr>{% endfor %}
+    {% for x in anomalies.suspected_duplicates %}<tr><td>{{ badge('PENDING', 'Dòng trùng') }}</td><td>{{ x.driver_code }} · {{ x.work_date | dmy }} · {{ x.lines | join(', ') }}</td><td><a href="{{ url_for('admin.attendance_detail', att_id=x.attendance_id) }}">#{{ x.attendance_id }}</a></td></tr>{% endfor %}
+    {% for x in anomalies.shared_vehicle_same_day %}<tr><td>{{ badge('PENDING', 'Chung xe') }}</td><td>{{ x.work_date | dmy }} · <span class="mono">{{ x.plate }}</span></td><td>{% for i in x.attendance_ids %}<a href="{{ url_for('admin.attendance_detail', att_id=i) }}">#{{ i }}</a> {% endfor %}</td></tr>{% endfor %}
+    {% for x in anomalies.large_quantity %}<tr><td>{{ badge('PENDING', 'SL lớn') }}</td><td>{{ x.driver_code }} · {{ x.work_date | dmy }}</td><td><a href="{{ url_for('admin.attendance_detail', att_id=x.attendance_id) }}">#{{ x.attendance_id }}</a></td></tr>{% endfor %}
+  </table>
+</details>
+{% endif %}
+{% endif %}
+
+{% if has_perm(P.PAYROLL_VIEW) %}
+<div class="card">
+  <h2>Bảng tiền công {% if p.status != 'CLOSED' %}<span class="badge b-PENDING">tạm tính</span>{% else %}<span class="badge b-CLOSED">đã chốt</span>{% endif %}</h2>
+  <table>
+    <thead><tr><th>Mã TX</th><th>Họ tên</th><th class="num">Ngày làm</th><th class="num">Sản lượng</th><th class="num">Tiền công</th><th class="num">Điều chỉnh</th><th class="num">Tổng (VND)</th><th></th></tr></thead>
+    <tbody>
+    {% for r in payrolls %}
+      <tr><td class="mono">{{ r.driver_code }}</td><td>{{ r.driver_name }}</td><td class="num">{{ r.working_days }}</td><td class="num">{{ r.total_quantity }}</td>
+        <td class="num">{{ r.work_amount | vnd }}</td><td class="num">{{ r.adjustment_amount | vnd }}</td><td class="num"><strong>{{ r.total_amount | vnd }}</strong></td>
+        <td><a href="{{ url_for('admin.payroll_detail', payroll_id=r.id) }}">Chi tiết</a></td></tr>
+    {% else %}<tr><td colspan="8" class="empty">Chưa tổng hợp. Chỉ công <em>đã duyệt</em> đúng kỳ được tính.</td></tr>{% endfor %}
+    </tbody>
+    {% if payrolls %}<tfoot><tr><td colspan="6">Tổng {{ payrolls|length }} tài xế</td><td class="num">{{ total | vnd }}</td><td></td></tr></tfoot>{% endif %}
+  </table>
+</div>
+{% endif %}
+
+{% if has_perm(P.ADJ_CREATE) or has_perm(P.ADJ_APPROVE) %}
+<div class="card">
+  <h2>Điều chỉnh sau chốt áp vào kỳ này</h2>
+  <p class="muted">Kỳ đã chốt không bị sửa. Khoản điều chỉnh (có dấu) tham chiếu kỳ gốc và phải được người khác duyệt.</p>
+  <table>
+    <thead><tr><th>Tài xế</th><th>Kỳ gốc</th><th class="num">Số tiền</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>
+    {% for a in adjustments %}
+      <tr><td>{{ a.driver.full_name }}</td><td>{{ a.source_period.code }}</td><td class="num">{{ a.amount | vnd }}</td><td>{{ a.reason }}</td><td>{{ badge(a.status) }}</td>
+        <td>{% if a.status == 'PENDING' and has_perm(P.ADJ_APPROVE) and a.created_by != g.user.id %}
+          <form method="post" action="{{ url_for('admin.adjustment_decide', adj_id=a.id, action='approve') }}" class="inline">{{ csrf() }}<button class="btn sm">Duyệt</button></form>
+          <form method="post" action="{{ url_for('admin.adjustment_decide', adj_id=a.id, action='reject') }}" class="inline">{{ csrf() }}<button class="btn sm danger">Từ chối</button></form>
+        {% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">Không có khoản điều chỉnh</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if has_perm(P.ADJ_CREATE) and p.status != 'CLOSED' %}
+  <form method="post" action="{{ url_for('admin.adjustment_create') }}" class="form" style="margin-top:14px">
+    {{ csrf() }}<input type="hidden" name="target_period_id" value="{{ p.id }}">
+    <label>Tài xế<select name="driver_id" required>{% for d in drivers %}<option value="{{ d.id }}">{{ d.driver_code }} · {{ d.full_name }}</option>{% endfor %}</select></label>
+    <label>Kỳ gốc (đã chốt)<select name="source_period_id" required>{% for c in closed_periods %}<option value="{{ c.id }}">{{ c.code }}</option>{% endfor %}</select></label>
+    <label>Số tiền (âm = trừ)<input type="number" name="amount" step="1" required></label>
+    <label class="wide">Lý do<input name="reason" required maxlength="500"></label>
+    <div><button class="btn" {{ 'disabled' if not closed_periods }}>Tạo khoản điều chỉnh</button></div>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

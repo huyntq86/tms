@@ -1,0 +1,37 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge, pager with context %}
+{% block title %}Tài xế{% endblock %}
+{% block content %}
+<div class="head">
+  <div><h1>Tài xế</h1><p class="sub" style="margin:0">Không xóa tài xế để giữ lịch sử; chuyển sang Ngừng hoạt động.</p></div>
+  <form method="get" class="actions"><input name="q" value="{{ q or '' }}" placeholder="Mã / tên"><button class="btn ghost">Tìm</button></form>
+</div>
+{% if has_perm(P.MASTER_MANAGE) %}
+<form class="card form" method="post">
+  {{ csrf() }}
+  <h2 class="wide">{{ 'Sửa ' ~ edit.driver_code if edit else 'Thêm tài xế' }}</h2>
+  {% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% else %}
+  <label>Mã tài xế<input name="driver_code" required maxlength="30"></label>{% endif %}
+  <label>Họ tên<input name="full_name" required value="{{ edit.full_name if edit else '' }}"></label>
+  <label>Điện thoại<input name="phone" value="{{ edit.phone or '' if edit else '' }}"></label>
+  <label>Đội<select name="team_id"><option value="">—</option>{% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if edit and edit.team_id == t.id }}>{{ t.name }}</option>{% endfor %}</select></label>
+  <label>Tài khoản đăng nhập<select name="user_id"><option value="">—</option>{% for u in driver_users %}<option value="{{ u.id }}" {{ 'selected' if edit and edit.user_id == u.id }}>{{ u.username }}</option>{% endfor %}</select></label>
+  {% if edit %}<label>Trạng thái<select name="status"><option value="ACTIVE">Hoạt động</option><option value="INACTIVE" {{ 'selected' if edit.status == 'INACTIVE' }}>Ngừng hoạt động</option></select></label>{% endif %}
+  <div class="actions"><button class="btn">Lưu</button>{% if edit %}<a href="{{ url_for('admin.drivers') }}">Hủy</a>{% endif %}</div>
+</form>
+{% endif %}
+<div class="card">
+  <table>
+    <thead><tr><th>Mã</th><th>Họ tên</th><th>Điện thoại</th><th>Đội</th><th>Xe mặc định hôm nay</th><th>Tài khoản</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>
+    {% for d in data["items"] %}
+      <tr><td class="mono">{{ d.driver_code }}</td><td>{{ d.full_name }}</td><td>{{ d.phone or '—' }}</td><td>{{ d.team.name if d.team else '—' }}</td>
+        <td class="mono">{{ defaults[d.id].license_plate if defaults[d.id] else '—' }}</td><td>{{ d.user.username if d.user else '—' }}</td>
+        <td>{{ badge(d.status, 'Hoạt động' if d.status == 'ACTIVE' else 'Ngừng') }}</td>
+        <td>{% if has_perm(P.MASTER_MANAGE) %}<a href="{{ url_for('admin.drivers', edit=d.id) }}">Sửa</a>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="8" class="empty">Chưa có tài xế</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {{ pager(data, 'admin.drivers') }}
+</div>
+{% endblock %}

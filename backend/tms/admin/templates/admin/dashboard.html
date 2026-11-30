@@ -1,0 +1,57 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import period_badge, att_badge with context %}
+{% block title %}Tổng quan{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Tổng quan</h1>
+    <p class="sub" style="margin:0">{% if period %}Kỳ {{ period.month }}/{{ period.year }} {{ period_badge(period.status) }}{% else %}Chưa có kỳ lương cho tháng này{% endif %}</p>
+  </div>
+  <form method="get" class="actions">
+    <select name="period_id" onchange="this.form.submit()">
+      {% for p in periods %}<option value="{{ p.id }}" {{ 'selected' if period and p.id == period.id }}>Kỳ {{ p.code }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+
+<div class="grid g4">
+  <div class="card stat"><div class="k">Tài xế đang hoạt động</div><div class="v">{{ stats.drivers }}</div></div>
+  <div class="card stat"><div class="k">Công chờ duyệt</div><div class="v">{{ stats.pending or 0 }}</div>
+    {% if stats.pending and has_perm(P.ATT_REVIEW) %}<a href="{{ url_for('admin.attendances', period_id=period.id) }}">Duyệt ngay →</a>{% endif %}</div>
+  <div class="card stat"><div class="k">Sản lượng đã duyệt</div><div class="v">{{ stats.approved_qty or 0 }}</div></div>
+  <div class="card stat"><div class="k">Tiền công đã duyệt (VND)</div><div class="v">{{ (stats.approved_amount or 0) | vnd }}</div></div>
+</div>
+
+{% if period %}
+<div class="grid g2">
+  <div class="card">
+    <h2>Tiền công đã duyệt theo ngày</h2>
+    {% if daily %}
+      <div class="bars">
+        {% for d, amt in daily %}<div style="height: {{ (amt / max_daily * 100) | round(1) }}%" title="{{ d | dmy }}: {{ amt | vnd }} VND"></div>{% endfor %}
+      </div>
+      <div class="bars-x"><span>{{ daily[0][0] | dmy }}</span><span>{{ daily[-1][0] | dmy }}</span></div>
+    {% else %}<div class="empty">Chưa có công đã duyệt</div>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Trạng thái bản chấm công</h2>
+    <table>
+      {% for s in [AttStatus.DRAFT, AttStatus.SUBMITTED, AttStatus.RETURNED, AttStatus.APPROVED, AttStatus.LOCKED] %}
+      <tr><td>{{ att_badge(s) }}</td><td class="num">{{ by_status.get(s, 0) }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+<div class="card">
+  <h2>Sản lượng theo loại công (đã duyệt)</h2>
+  <table>
+    <thead><tr><th>Loại công</th><th>Đơn vị</th><th class="num">Số lượng</th><th class="num">Thành tiền</th></tr></thead>
+    <tbody>
+    {% for name, unit, qty, amt in by_type %}
+      <tr><td>{{ name }}</td><td>{{ unit }}</td><td class="num">{{ qty }}</td><td class="num">{{ amt | vnd }}</td></tr>
+    {% else %}<tr><td colspan="4" class="empty">Chưa có dữ liệu</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

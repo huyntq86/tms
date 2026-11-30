@@ -1,0 +1,35 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf with context %}
+{% block title %}Nhập Excel{% endblock %}
+{% block content %}
+<h1>Nhập danh mục từ Excel</h1>
+<p class="sub">Dòng 1 là tiêu đề cột. Hệ thống kiểm tra từng dòng; chỉ ghi khi toàn bộ file hợp lệ và không trùng.</p>
+<div class="grid g2">
+  <form class="card form" method="post" enctype="multipart/form-data">
+    {{ csrf() }}
+    <label>Loại dữ liệu
+      <select name="entity">
+        {% for k, l in [('work_types','Loại công'),('areas','Khu vực'),('vehicles','Xe'),('drivers','Tài xế')] %}
+        <option value="{{ k }}" {{ 'selected' if result and result.entity == k }}>{{ l }}</option>{% endfor %}
+      </select></label>
+    <label>File .xlsx<input type="file" name="file" accept=".xlsx" required></label>
+    <label class="wide"><span><input type="checkbox" name="commit" value="1" style="width:auto"> Ghi vào hệ thống nếu không có lỗi (bỏ chọn để chỉ xem trước)</span></label>
+    <div><button class="btn">Kiểm tra / Nhập</button></div>
+  </form>
+  <div class="card">
+    <h2>Cột theo từng loại</h2>
+    <table>{% for k, s in specs.items() %}<tr><td class="mono">{{ k }}</td><td class="mono">{{ s.columns | join(', ') }}</td><td class="muted">bắt buộc: {{ s.required | join(', ') }}</td></tr>{% endfor %}</table>
+  </div>
+</div>
+{% if result %}
+<div class="card">
+  <h2>Kết quả: {{ result.total }} dòng · {{ result.errors }} dòng lỗi {% if result.committed %}<span class="badge b-APPROVED">đã nhập</span>{% else %}<span class="badge">xem trước</span>{% endif %}</h2>
+  <table>
+    <thead><tr><th>Dòng</th><th>Dữ liệu</th><th>Lỗi</th></tr></thead>
+    {% for r in result.rows %}
+      <tr><td>{{ r.row }}</td><td class="mono">{{ r.data }}</td><td>{% for e in r.errors %}<span class="badge b-RETURNED">{{ e }}</span> {% else %}<span class="badge b-APPROVED">OK</span>{% endfor %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

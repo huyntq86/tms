@@ -1,0 +1,18 @@
+{% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro badge(code, label=None) %}<span class="badge b-{{ code }}">{{ label or code }}</span>{% endmacro %}
+
+{% macro att_badge(s) %}{{ badge(s, AttStatus.LABELS.get(s, s)) }}{% endmacro %}
+
+{% macro period_badge(s) %}{{ badge(s, PeriodStatus.LABELS.get(s, s)) }}{% endmacro %}
+
+{% macro pager(data, endpoint) %}
+  {% if data.pages > 1 %}
+  <div class="pager">
+    {% set args = request.args.to_dict() %}
+    {% if data.page > 1 %}{% set _ = args.update({'page': data.page - 1}) %}<a class="btn ghost sm" href="{{ url_for(endpoint, **args) }}">‹ Trước</a>{% endif %}
+    <span class="muted">Trang {{ data.page }}/{{ data.pages }} · {{ data.total }} bản ghi</span>
+    {% if data.page < data.pages %}{% set _ = args.update({'page': data.page + 1}) %}<a class="btn ghost sm" href="{{ url_for(endpoint, **args) }}">Sau ›</a>{% endif %}
+  </div>
+  {% else %}<div class="pager muted">{{ data.total }} bản ghi</div>{% endif %}
+{% endmacro %}
