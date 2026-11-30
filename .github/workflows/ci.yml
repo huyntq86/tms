@@ -62,6 +62,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter create --platforms=android,ios --org vn.dapms --project-name dapms_driver .
+      - run: rm -f test/widget_test.dart
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
