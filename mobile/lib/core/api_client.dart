@@ -1,0 +1,208 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+import '../config.dart';
+
+/// Lỗi nghiệp vụ trả về từ API: {"error": {code, message, field_errors, request_id}}
+class ApiException implements Exception {
+  ApiException(this.status, this.code, this.message, {this.fieldErrors = const {}, this.body = const {}});
+
+  final int status;
+  final String code;
+  final String message;
+  final Map<String, dynamic> fieldErrors;
+  final Map<String, dynamic> body;
+
+  bool get isUnauthorized => status == 401;
+
+  String get fullMessage {
+    if (fieldErrors.isEmpty) return message;
+    final details = fieldErrors.values.expand((v) => v is List ? v : [v]).join('; ');
+    return '$message ($details)';
+  }
+
+  @override
+  String toString() => 'ApiException($status, $code, $message)';
+}
+
+/// Mất mạng / timeout sau khi đã thử lại. Có thể gửi lại an toàn với cùng Idempotency-Key.
+class NetworkException implements Exception {
+  NetworkException(this.cause);
+  final Object cause;
+  String get message => 'Không kết nối được máy chủ. Kiểm tra mạng rồi bấm "Thử lại".';
+}
+
+class ApiClient {
+  ApiClient({http.Client? httpClient, FlutterSecureStorage? storage})
+      : _http = httpClient ?? http.Client(),
+        _storage = storage ?? const FlutterSecureStorage();
+
+  final http.Client _http;
+  final FlutterSecureStorage _storage;
+
+  static const _kRefresh = 'refresh_token';
+  String? _accessToken;
+  Completer<bool>? _refreshing;
+
+  /// Gọi khi refresh thất bại -> app quay về màn hình đăng nhập.
+  void Function()? onSessionExpired;
+
+  bool get hasAccessToken => _accessToken != null;
+
+  // ---------------- auth ----------------
+
+  Future<Map<String, dynamic>> login(String username, String password) async {
+    final res = await _send('POST', '/api/v1/auth/login',
+        body: {'username': username, 'password': password}, auth: false, retryNetwork: false);
+    await _saveTokens(res);
+    return res;
+  }
+
+  /// Khôi phục phiên khi mở app (refresh token lưu trong secure storage - Keychain/Keystore).
+  Future<bool> restoreSession() async {
+    final rt = await _storage.read(key: _kRefresh);
+    if (rt == null) return false;
+    return _refresh();
+  }
+
+  Future<void> logout() async {
+    try {
+      if (_accessToken != null) {
+        await _send('POST', '/api/v1/auth/logout', retryNetwork: false);
+      }
+    } catch (_) {
+      // Đăng xuất cục bộ vẫn thực hiện kể cả khi mất mạng
+    }
+    _accessToken = null;
+    await _storage.delete(key: _kRefresh);
+  }
+
+  Future<void> _saveTokens(Map<String, dynamic> res) async {
+    _accessToken = res['access_token'] as String?;
+    final rt = res['refresh_token'] as String?;
+    if (rt != null) await _storage.write(key: _kRefresh, value: rt);
+  }
+
+  /// Single-flight: nhiều request cùng gặp 401 chỉ refresh một lần (refresh token xoay vòng).
+  Future<bool> _refresh() async {
+    if (_refreshing != null) return _refreshing!.future;
+    final completer = Completer<bool>();
+    _refreshing = completer;
+    try {
+      final rt = await _storage.read(key: _kRefresh);
+      if (rt == null) {
+        completer.complete(false);
+      } else {
+        final res = await _send('POST', '/api/v1/auth/refresh',
+            body: {'refresh_token': rt}, auth: false, retryNetwork: true);
+        await _saveTokens(res);
+        completer.complete(true);
+      }
+    } on ApiException {
+      _accessToken = null;
+      await _storage.delete(key: _kRefresh);
+      completer.complete(false);
+    } catch (e) {
+      // Lỗi mạng: giữ refresh token để thử lại sau
+      completer.completeError(e);
+    } finally {
+      _refreshing = null;
+    }
+    return completer.future;
+  }
+
+  // ---------------- http ----------------
+
+  Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) =>
+      request('GET', path, query: query);
+
+  Future<Map<String, dynamic>> post(String path, {Object? body, String? idempotencyKey}) =>
+      request('POST', path, body: body ?? const {}, idempotencyKey: idempotencyKey);
+
+  Future<Map<String, dynamic>> patch(String path, {Object? body}) => request('PATCH', path, body: body);
+
+  Future<Map<String, dynamic>> delete(String path) => request('DELETE', path);
+
+  /// Request có xác thực; tự refresh khi access token hết hạn rồi gửi lại một lần.
+  Future<Map<String, dynamic>> request(String method, String path,
+      {Object? body, Map<String, String>? query, String? idempotencyKey}) async {
+    // Chỉ tự retry khi mất mạng nếu request an toàn để gửi lại (GET hoặc có Idempotency-Key)
+    final canRetry = method == 'GET' || idempotencyKey != null;
+    try {
+      return await _send(method, path,
+          body: body, query: query, idempotencyKey: idempotencyKey, retryNetwork: canRetry);
+    } on ApiException catch (e) {
+      if (!e.isUnauthorized || e.code == 'INVALID_CREDENTIALS') rethrow;
+      final ok = await _refresh();
+      if (!ok) {
+        onSessionExpired?.call();
+        rethrow;
+      }
+      return _send(method, path, body: body, query: query, idempotencyKey: idempotencyKey, retryNetwork: canRetry);
+    }
+  }
+
+  Future<Map<String, dynamic>> _send(String method, String path,
+      {Object? body,
+      Map<String, String>? query,
+      String? idempotencyKey,
+      bool auth = true,
+      bool retryNetwork = false}) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path').replace(queryParameters: query);
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      if (body != null) 'Content-Type': 'application/json; charset=utf-8',
+      if (auth && _accessToken != null) 'Authorization': 'Bearer $_accessToken',
+      if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
+    };
+    final encoded = body == null ? null : jsonEncode(body);
+
+    var attempt = 0;
+    while (true) {
+      attempt++;
+      try {
+        final req = http.Request(method, uri)..headers.addAll(headers);
+        if (encoded != null) req.body = encoded;
+        final streamed = await _http.send(req).timeout(AppConfig.requestTimeout);
+        final res = await http.Response.fromStream(streamed);
+        return _decode(res);
+      } on ApiException catch (e) {
+        // Yêu cầu cùng key đang xử lý ở server: chờ rồi hỏi lại để nhận kết quả cũ
+        if (e.code == 'REQUEST_IN_PROGRESS' && retryNetwork && attempt < AppConfig.maxNetworkRetries) {
+          await Future<void>.delayed(Duration(milliseconds: 800 * attempt));
+          continue;
+        }
+        rethrow;
+      } on SocketException catch (e) {
+        if (!retryNetwork || attempt >= AppConfig.maxNetworkRetries) throw NetworkException(e);
+      } on TimeoutException catch (e) {
+        if (!retryNetwork || attempt >= AppConfig.maxNetworkRetries) throw NetworkException(e);
+      } on http.ClientException catch (e) {
+        if (!retryNetwork || attempt >= AppConfig.maxNetworkRetries) throw NetworkException(e);
+      }
+      await Future<void>.delayed(Duration(milliseconds: 600 * attempt * attempt));
+    }
+  }
+
+  Map<String, dynamic> _decode(http.Response res) {
+    final text = utf8.decode(res.bodyBytes);
+    Map<String, dynamic> data = const {};
+    if (text.isNotEmpty) {
+      final parsed = jsonDecode(text);
+      if (parsed is Map<String, dynamic>) data = parsed;
+    }
+    if (res.statusCode >= 200 && res.statusCode < 300) return data;
+    final err = (data['error'] as Map<String, dynamic>?) ?? const {};
+    throw ApiException(
+      res.statusCode,
+      (err['code'] as String?) ?? 'HTTP_${res.statusCode}',
+      (err['message'] as String?) ?? 'Lỗi máy chủ (${res.statusCode})',
+      fieldErrors: (err['field_errors'] as Map<String, dynamic>?) ?? const {},
+      body: err,
+    );
+  }
+}
