@@ -31,7 +31,7 @@ def upload(api, user="taixe1"):
 
 
 def shift_in(api, user="taixe1", vehicle=1, **extra):
-    body = {"vehicle_id": vehicle, "trailer_id": 1, "consent": True, **BAIXE, **extra}
+    body = {"vehicle_id": vehicle, "trailer_id": vehicle if vehicle <= 2 else None, "consent": True, **BAIXE, **extra}
     return api.post(user, "/api/v1/me/shift/check-in", json=body, idem=str(uuid.uuid4()))
 
 

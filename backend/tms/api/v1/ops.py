@@ -333,7 +333,8 @@ def review_shift(shift_id):
 @api_auth(P.SHIFT_REVIEW)
 def force_close(shift_id):
     b = request.get_json(silent=True) or {}
-    return jsonify(shift_out(shift_service.force_close(current_user(), shift_id, b.get("note", ""))))
+    at = datetime.fromisoformat(b["at"]) if b.get("at") else None
+    return jsonify(shift_out(shift_service.force_close(current_user(), shift_id, b.get("note", ""), at)))
 
 
 @bp.get("/tracking/live")

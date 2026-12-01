@@ -64,7 +64,7 @@
 <div class="grid g2">
 <div class="card"><h2>Nhật ký chuyến</h2><ul class="tl">
 {% for e, photos in evs %}<li><strong>{{ EVENT_LABELS.get(e.event_type, e.event_type) }}</strong> · {{ e.at | dt }} · {{ e.actor.full_name if e.actor else '' }}
-  {% if e.late_sync %}<span class="badge b-PENDING">gửi trễ</span>{% endif %}{% if e.mock_location %}<span class="badge b-REJECTED">GPS giả</span>{% endif %}
+  {% if e.late_sync %}<span class="badge b-PENDING">gửi trễ</span>{% endif %}{% if e.mock_location %}<span class="badge b-REJECTED">GPS giả</span>{% endif %}{% if e.data and e.data.off_site_m %}<span class="badge b-NEEDS_REVIEW">cách địa điểm {{ (e.data.off_site_m / 1000) | round(1) }} km</span>{% endif %}
   {% if e.lat %}<a class="muted" target="_blank" href="https://www.openstreetmap.org/?mlat={{ e.lat }}&mlon={{ e.lng }}#map=16/{{ e.lat }}/{{ e.lng }}">📍</a>{% endif %}
   {% if e.note %}<div>{{ e.note }}</div>{% endif %}
   {% if photos %}<div class="thumbs">{% for p in photos %}<a target="_blank" href="{{ url_for('admin.attachment', att_id=p.id) }}">{% if p.mime.startswith('image') %}<img src="{{ url_for('admin.attachment', att_id=p.id) }}" alt="">{% else %}{{ p.filename }}{% endif %}</a>{% endfor %}</div>{% endif %}

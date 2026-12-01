@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from sqlalchemy import delete, func, select
 
-from ..common.timeutil import business_date, utcnow
+from ..common.timeutil import BUSINESS_TZ, business_date, utcnow
 from ..extensions import db
 from ..models import (
     Advance,
@@ -117,6 +117,68 @@ def trip_watch() -> int:
     return n
 
 
+def trip_plan_watch() -> int:
+    """Mốc kế hoạch chuyến: sắp tới giờ bắt đầu mà chưa giao; quá giờ bắt đầu mà chưa chạy; tự thu hồi lệnh treo."""
+    now = utcnow()
+    n = 0
+    hours = int(cfg.get("dispatch.unassigned_alert_hours"))
+    for t in db.session.scalars(select(Trip).where(Trip.status == TripStatus.PLANNED, Trip.partner_id.is_(None),
+                                                   Trip.planned_start.isnot(None),
+                                                   Trip.planned_start <= now + timedelta(hours=hours))):
+        late = t.planned_start < now
+        n += ns.notify(ns.role_users(*OPS_ROLES), "trip.unassigned_soon",
+                       f"Chuyến {t.code} {'đã quá' if late else 'sắp tới'} giờ bắt đầu "
+                       f"{t.planned_start.astimezone(BUSINESS_TZ):%d/%m %H:%M} nhưng chưa giao tài xế",
+                       link=f"/admin/trips/{t.id}", dedup_key=f"unassigned:{t.id}:{'late' if late else 'soon'}")
+    grace = int(cfg.get("dispatch.late_start_minutes"))
+    for t in db.session.scalars(select(Trip).where(Trip.status.in_([TripStatus.ASSIGNED, TripStatus.ACCEPTED]),
+                                                   Trip.planned_start.isnot(None),
+                                                   Trip.planned_start < now - timedelta(minutes=grace))):
+        n += ns.notify(ns.team_staff(t.driver_id, OPS_ROLES) + ([t.driver.user_id] if t.driver else []),
+                       "trip.late_start", f"Chuyến {t.code} quá giờ bắt đầu dự kiến {grace} phút chưa có mốc",
+                       link=f"/admin/trips/{t.id}", dedup_key=f"latestart:{t.id}:{t.planned_start:%Y%m%d%H%M}")
+    auto = int(cfg.get("dispatch.auto_unassign_min"))
+    if auto:
+        for t in db.session.scalars(select(Trip).where(Trip.status == TripStatus.ASSIGNED,
+                                                       Trip.assigned_at < now - timedelta(minutes=auto))
+                                    .with_for_update(skip_locked=True)):
+            driver = t.driver
+            t.driver_id = t.vehicle_id = t.trailer_id = None
+            for lg in t.legs:
+                lg.driver_id = None
+            t.status = TripStatus.PLANNED
+            t.version += 1
+            db.session.add(TripEvent(trip_id=t.id, event_type="UNASSIGN", at=now, received_at=now,
+                                     note=f"Tự thu hồi: tài xế không nhận lệnh sau {auto} phút"))
+            n += ns.notify(ns.team_staff(driver.id if driver else None, OPS_ROLES)
+                           + ([driver.user_id] if driver else []), "trip.auto_unassigned",
+                           f"Chuyến {t.code} tự thu hồi vì {driver.full_name if driver else 'tài xế'} chưa nhận lệnh",
+                           link=f"/admin/trips/{t.id}", dedup_key=f"autoun:{t.id}:{t.version}")
+    return n
+
+
+def container_deadlines() -> int:
+    """Hạn lưu bãi (hàng nhập) / hạn trả rỗng của container chưa xong."""
+    today = business_date()
+    days = int(cfg.get("order.deadline_alert_days"))
+    n = 0
+    for o in db.session.scalars(select(Order).where(Order.status.in_([OrderStatus.NEW, OrderStatus.IN_PROGRESS]))):
+        for field, label in (("storage_deadline", "hạn lưu bãi"), ("empty_return_deadline", "hạn trả rỗng")):
+            due = getattr(o, field)
+            if not due or due > today + timedelta(days=days):
+                continue
+            open_cont = db.session.scalar(select(func.count()).where(Container.order_id == o.id,
+                                                                     Container.status.in_(["NEW", "IN_PROGRESS"])))
+            if not open_cont:
+                continue
+            left = (due - today).days
+            n += ns.notify(ns.role_users(*OPS_ROLES), "order.deadline",
+                           f"{o.ref_no}: {label} {due:%d/%m} "
+                           + ("đã quá hạn" if left < 0 else f"còn {left} ngày") + f", {open_cont} cont chưa xong",
+                           link=f"/admin/orders/{o.id}", dedup_key=f"{field}:{o.id}:{due}:{max(left, -1)}")
+    return n
+
+
 def shift_watch() -> int:
     now = utcnow()
     hours = int(cfg.get("shift.forgot_checkout_hours"))
@@ -152,8 +214,8 @@ def purge_locations() -> int:
 
 def run_all() -> dict:
     out = {}
-    for fn in (document_expiry, maintenance_due, cutoff_soon, trip_watch, shift_watch, advance_overdue,
-               purge_locations):
+    for fn in (document_expiry, maintenance_due, cutoff_soon, trip_watch, trip_plan_watch, container_deadlines,
+               shift_watch, advance_overdue, purge_locations):
         out[fn.__name__] = fn()
     db.session.commit()
     return out

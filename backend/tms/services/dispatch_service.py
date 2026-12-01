@@ -19,6 +19,7 @@ from ..models import (
     Document,
     Driver,
     DriverShift,
+    LeaveRequest,
     LegStatus,
     LegType,
     Location,
@@ -361,6 +362,27 @@ def _expired_docs(owner_type: str, owner_id: int, day: date, who: str) -> list[s
     return out
 
 
+def equipment_conflicts(driver_id: int, vehicle: Vehicle | None, trailer: Trailer | None,
+                        trip_id: int | None = None) -> list[str]:
+    """Xe / romooc đang trong ca của tài xế khác hoặc đang chạy chuyến của tài xế khác."""
+    out = []
+    for obj, col_s, col_t, label in ((vehicle, DriverShift.vehicle_id, Trip.vehicle_id, "Xe"),
+                                     (trailer, DriverShift.trailer_id, Trip.trailer_id, "Romooc")):
+        if obj is None:
+            continue
+        name = obj.license_plate if label == "Xe" else obj.plate
+        sh = db.session.scalar(select(DriverShift).where(col_s == obj.id, DriverShift.status == ShiftStatus.OPEN,
+                                                         DriverShift.driver_id != driver_id))
+        if sh:
+            out.append(f"{label} {name} đang trong ca của {sh.driver.full_name}")
+            continue
+        busy = db.session.scalar(select(Trip).where(col_t == obj.id, Trip.status == TripStatus.IN_PROGRESS,
+                                                    Trip.driver_id != driver_id, Trip.id != (trip_id or 0)))
+        if busy:
+            out.append(f"{label} {name} đang chạy chuyến {busy.code}")
+    return out
+
+
 def open_shift(driver_id: int) -> DriverShift | None:
     return db.session.scalar(select(DriverShift).where(DriverShift.driver_id == driver_id,
                                                        DriverShift.status == ShiftStatus.OPEN))
@@ -384,14 +406,25 @@ def assign(user: User, trip_id: int, driver_id: int, vehicle_id: int | None = No
     vehicle = _get(Vehicle, vehicle_id, "xe") if vehicle_id else None
     trailer = _get(Trailer, trailer_id, "romooc") if trailer_id else None
     problems = availability_problems(driver, vehicle, trailer)
+    problems += equipment_conflicts(driver.id, vehicle, trailer, trip.id)
     if cfg.get("dispatch.require_open_shift") and not shift:
         problems.append(f"Tài xế {driver.driver_code} chưa check-in ca")
+    limit = int(cfg.get("dispatch.max_active_trips"))
+    active = db.session.scalar(select(func.count()).where(Trip.driver_id == driver.id, Trip.id != trip.id,
+                                                          Trip.status.in_(TripStatus.ACTIVE)))
+    if limit and active >= limit:
+        problems.append(f"Tài xế đang có {active} lệnh chưa xong (tối đa {limit})")
+    if db.session.scalar(select(LeaveRequest.id).where(
+            LeaveRequest.driver_id == driver.id, LeaveRequest.status == "APPROVED",
+            LeaveRequest.date_from <= business_date(), LeaveRequest.date_to >= business_date())):
+        problems.append(f"Tài xế {driver.driver_code} có đơn nghỉ đã duyệt hôm nay")
     if problems and not (force and has_perm(user, P.TRIP_APPROVE)):
         raise Conflict("Không giao được chuyến: " + "; ".join(problems), code="NOT_AVAILABLE",
                        extra={"problems": problems})
     prev_driver = trip.driver_id
     trip.driver_id, trip.vehicle_id, trip.trailer_id = driver.id, vehicle_id, trailer_id
     trip.partner_id = None
+    trip.reject_reason = None
     trip.status = TripStatus.ASSIGNED
     trip.assigned_at = utcnow()
     trip.version += 1
@@ -413,6 +446,8 @@ def assign(user: User, trip_id: int, driver_id: int, vehicle_id: int | None = No
 def unassign(user: User, trip_id: int, reason: str | None = None) -> Trip:
     require_perm(user, P.DISPATCH)
     trip = _lock_trip(trip_id)
+    if not _scope_ok(user, trip):
+        raise NotFound("Không tìm thấy chuyến")
     if trip.status not in (TripStatus.ASSIGNED, TripStatus.ACCEPTED):
         raise Conflict("Chỉ thu hồi được lệnh chưa chạy", code="INVALID_STATE")
     notify_service.notify([notify_service.driver_user(trip.driver_id)], "trip.unassigned",
@@ -462,6 +497,8 @@ def respond(user: User, trip_id: int, accept: bool, reason: str | None = None) -
     trip, driver = _driver_trip(user, trip_id)
     if trip.status != TripStatus.ASSIGNED:
         raise Conflict("Lệnh không ở trạng thái chờ nhận", code="INVALID_STATE")
+    if accept and cfg.get("dispatch.require_shift_to_accept") and not open_shift(driver.id):
+        raise Conflict("Bạn cần check-in ca trước khi nhận lệnh", code="NO_OPEN_SHIFT")
     if accept:
         trip.status = TripStatus.ACCEPTED
         trip.accepted_at = utcnow()
@@ -513,6 +550,9 @@ def milestone(user: User, trip_id: int, leg_id: int, action: str, lat: float | N
         trip = _lock_trip(trip_id)
         if not _scope_ok(user, trip):
             raise NotFound("Không tìm thấy chuyến")
+        if trip.driver_id and not (note or "").strip():
+            raise Unprocessable("Báo mốc thay tài xế phải ghi lý do", code="REASON_REQUIRED",
+                                field_errors={"note": ["Bắt buộc"]})
     if trip.status not in (TripStatus.ACCEPTED, TripStatus.IN_PROGRESS):
         raise Conflict("Chuyến chưa được nhận hoặc đã hoàn thành", code="INVALID_STATE")
     leg = next((lg for lg in trip.legs if lg.id == leg_id), None)
@@ -545,9 +585,19 @@ def milestone(user: User, trip_id: int, leg_id: int, action: str, lat: float | N
                 target.container_no = norm_container_no(container_no)
             if seal_no:
                 target.seal_no = seal_no.strip().upper()
+    data = {"container_no": container_no, "seal_no": seal_no} if (container_no or seal_no) else {}
+    loc = leg.location
+    if lat is not None and lng is not None and loc is not None and loc.lat is not None and loc.lng is not None:
+        from .shift_service import haversine_m
+
+        dist = haversine_m(lat, lng, loc.lat, loc.lng)
+        if dist > max(int(cfg.get("trip.leg_radius_m")), loc.radius_m or 0):
+            data["off_site_m"] = round(dist)
+            notify_service.notify(notify_service.team_staff(trip.driver_id, ("SHIFT_LEAD",)), "trip.off_site",
+                                  f"Chuyến {trip.code}: báo '{LegType.LABELS.get(leg.leg_type)}' cách "
+                                  f"{loc.name} {dist / 1000:.1f} km", link=f"/admin/trips/{trip.id}")
     ev = _event(trip, action, user.id, leg=leg, at=at, note=note, lat=lat, lng=lng, accuracy_m=accuracy_m,
-                mock_location=bool(mock_location), late_sync=late, client_at=raw_client,
-                data={"container_no": container_no, "seal_no": seal_no} if (container_no or seal_no) else None)
+                mock_location=bool(mock_location), late_sync=late, client_at=raw_client, data=data or None)
     attachment_service.claim(user, photo_ids, "TRIP_EVENT", ev.id)
     if trip.status == TripStatus.ACCEPTED:
         trip.status, trip.started_at = TripStatus.IN_PROGRESS, at
@@ -581,17 +631,26 @@ def incident(user: User, trip_id: int, kind: str, note: str, lat: float | None =
 def skip_leg(user: User, trip_id: int, leg_id: int, reason: str) -> Trip:
     require_perm(user, P.DISPATCH)
     trip = _lock_trip(trip_id)
+    if not _scope_ok(user, trip):
+        raise NotFound("Không tìm thấy chuyến")
+    if not (reason or "").strip():
+        raise Unprocessable("Nhập lý do bỏ chặng", field_errors={"reason": ["Bắt buộc"]})
     leg = next((lg for lg in trip.legs if lg.id == leg_id), None)
-    if not leg or leg.status == LegStatus.DONE:
+    if not leg or leg.status in (LegStatus.DONE, LegStatus.SKIPPED):
         raise Conflict("Chặng không bỏ qua được")
     if trip.status not in TripStatus.OPEN or trip.status == TripStatus.COMPLETED:
         raise Conflict("Chuyến không còn chạy", code="INVALID_STATE")
     leg.status = LegStatus.SKIPPED
     leg.note = reason
     _event(trip, "SKIP", user.id, leg=leg, note=reason)
+    if trip.driver_id:
+        notify_service.notify([notify_service.driver_user(trip.driver_id)], "trip.leg_skipped",
+                              f"Chuyến {trip.code}: bỏ chặng {leg.seq} ({LegType.LABELS.get(leg.leg_type)})", reason,
+                              link=f"/trips/{trip.id}")
     if trip.status in (TripStatus.ACCEPTED, TripStatus.IN_PROGRESS) and all(
             lg.status in (LegStatus.DONE, LegStatus.SKIPPED) for lg in trip.legs):
         trip.status, trip.completed_at = TripStatus.COMPLETED, utcnow()
+    refresh_order_status(trip.order)
     trip.version += 1
     db.session.commit()
     return trip
@@ -603,9 +662,20 @@ def reassign_remaining(user: User, trip_id: int, driver_id: int, vehicle_id: int
     trip = _lock_trip(trip_id)
     if trip.status != TripStatus.IN_PROGRESS:
         raise Conflict("Chỉ đổi tài xế khi chuyến đang chạy; chưa chạy thì giao lại", code="INVALID_STATE")
+    if not (reason or "").strip():
+        raise Unprocessable("Nhập lý do đổi tài xế", field_errors={"reason": ["Bắt buộc"]})
     driver = _get(Driver, driver_id, "tài xế")
+    if not data_scope(user).allows_driver(driver):
+        raise NotFound("Không tìm thấy tài xế")
+    if driver.id == trip.driver_id:
+        raise Unprocessable("Chọn tài xế khác tài xế hiện tại")
+    shift = open_shift(driver.id)
+    if vehicle_id is None and shift:
+        vehicle_id = shift.vehicle_id
     vehicle = _get(Vehicle, vehicle_id, "xe") if vehicle_id else None
-    problems = availability_problems(driver, vehicle, None)
+    problems = availability_problems(driver, vehicle, None) + equipment_conflicts(driver.id, vehicle, None, trip.id)
+    if cfg.get("dispatch.require_open_shift") and not shift:
+        problems.append(f"Tài xế {driver.driver_code} chưa check-in ca")
     if problems:
         raise Conflict("; ".join(problems), code="NOT_AVAILABLE")
     old = trip.driver_id
@@ -626,6 +696,8 @@ def reassign_remaining(user: User, trip_id: int, driver_id: int, vehicle_id: int
 def cancel_trip(user: User, trip_id: int, reason: str) -> Trip:
     require_perm(user, P.DISPATCH)
     trip = _lock_trip(trip_id)
+    if not _scope_ok(user, trip):
+        raise NotFound("Không tìm thấy chuyến")
     if trip.status in (TripStatus.COMPLETED, TripStatus.APPROVED, TripStatus.LOCKED, TripStatus.CANCELLED):
         raise Conflict("Không hủy được chuyến đã hoàn thành", code="INVALID_STATE")
     if not (reason or "").strip():
@@ -636,6 +708,7 @@ def cancel_trip(user: User, trip_id: int, reason: str) -> Trip:
     trip.status = TripStatus.CANCELLED
     trip.version += 1
     _event(trip, "CANCEL", user.id, note=reason)
+    refresh_order_status(trip.order)
     db.session.commit()
     return trip
 

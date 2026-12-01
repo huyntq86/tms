@@ -233,7 +233,9 @@ def trips():
     if has_perm(g.user, P.DISPATCH):
         for d in _drivers():
             sh = dispatch_service.open_shift(d.id)
-            avail.append({"d": d, "shift": sh})
+            n = db.session.scalar(select(func.count()).where(dispatch_service.Trip.driver_id == d.id,
+                                                             dispatch_service.Trip.status.in_(TripStatus.ACTIVE)))
+            avail.append({"d": d, "shift": sh, "active": n})
     return render_template("admin/trips.html", data=paged(stmt, 40), TripStatus=TripStatus, avail=avail,
                            drivers=_drivers(),
                            dash=report_v2.dispatch_dashboard(g.user) if any(
@@ -306,14 +308,16 @@ def shifts():
     if request.method == "POST":
         sid, act = f_int("shift_id", True), request.form.get("action")
         if act == "close":
-            shift_service.force_close(g.user, sid, f_str("note", True))
+            shift_service.force_close(g.user, sid, f_str("note", True), _dt("at"))
         else:
             shift_service.review(g.user, sid, act == "approve", f_str("note"))
         flash("Đã xử lý ca", "success")
         return _back("admin.shifts")
     stmt = shift_service.shifts_stmt(g.user, _a_date("date_from"), _a_date("date_to"), request.args.get("status"),
                                      a_int("driver_id"))
-    return render_template("admin/shifts.html", data=paged(stmt, 40), ShiftStatus=ShiftStatus, drivers=_drivers())
+    data = paged(stmt, 40)
+    last = {s.id: shift_service.last_activity(s) for s in data["items"] if s.status == ShiftStatus.OPEN}
+    return render_template("admin/shifts.html", data=data, ShiftStatus=ShiftStatus, drivers=_drivers(), last=last)
 
 
 @bp.route("/tracking")
