@@ -50,7 +50,8 @@ class AppSession extends ChangeNotifier {
     user = res['user'] as Map<String, dynamic>?;
     if (user?['role'] != 'DRIVER') {
       await api.logout();
-      throw ApiException(403, 'NOT_DRIVER', 'Ứng dụng dành cho tài xế. Vui lòng dùng Web Admin.');
+      throw ApiException(403, 'NOT_DRIVER',
+          'Tài khoản này không phải tài xế. App TMS chỉ dành cho tài xế; quản trị, điều độ, kế toán vui lòng dùng trang web ${api.serverBase}/admin');
     }
     await _loadProfile();
     notice = null;

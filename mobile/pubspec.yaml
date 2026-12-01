@@ -1,7 +1,7 @@
 name: dapms_driver
 description: TMS - Ứng dụng tài xế container (điều độ, ca, chấm công, chi phí).
 publish_to: "none"
-version: 0.3.2+5
+version: 0.3.3+6
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
