@@ -217,20 +217,26 @@ def provision(tax_code: str, name: str, admin_username: str = "admin", admin_pas
 
 
 def _create_admin(t: Tenant, username: str, password: str, full_name: str):
+    """Tạo tài khoản quản trị, hoặc đặt lại mật khẩu nếu đã có: mở khóa (kể cả khóa tạm do nhập sai nhiều lần),
+    kích hoạt lại, đăng xuất các phiên cũ, bắt đổi mật khẩu khi đăng nhập."""
     from ..extensions import db
-    from ..models import Role, User
+    from ..models import Role, User, UserStatus
     from ..services import user_service
+    from ..services.auth_service import revoke_all_sessions
 
+    username = (username or "admin").strip().lower()
     app = build_app(t)
     try:
         with app.app_context():
-            u = db.session.scalar(select(User).where(User.username == username))
+            u = db.session.scalar(select(User).where(func.lower(User.username) == username))
             if u is None:
                 u = user_service.create_user(username, password, full_name, Role.ADMIN)
             else:
                 from ..common.security import hash_password
 
                 u.password_hash = hash_password(password)
+                revoke_all_sessions(u.id, "password_reset")
+            u.failed_logins, u.locked_until, u.status = 0, None, UserStatus.ACTIVE
             u.must_change_password = True
             db.session.commit()
             db.session.remove()

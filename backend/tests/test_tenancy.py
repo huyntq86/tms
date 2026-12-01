@@ -216,3 +216,12 @@ def test_domain_agent_queue(mt):
     assert registry.domain_job("tms2.khachhang-a.vn").status == "ACTIVE"
     registry.set_domain(A, "", "test")
     assert registry.domain_job("tms2.khachhang-a.vn").present is False
+
+
+def test_reset_admin_unlocks(mt):
+    client, registry, store = mt
+    for _ in range(6):
+        _login(client, B, "admin", "sai-mat-khau-1")
+    assert _login(client, B, "admin", "Admin@123").status_code == 401  # đang bị khóa tạm
+    pw = registry.reset_admin_password(B, "ADMIN", "test")
+    assert _login(client, B, "admin", pw).status_code == 200
