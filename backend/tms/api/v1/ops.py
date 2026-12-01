@@ -67,7 +67,7 @@ def res_meta(name):
     for f in r.fields:
         d = {"name": f.name, "label": f.label, "kind": f.kind, "required": f.required, "choices": f.choices,
              "immutable": f.immutable, "list": f.list,
-             "default": f.default if isinstance(f.default, (str, int, float, bool)) or f.default is None
+             "default": f.default if isinstance(f.default, str | int | float | bool) or f.default is None
              else str(f.default)}
         if f.kind == "fk":
             d["options"] = [{"id": i, "label": lbl} for i, lbl in resources.options(r, f)]
