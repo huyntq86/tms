@@ -458,6 +458,26 @@ def _cli(app: Flask):
 
     app.cli.add_command(grp)
 
+    @app.cli.command("console-set-password")
+    @click.option("--username", default="console")
+    @click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True)
+    def set_password_cmd(username, password):
+        """Đặt lại mật khẩu tài khoản console (tạo mới nếu chưa có), mở khóa."""
+        store.ensure_console_db()
+        errs = validate_password_strength(password)
+        if errs:
+            raise click.UsageError("; ".join(errs))
+        with store.session() as s:
+            u = s.scalar(select(ConsoleUser).where(ConsoleUser.username == username))
+            if u is None:
+                u = ConsoleUser(username=username, full_name=username)
+                s.add(u)
+            u.password_hash = hash_password(password)
+            u.failed_logins, u.locked_until, u.active = 0, None, True
+            s.commit()
+        store.audit("cli", "console.password_reset", username=username)
+        click.echo(f"Đã đặt mật khẩu console cho {username}")
+
     @app.cli.command("console-create-user")
     @click.option("--username", required=True)
     @click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True)
