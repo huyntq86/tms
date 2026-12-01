@@ -1,0 +1,23 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf %}
+{% block title %}Lương nhân viên{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Lương nhân viên văn phòng</h1>
+<p class="sub">Thực nhận = Lương HĐ × công/công chuẩn + làm thêm + phụ cấp ± thưởng/phạt − BH NLĐ (BHXH 8%, BHYT 1,5%, BHTN 1%) − thuế TNCN. Tỷ lệ, trần, giảm trừ, biểu thuế ở <a href="{{ url_for('admin.settings') }}">Cấu hình &gt; Bảo hiểm &amp; thuế</a>. Phiếu lương được chốt cùng kỳ lương.</p></div>
+{% include "admin/_period_pick.html" %}</div>
+{% if p %}
+<div class="actions" style="margin-bottom:10px">
+{% if has_perm(P.HR_PAYROLL) and p.status != 'CLOSED' %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="period_id" value="{{ p.id }}"><button class="btn" onclick="return confirm('Tính lại lương nhân viên kỳ {{ p.code }}?')">Tính lương kỳ {{ p.code }}</button></form>{% endif %}
+<a class="btn ghost" href="{{ url_for('admin.hr_timesheet', period_id=p.id) }}">Bảng công</a>
+<a class="btn ghost" href="{{ url_for('admin.hr_pay_items', period_id=p.id) }}">Thưởng / phạt</a>
+<a class="btn ghost" href="{{ url_for('admin.hr_payroll', period_id=p.id, export='xlsx') }}">Xuất Excel</a>
+<a class="btn ghost" href="{{ url_for('admin.hr_insurance', period_id=p.id) }}">Báo cáo BH</a>
+<a class="btn ghost" href="{{ url_for('admin.hr_pit', period_id=p.id) }}">Báo cáo thuế TNCN</a>
+</div>
+{% if not pit_on %}<div class="flash error">Giảm trừ gia cảnh bản thân đang = 0 – kiểm tra Cấu hình &gt; Bảo hiểm &amp; thuế.</div>{% endif %}
+<div class="card"><table><thead><tr><th>Mã</th><th>Họ tên</th><th>Phòng ban</th><th class="num">Công</th><th class="num">Tổng thu nhập</th><th class="num">BH NLĐ</th><th class="num">TN tính thuế</th><th class="num">Thuế TNCN</th><th class="num">Thực nhận</th><th class="num">BH công ty</th><th></th></tr></thead>
+{% for s in slips %}<tr><td>{{ s.employee_code }}</td><td>{{ s.employee_name }}{% if s.warnings %}<br><small class="neg">⚠ {{ s.warnings | join('; ') }}</small>{% endif %}</td><td>{{ s.department_name or '' }}</td><td class="num">{{ s.work_days | float }}</td><td class="num">{{ s.gross | vnd }}</td><td class="num">{{ s.employee_insurance | vnd }}</td><td class="num">{{ s.taxable_income | vnd }}</td><td class="num">{{ s.pit | vnd }}</td><td class="num"><strong>{{ s.net | vnd }}</strong></td><td class="num">{{ s.employer_insurance | vnd }}</td><td><a href="{{ url_for('admin.hr_payslip', payslip_id=s.id) }}">Phiếu</a></td></tr>
+{% else %}<tr><td colspan="11" class="empty">Chưa tính lương kỳ này</td></tr>{% endfor %}
+{% if slips %}<tfoot><tr><th colspan="4">Cộng ({{ slips|length }} người){% if slips[0].is_final %} · đã chốt{% endif %}</th><th class="num">{{ tot.gross | vnd }}</th><th class="num">{{ tot.employee_insurance | vnd }}</th><th></th><th class="num">{{ tot.pit | vnd }}</th><th class="num">{{ tot.net | vnd }}</th><th class="num">{{ tot.employer_insurance | vnd }}</th><th></th></tr></tfoot>{% endif %}
+</table></div>{% endif %}
+{% endblock %}

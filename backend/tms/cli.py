@@ -78,6 +78,54 @@ def seed(db_):
         catalog_service.create_rule(wt.id, ar.id, Decimal(price), start, actor_id=admin_id)
 
     seed_v2(db_, team, users, {"CATLAI": cl.id, "BINHDUONG": bd.id, "DONGNAI": dn.id}, start, [d1, d2])
+    seed_v3(db_, users, start)
+
+
+def seed_v3(db_, users, start):
+    """Dữ liệu mẫu v0.3: tài khoản nhân sự, phòng ban, chức danh, 2 nhân viên văn phòng có hợp đồng."""
+    from .models import (
+        AllowanceType,
+        Department,
+        Employee,
+        EmployeeAllowance,
+        EmployeeContract,
+        EmployeeDependant,
+        Position,
+    )
+    from .services import user_service
+
+    u = user_service.create_user("nhansu", "Demo@123", "Nhân sự", Role.HR, [])
+    u.must_change_password = False
+    users["nhansu"] = u
+    s = db_.session
+    dep = [Department(code="DIEUDO", name="Phòng điều độ"), Department(code="KETOAN", name="Phòng kế toán"),
+           Department(code="DOIXE", name="Đội xe")]
+    pos = [Position(code="NV", name="Nhân viên"), Position(code="TP", name="Trưởng phòng"),
+           Position(code="TX", name="Tài xế")]
+    s.add_all(dep + pos)
+    meal = AllowanceType(code="ANTRUA", name="Phụ cấp ăn trưa", taxable=False)
+    phone = AllowanceType(code="DIENTHOAI", name="Phụ cấp điện thoại", taxable=True)
+    s.add_all([meal, phone])
+    s.flush()
+    e1 = Employee(code="NV001", full_name="Lê Thị Kế Toán", department_id=dep[1].id, position_id=pos[1].id,
+                  user_id=users["ketoan"].id, hire_date=start, status="ACTIVE", tax_code="8000000001",
+                  insurance_enabled=True, pit_resident=True)
+    e2 = Employee(code="NV002", full_name="Phạm Văn Điều Độ", department_id=dep[0].id, position_id=pos[0].id,
+                  user_id=users["dieudo"].id, hire_date=start, status="ACTIVE", insurance_enabled=True,
+                  pit_resident=True)
+    s.add_all([e1, e2])
+    s.flush()
+    s.add_all([
+        EmployeeContract(employee_id=e1.id, number="HD001", kind="INDEFINITE", start_date=start,
+                         base_salary=Decimal(30000000), insurance_salary=Decimal(20000000)),
+        EmployeeContract(employee_id=e2.id, number="HD002", kind="FIXED", start_date=start,
+                         end_date=date(start.year, 12, 31), base_salary=Decimal(12000000)),
+        EmployeeDependant(employee_id=e1.id, full_name="Con Kế Toán", relation="Con", valid_from=start),
+        EmployeeAllowance(employee_id=e1.id, allowance_type_id=meal.id, amount=Decimal(730000), valid_from=start),
+        EmployeeAllowance(employee_id=e2.id, allowance_type_id=meal.id, amount=Decimal(730000), valid_from=start),
+        EmployeeAllowance(employee_id=e2.id, allowance_type_id=phone.id, amount=Decimal(300000), valid_from=start),
+    ])
+    s.commit()
 
 
 def seed_v2(db_, team, users, areas, start, drivers):

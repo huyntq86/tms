@@ -8,6 +8,7 @@
   {%- elif f.kind == 'date' -%}<input type="date" name="{{ f.name }}" value="{{ v or '' }}" {{ 'required' if f.required }}>
   {%- elif f.kind == 'time' -%}<input type="time" name="{{ f.name }}" value="{{ v or '' }}">
   {%- elif f.kind in ('int', 'float', 'decimal') -%}<input name="{{ f.name }}" inputmode="decimal" value="{{ v if v is not none else (f.default if f.default is not none else '') }}" {{ 'required' if f.required }}>
+  {%- elif f.kind == 'text' -%}<textarea name="{{ f.name }}" rows="2">{{ v or '' }}</textarea>
   {%- else -%}<input name="{{ f.name }}" value="{{ v or '' }}" {{ 'required' if f.required }} {{ 'readonly' if f.immutable and edit }}>
   {%- endif -%}
 {%- endmacro %}
@@ -23,7 +24,7 @@
 <form class="card form" method="post">
   {{ csrf() }}<h2 class="wide">{{ 'Sửa #' ~ edit.id if edit else 'Thêm mới' }}</h2>
   {% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}
-  {% for f in r.fields %}<label>{{ f.label }}{% if f.required %} *{% endif %}{{ input(f, edit[f.name] if edit else none) }}</label>{% endfor %}
+  {% for f in r.fields %}<label>{{ f.label }}{% if f.required %} *{% endif %}{{ input(f, edit[f.name] if edit else ((filters.get(f.name)|int) if f.kind == 'fk' and filters.get(f.name) else (filters.get(f.name) or none))) }}</label>{% endfor %}
   <div class="actions"><button class="btn">Lưu</button>{% if edit %}<a href="{{ url_for('admin.res_list', name=r.name) }}">Hủy</a>{% endif %}</div>
 </form>
 {% endif %}
@@ -37,7 +38,7 @@
         {%- elif f.kind == 'decimal' %}{{ row[f.name] | vnd }}
         {%- elif f.kind == 'date' %}{{ row[f.name] | dmy if row[f.name] else '—' }}
         {%- else %}{{ row[f.name] if row[f.name] is not none else '—' }}{% endif %}</td>{% endfor %}
-      <td>{% if can_edit %}<a href="{{ url_for('admin.res_list', name=r.name, edit=row.id, **filters) }}">Sửa</a>
+      <td>{% if r.name == 'employees' %}<a href="{{ url_for('admin.hr_employee', emp_id=row.id) }}">Hồ sơ</a> · {% endif %}{% if can_edit %}<a href="{{ url_for('admin.res_list', name=r.name, edit=row.id, **filters) }}">Sửa</a>
         {% if r.deletable %}<form class="inline" method="post" onsubmit="return confirm('Xóa?')">{{ csrf() }}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ row.id }}"><button class="btn sm danger">Xóa</button></form>{% endif %}{% endif %}</td>
     </tr>{% else %}<tr><td colspan="20" class="empty">Chưa có dữ liệu</td></tr>{% endfor %}
   </table>

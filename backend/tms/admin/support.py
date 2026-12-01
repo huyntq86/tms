@@ -16,6 +16,8 @@ from ..models import AttStatus, AuthSession, PeriodStatus, Role, User
 
 MENU = [
     ("Tổng quan", "admin.dashboard", None),
+    ("Kế hoạch & mốc thời gian", "admin.plan", None),
+    ("Công việc của tôi", "admin.tasks", None),
     ("— Điều độ", None, (P.DISPATCH, P.TRIP_APPROVE, P.TRACK_VIEW, P.SHIFT_REVIEW)),
     ("Đơn hàng & container", "admin.orders", (P.DISPATCH,)),
     ("Bảng điều độ / chuyến", "admin.trips", (P.DISPATCH, P.TRIP_APPROVE, P.TRACK_VIEW)),
@@ -28,6 +30,13 @@ MENU = [
     ("Chi phí chuyến", "admin.expenses", (P.EXPENSE_VIEW, P.EXPENSE_REVIEW)),
     ("Công nợ & giải trừ", "admin.ledger", (P.SETTLEMENT, P.CASH)),
     ("Thưởng / phạt", "admin.pay_items", (P.PAYITEM_CREATE, P.PAYITEM_APPROVE)),
+    ("— Nhân sự", None, (P.HR_VIEW, P.HR_PAYROLL)),
+    ("Tổng quan nhân sự", "admin.hr_home", (P.HR_VIEW,)),
+    ("Hồ sơ nhân viên", "admin.hr_employees", (P.HR_VIEW,)),
+    ("Bảng công nhân viên", "admin.hr_timesheet", (P.HR_VIEW,)),
+    ("Thưởng / phạt nhân viên", "admin.hr_pay_items", (P.HR_VIEW, P.HR_PAYROLL, P.PAYITEM_APPROVE)),
+    ("Lương nhân viên", "admin.hr_payroll", (P.HR_PAYROLL, P.HR_VIEW)),
+    ("Bảo hiểm & thuế TNCN", "admin.hr_insurance", (P.HR_PAYROLL, P.HR_VIEW)),
     ("— Lương & báo cáo", None, (P.ATT_VIEW, P.PERIOD_VIEW, P.REPORT_VIEW)),
     ("Chấm công & duyệt", "admin.attendances", (P.ATT_REVIEW, P.ATT_VIEW)),
     ("Kỳ lương", "admin.periods", (P.PERIOD_VIEW,)),

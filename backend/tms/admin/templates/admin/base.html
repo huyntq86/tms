@@ -22,7 +22,7 @@
       <div><strong>{{ g.user.full_name }}</strong> <a class="bell" href="{{ url_for('admin.notifications') }}" title="Thông báo">🔔{% if unread %}<span>{{ unread }}</span>{% endif %}</a></div>
       <div class="role">{{ Role.LABELS[g.user.role] }}</div>
       <div style="margin-top:8px">
-        <a href="{{ url_for('admin.password') }}" style="color:#9fd0c2">Đổi mật khẩu</a> ·
+        <a href="{{ url_for('admin.my_payslips') }}" style="color:#9fd0c2">Phiếu lương</a> · <a href="{{ url_for('admin.password') }}" style="color:#9fd0c2">Đổi mật khẩu</a> ·
         <form method="post" action="{{ url_for('admin.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button>Đăng xuất</button></form>
       </div>
     </div>

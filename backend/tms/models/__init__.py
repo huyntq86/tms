@@ -2,6 +2,22 @@ from .attendance import Attendance, AttendanceApproval, AttendanceDetail, AttSta
 from .auth import AuthSession, ManagerScope, RefreshToken, Role, Team, User, UserStatus
 from .catalog import PricingRule, WorkingArea, WorkType
 from .fleet import Driver, DriverStatus, Vehicle, VehicleAssignment
+from .hr import (  # noqa: E402
+    ContractKind,
+    Department,
+    Employee,
+    EmployeeAllowance,
+    EmployeeContract,
+    EmployeeDependant,
+    EmpStatus,
+    HrPayItem,
+    HrPayslip,
+    HrPayslipLine,
+    Position,
+    Task,
+    TaskStatus,
+    Timesheet,
+)
 from .master import (  # noqa: E402
     AllowanceType,
     Attachment,
@@ -58,6 +74,8 @@ from .payroll import AdjStatus, Payroll, PayrollAdjustment, PayrollDetail, Payro
 from .system import AuditLog, IdempotencyKey
 
 __all__ = [
+    "ContractKind", "Department", "Employee", "EmployeeAllowance", "EmployeeContract", "EmployeeDependant",
+    "EmpStatus", "HrPayItem", "HrPayslip", "HrPayslipLine", "Position", "Task", "TaskStatus", "Timesheet",
     "AdjStatus", "Attendance", "AttendanceApproval", "AttendanceDetail", "AttStatus", "AuditLog",
     "AuthSession", "Driver", "DriverStatus", "IdempotencyKey", "ManagerScope", "Payroll",
     "PayrollAdjustment", "PayrollDetail", "PayrollPeriod", "PeriodStatus", "PricingRule",

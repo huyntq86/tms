@@ -1,0 +1,11 @@
+{% extends "admin/base.html" %}
+{% block title %}Bảo hiểm{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Bảo hiểm bắt buộc phải nộp</h1><p class="sub">Phần người lao động (trừ lương) và phần công ty đóng, gồm nhân viên văn phòng và tài xế. Số liệu lấy từ lần tính lương hiện hành của kỳ. <a href="{{ url_for('admin.hr_pit', period_id=p.id if p else None) }}">Báo cáo thuế TNCN ›</a></p></div>{% include "admin/_period_pick.html" %}</div>
+{% if p %}<div class="actions" style="margin-bottom:8px"><a class="btn ghost" href="{{ url_for('admin.hr_insurance', period_id=p.id, export='xlsx') }}">Xuất Excel</a></div>
+<div class="card"><table><thead><tr><th>Mã</th><th>Họ tên</th><th>Loại</th><th class="num">Lương đóng</th>{% for k in keys_e %}<th class="num">NLĐ {{ k }}</th>{% endfor %}<th class="num">NLĐ cộng</th>{% for k in keys_c %}<th class="num">Cty {{ k }}</th>{% endfor %}<th class="num">Cty cộng</th></tr></thead>
+{% for r in rows %}<tr><td>{{ r.code }}</td><td>{{ r.name }}</td><td>{{ r.kind }}</td><td class="num">{{ r.salary | vnd }}</td>{% for k in keys_e %}<td class="num">{{ r.emp.get(k) | vnd }}</td>{% endfor %}<td class="num">{{ r.emp_total | vnd }}</td>{% for k in keys_c %}<td class="num">{{ r.co.get(k) | vnd }}</td>{% endfor %}<td class="num">{{ r.co_total | vnd }}</td></tr>
+{% else %}<tr><td colspan="20" class="empty">Chưa có số liệu – tính lương kỳ trước</td></tr>{% endfor %}
+{% if rows %}<tfoot><tr><th colspan="{{ 4 + keys_e|length }}">Cộng</th><th class="num">{{ tot_e | vnd }}</th><th colspan="{{ keys_c|length }}"></th><th class="num">{{ tot_c | vnd }}</th></tr><tr><th colspan="{{ 6 + keys_e|length + keys_c|length }}">Tổng phải nộp: {{ (tot_e + tot_c) | vnd }} đ</th></tr></tfoot>{% endif %}
+</table></div>{% endif %}
+{% endblock %}

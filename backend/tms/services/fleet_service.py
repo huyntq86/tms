@@ -56,6 +56,9 @@ def create_driver(driver_code: str, full_name: str, phone: str | None = None, te
     except IntegrityError as exc:
         db.session.rollback()
         raise Conflict("Mã tài xế đã tồn tại", field_errors={"driver_code": ["Đã tồn tại"]}) from exc
+    from . import hr_service
+
+    hr_service.sync_from_driver(d)
     audit("driver.create", "driver", d.id, after=snapshot(d, DRIVER_FIELDS))
     db.session.commit()
     return d
@@ -72,6 +75,10 @@ def update_driver(driver_id: int, **fields) -> Driver:
         if k in fields:
             setattr(d, k, fields[k])
     # driver_code không cho đổi để giữ truy vết lịch sử
+    from . import hr_service
+
+    db.session.flush()
+    hr_service.sync_from_driver(d)
     audit("driver.update", "driver", d.id, before=before, after=snapshot(d, DRIVER_FIELDS))
     db.session.commit()
     return d

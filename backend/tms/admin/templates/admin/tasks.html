@@ -1,0 +1,28 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge, pager with context %}
+{% block title %}Công việc{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Công việc & nhắc việc</h1><p class="sub">Việc có hạn chót; hệ thống nhắc người phụ trách trước hạn (số phút đặt cho từng việc) và báo quá hạn cho cả người giao. Việc lặp lại tự tạo lần tiếp theo khi hoàn thành. <a href="{{ url_for('admin.plan') }}">Xem kế hoạch tổng ›</a></p></div>
+<form method="get" class="actions"><label>Phạm vi<select name="scope" onchange="this.form.submit()"><option value="mine" {{ 'selected' if scope=='mine' }}>Việc của tôi</option><option value="created" {{ 'selected' if scope=='created' }}>Tôi giao</option>{% if can_assign %}<option value="all" {{ 'selected' if scope=='all' }}>Tất cả</option>{% endif %}</select></label>
+<label>Trạng thái<select name="status" onchange="this.form.submit()"><option value="active" {{ 'selected' if status=='active' }}>Đang mở</option><option value="DONE" {{ 'selected' if status=='DONE' }}>Đã xong</option><option value="all" {{ 'selected' if status=='all' }}>Tất cả</option></select></label></form></div>
+<form class="card form" method="post">{{ csrf() }}{% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}<h2 class="wide">{{ 'Sửa việc #' ~ edit.id if edit else 'Thêm việc' }}</h2>
+<label class="wide">Tên việc *<input name="title" required value="{{ edit.title if edit else '' }}"></label>
+<label>Hạn *<input type="datetime-local" name="due_at" required value="{{ edit.due_at | dtl if edit else '' }}"></label>
+<label>Bắt đầu<input type="datetime-local" name="start_at" value="{{ edit.start_at | dtl if edit and edit.start_at else '' }}"></label>
+<label>Nhắc trước (phút)<input name="remind_minutes" value="{{ edit.remind_minutes if edit else '' }}" placeholder="mặc định"></label>
+<label>Người phụ trách<select name="assignee_id">{% if not can_assign %}<option value="{{ g.user.id }}">Tôi</option>{% else %}{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if (edit and edit.assignee_id == u.id) or (not edit and u.id == g.user.id) }}>{{ u.full_name }} ({{ Role.LABELS[u.role] }})</option>{% endfor %}{% endif %}</select></label>
+<label>Nhóm<select name="category">{% for k, v in TASK_CAT.items() %}<option value="{{ k }}" {{ 'selected' if edit and edit.category == k }}>{{ v }}</option>{% endfor %}</select></label>
+<label>Ưu tiên<select name="priority">{% for k, v in TASK_PRI.items() %}<option value="{{ k }}" {{ 'selected' if (edit and edit.priority == k) or (not edit and k == 'NORMAL') }}>{{ v }}</option>{% endfor %}</select></label>
+<label>Lặp lại<select name="repeat">{% for k, v in TASK_REPEAT.items() %}<option value="{{ k }}" {{ 'selected' if edit and edit.repeat == k }}>{{ v }}</option>{% endfor %}</select></label>
+<label class="wide">Mô tả<textarea name="description" rows="2">{{ edit.description or '' if edit else '' }}</textarea></label>
+<div class="actions"><button class="btn">Lưu</button>{% if edit %}<a href="{{ url_for('admin.tasks') }}">Hủy</a>{% endif %}</div></form>
+<div class="card"><table><thead><tr><th>Hạn</th><th>Việc</th><th>Phụ trách</th><th>Nhóm</th><th>Ưu tiên</th><th>Trạng thái</th><th></th></tr></thead>
+{% for t in data['items'] %}{% set late = t.status in TaskStatus.ACTIVE and t.due_at < now %}<tr>
+<td class="{{ 'neg' if late }}">{{ t.due_at | dt }}{% if late %}<br><small>quá hạn</small>{% endif %}</td>
+<td><strong>{{ t.title }}</strong>{% if t.repeat != 'NONE' %} <small class="muted">↻ {{ TASK_REPEAT[t.repeat] }}</small>{% endif %}{% if t.description %}<br><small class="muted">{{ t.description }}</small>{% endif %}{% if t.result_note %}<br><small>Kết quả: {{ t.result_note }}</small>{% endif %}</td>
+<td>{{ t.assignee.full_name if t.assignee else '—' }}</td><td>{{ TASK_CAT.get(t.category) }}</td><td>{{ badge(t.priority, TASK_PRI.get(t.priority)) }}</td><td>{{ badge(t.status, TaskStatus.LABELS[t.status]) }}</td>
+<td>{% if t.status in TaskStatus.ACTIVE %}<form method="post" class="actions">{{ csrf() }}<input type="hidden" name="id" value="{{ t.id }}"><input name="note" placeholder="Kết quả" style="width:120px">
+{% if t.status == 'OPEN' %}<button class="btn sm ghost" name="action" value="IN_PROGRESS">Bắt đầu</button>{% endif %}<button class="btn sm" name="action" value="DONE">Xong</button>
+{% if t.created_by == g.user.id or can_assign %}<button class="btn sm danger" name="action" value="CANCELLED">Hủy</button> <a href="{{ url_for('admin.tasks', edit=t.id, scope=scope, status=status) }}">Sửa</a>{% endif %}</form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="empty">Không có việc</td></tr>{% endfor %}</table>{{ pager(data, 'admin.tasks') }}</div>
+{% endblock %}

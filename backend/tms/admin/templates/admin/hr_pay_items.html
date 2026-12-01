@@ -1,0 +1,15 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge, pager with context %}
+{% block title %}Thưởng / phạt nhân viên{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Thưởng / phạt nhân viên</h1><p class="sub">HR / kế toán đề xuất, người chốt lương hoặc kế toán khác duyệt (không tự duyệt). Khoản đã duyệt vào lương nhân viên của kỳ.</p></div>{% include "admin/_period_pick.html" %}</div>
+{% if (has_perm(P.HR_PAYROLL) or has_perm(P.HR_MANAGE)) and p %}<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="create"><input type="hidden" name="period_id" value="{{ p.id }}"><h2 class="wide">Thêm khoản – kỳ {{ p.code }}</h2>
+<label>Nhân viên<select name="employee_id">{% for e in emps %}<option value="{{ e.id }}">{{ e.code }} · {{ e.full_name }}</option>{% endfor %}</select></label>
+<label>Loại<select name="kind"><option value="BONUS">Thưởng</option><option value="PENALTY">Phạt</option><option value="ADD">Cộng khác</option><option value="DEDUCT">Trừ khác</option></select></label>
+<label>Số tiền<input name="amount" required inputmode="numeric"></label><label>Lý do<input name="reason" required></label>
+<label style="flex-direction:row"><input type="checkbox" name="taxable" checked style="width:auto"> Chịu thuế TNCN</label><div><button class="btn">Thêm</button></div></form>{% endif %}
+<div class="card"><table><thead><tr><th>Nhân viên</th><th>Loại</th><th class="num">Số tiền</th><th>Lý do</th><th>Thuế</th><th>TT</th><th></th></tr></thead>
+{% for i in data['items'] %}<tr><td>{{ i.employee.full_name }}</td><td>{{ {'BONUS':'Thưởng','PENALTY':'Phạt','ADD':'Cộng','DEDUCT':'Trừ'}[i.kind] }}</td><td class="num">{{ i.signed_amount | vnd }}</td><td>{{ i.reason }}</td><td>{{ '✓' if i.taxable }}</td><td>{{ badge(i.status, ST.get(i.status)) }}</td>
+<td>{% if i.status == 'PENDING' and (has_perm(P.PAYITEM_APPROVE) or g.user.role == 'ACCOUNTANT') and i.created_by != g.user.id %}<form method="post" class="actions">{{ csrf() }}<input type="hidden" name="id" value="{{ i.id }}"><input type="hidden" name="period_id" value="{{ i.period_id }}"><button class="btn sm" name="action" value="approve">Duyệt</button><button class="btn sm danger" name="action" value="reject">Từ chối</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="empty">Chưa có</td></tr>{% endfor %}</table>{{ pager(data, 'admin.hr_pay_items') }}</div>
+{% endblock %}

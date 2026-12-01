@@ -1,0 +1,31 @@
+{% extends "admin/base.html" %}
+{% block title %}Nhân sự{% endblock %}
+{% block content %}
+<h1>Tổng quan nhân sự</h1>
+<p class="sub">Hồ sơ nhân viên văn phòng và tài xế (mỗi tài xế tự có hồ sơ nhân sự). Lương tài xế tính theo chuyến ở <a href="{{ url_for('admin.periods') }}">Kỳ lương</a>; lương nhân viên văn phòng tính ở <a href="{{ url_for('admin.hr_payroll') }}">Lương nhân viên</a>.</p>
+<div class="grid g4">
+{% for s, lbl in EmpStatus.LABELS.items() %}<div class="card stat"><div class="k">{{ lbl }}</div><div class="v">{{ counts.get(s, 0) }}</div></div>{% endfor %}
+</div>
+<div class="actions" style="margin:12px 0">
+  <a class="btn" href="{{ url_for('admin.res_list', name='employees') }}">Hồ sơ nhân viên</a>
+  <a class="btn ghost" href="{{ url_for('admin.res_list', name='employee-contracts') }}">Hợp đồng</a>
+  <a class="btn ghost" href="{{ url_for('admin.res_list', name='employee-dependants') }}">Người phụ thuộc</a>
+  <a class="btn ghost" href="{{ url_for('admin.res_list', name='employee-allowances') }}">Phụ cấp</a>
+  <a class="btn ghost" href="{{ url_for('admin.res_list', name='departments') }}">Phòng ban</a>
+  <a class="btn ghost" href="{{ url_for('admin.res_list', name='positions') }}">Chức danh</a>
+</div>
+<div class="grid g2">
+<div class="card"><h2>Hợp đồng sắp / đã hết hạn (45 ngày)</h2><table><tr><th>Nhân viên</th><th>Loại</th><th>Hết hạn</th><th>Còn</th></tr>
+{% for c in expiring %}<tr><td><a href="{{ url_for('admin.hr_employee', emp_id=c.employee_id) }}">{{ c.employee.full_name }}</a></td><td>{{ ContractKind.LABELS[c.kind] }}</td><td>{{ c.end_date | dmy }}</td><td class="{{ 'neg' if (c.end_date - today).days < 7 }}">{{ (c.end_date - today).days }} ngày</td></tr>
+{% else %}<tr><td colspan="4" class="empty">Không có</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>Đang thử việc</h2><table><tr><th>Nhân viên</th><th>Hết thử việc</th></tr>
+{% for e in probation %}<tr><td><a href="{{ url_for('admin.hr_employee', emp_id=e.id) }}">{{ e.full_name }}</a></td><td>{{ e.probation_end | dmy if e.probation_end else '—' }}</td></tr>
+{% else %}<tr><td colspan="2" class="empty">Không có</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>Nhân viên chưa có hợp đồng hiệu lực</h2><table>
+{% for e in no_contract %}<tr><td><a href="{{ url_for('admin.hr_employee', emp_id=e.id) }}">{{ e.code }} · {{ e.full_name }}</a></td></tr>
+{% else %}<tr><td class="empty">Không có</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>Sinh nhật tháng {{ today.month }}</h2><table>
+{% for e in birthdays %}<tr><td>{{ e.full_name }}</td><td>{{ e.dob.strftime('%d/%m') }}</td></tr>
+{% else %}<tr><td class="empty">Không có</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

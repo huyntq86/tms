@@ -1,0 +1,39 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import badge %}
+{% block title %}{{ e.full_name }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ e.full_name }} <small class="muted">{{ e.code }}</small></h1>
+<p class="sub"><a href="{{ url_for('admin.res_list', name='employees') }}">‹ Hồ sơ nhân viên</a> · {{ badge(e.status, EmpStatus.LABELS[e.status]) }}
+{% if e.driver_id %} · Tài xế (lương tính theo chuyến){% endif %}</p></div>
+{% if has_perm(P.HR_MANAGE) %}<a class="btn" href="{{ url_for('admin.res_list', name='employees', edit=e.id) }}">Sửa hồ sơ</a>{% endif %}</div>
+<div class="grid g2">
+<div class="card"><h2>Thông tin</h2><table class="kv">
+<tr><th>Phòng ban / chức danh</th><td>{{ e.department.name if e.department else '—' }} / {{ e.position.name if e.position else '—' }}</td></tr>
+<tr><th>Ngày sinh · giới tính</th><td>{{ e.dob | dmy if e.dob else '—' }} · {{ {'M':'Nam','F':'Nữ'}.get(e.gender, '—') }}</td></tr>
+<tr><th>CCCD</th><td>{{ e.id_number or '—' }}{% if e.id_issued_on %} – cấp {{ e.id_issued_on | dmy }} {{ e.id_issued_by or '' }}{% endif %}</td></tr>
+<tr><th>Điện thoại · email</th><td>{{ e.phone or '—' }} · {{ e.email or '—' }}</td></tr>
+<tr><th>Địa chỉ</th><td>{{ e.address or '—' }}</td></tr>
+<tr><th>MST · sổ BHXH</th><td>{{ e.tax_code or '—' }} · {{ e.social_insurance_no or '—' }}</td></tr>
+<tr><th>Vào làm · hết thử việc · nghỉ việc</th><td>{{ e.hire_date | dmy if e.hire_date else '—' }} · {{ e.probation_end | dmy if e.probation_end else '—' }} · {{ e.termination_date | dmy if e.termination_date else '—' }}</td></tr>
+<tr><th>Bảo hiểm · thuế</th><td>{{ 'Đóng BH bắt buộc' if e.insurance_enabled else 'Không đóng BH' }} · {{ 'Cư trú' if e.pit_resident else 'Không cư trú' }}</td></tr>
+<tr><th>Tài khoản ngân hàng</th><td>{{ e.bank_account or '—' }} {{ e.bank_name or '' }} {{ e.bank_holder or '' }}</td></tr>
+<tr><th>Tài khoản đăng nhập</th><td>{{ e.user.username if e.user else '—' }}</td></tr>
+<tr><th>Liên hệ khẩn cấp</th><td>{{ e.emergency_contact or '—' }}</td></tr>
+</table></div>
+<div class="card"><h2>Hợp đồng <a class="btn sm ghost" href="{{ url_for('admin.res_list', name='employee-contracts', employee_id=e.id) }}">Quản lý</a></h2>
+{% if not current and not e.driver_id %}<div class="flash error">Chưa có hợp đồng hiệu lực hôm nay</div>{% endif %}
+<table><tr><th>Số</th><th>Loại</th><th>Từ</th><th>Đến</th><th class="num">Lương CB</th><th class="num">Lương BH</th></tr>
+{% for c in contracts %}<tr class="{{ 'hl' if current and c.id == current.id }}"><td>{{ c.number or '—' }}</td><td>{{ ContractKind.LABELS[c.kind] }}</td><td>{{ c.start_date | dmy }}</td><td>{{ c.end_date | dmy if c.end_date else 'Không thời hạn' }}</td><td class="num">{{ c.base_salary | vnd }}</td><td class="num">{{ (c.insurance_salary or c.base_salary) | vnd }}</td></tr>
+{% else %}<tr><td colspan="6" class="empty">Chưa có</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>Người phụ thuộc <a class="btn sm ghost" href="{{ url_for('admin.res_list', name='employee-dependants', employee_id=e.id) }}">Quản lý</a></h2>
+<table>{% for d in deps %}<tr><td>{{ d.full_name }}</td><td>{{ d.relation or '' }}</td><td>từ {{ d.valid_from | dmy }}{% if d.valid_to %} đến {{ d.valid_to | dmy }}{% endif %}</td></tr>
+{% else %}<tr><td class="empty">Không có</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>Phụ cấp <a class="btn sm ghost" href="{{ url_for('admin.res_list', name='employee-allowances', employee_id=e.id) }}">Quản lý</a></h2>
+<table>{% for a in allws %}<tr><td>{{ a.allowance_type.name }}</td><td class="num">{{ a.amount | vnd }}</td><td>từ {{ a.valid_from | dmy }}</td></tr>
+{% else %}<tr><td class="empty">Không có</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card"><h2>Phiếu lương gần đây</h2><table><tr><th>Kỳ</th><th class="num">Tổng thu nhập</th><th class="num">Thực nhận</th><th></th></tr>
+{% for s in slips %}<tr><td>{{ s.period.code }}</td><td class="num">{{ s.gross | vnd }}</td><td class="num">{{ s.net | vnd }}</td><td><a href="{{ url_for('admin.hr_payslip', payslip_id=s.id) }}">Xem</a></td></tr>{% endfor %}
+{% for s in dslips %}<tr><td>{{ s.period.code }} (chuyến)</td><td class="num">{{ (s.gross_amount or s.total_amount) | vnd }}</td><td class="num">{{ s.total_amount | vnd }}</td><td><a href="{{ url_for('admin.hr_driver_payslip', payroll_id=s.id) }}">Xem</a></td></tr>{% endfor %}
+{% if not slips and not dslips %}<tr><td colspan="4" class="empty">Chưa có</td></tr>{% endif %}</table></div>
+{% endblock %}

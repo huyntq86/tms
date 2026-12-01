@@ -136,3 +136,7 @@ details.act { display: inline-block; margin: 0 6px 6px 0; }
 details.act > summary { list-style: none; cursor: pointer; }
 details.act[open] > form { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: #fafbf8; min-width: 280px; }
 #map { height: calc(100vh - 160px); min-height: 420px; border-radius: 8px; border: 1px solid var(--line); }
+/* v0.3 */
+table.kv th { text-align: left; width: 38%; color: var(--muted); font-weight: 600; }
+tr.hl td { background: #eef7f2; }
+.neg { color: #b3261e; }

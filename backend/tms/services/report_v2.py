@@ -216,6 +216,17 @@ def bank_transfer_xlsx(period_id: int) -> bytes:
         rows.append({"stt": len(rows) + 1, "holder": d.bank_holder or d.full_name, "account": d.bank_account,
                      "bank": d.bank_name, "amount": float(p.total_amount),
                      "content": f"Luong {p.period.code} {d.driver_code}"})
+    from ..models import HrPayslip
+
+    for ps in db.session.scalars(select(HrPayslip).where(HrPayslip.period_id == period_id,
+                                                         HrPayslip.is_current.is_(True))
+                                 .order_by(HrPayslip.employee_code)):
+        if ps.net <= 0:
+            continue
+        e = ps.employee
+        rows.append({"stt": len(rows) + 1, "holder": e.bank_holder or e.full_name, "account": e.bank_account,
+                     "bank": e.bank_name, "amount": float(ps.net),
+                     "content": f"Luong {ps.period.code} {ps.employee_code}"})
     return to_xlsx(rows, [("stt", "STT"), ("holder", "Tên người nhận"), ("account", "Số tài khoản"),
                           ("bank", "Ngân hàng"), ("amount", "Số tiền"), ("content", "Nội dung")], "ChuyenKhoan")
 

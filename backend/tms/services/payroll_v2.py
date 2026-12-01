@@ -44,19 +44,9 @@ def _profile(driver_id: int, day: date) -> SalaryProfile | None:
 
 
 def _pit(taxable: Decimal) -> Decimal:
-    """Thuế lũy tiến từng phần theo biểu thuế cấu hình: [[mức trên, %], ...], mức trên 0 = bậc cuối."""
-    if taxable <= 0:
-        return ZERO
-    tax, lower = ZERO, ZERO
-    for upper, rate in cfg.get("payroll.pit_brackets"):
-        upper, rate = Decimal(upper), Decimal(rate)
-        top = taxable if upper == 0 else min(taxable, upper)
-        if top > lower:
-            tax += (top - lower) * rate / 100
-        if upper == 0 or taxable <= upper:
-            break
-        lower = upper
-    return tax.quantize(Q2)
+    from .hr_calc import pit_progressive
+
+    return pit_progressive(taxable)
 
 
 def _round(v: Decimal) -> Decimal:
@@ -155,28 +145,33 @@ def compute(period: PayrollPeriod, driver: Driver) -> tuple[list[dict], dict, li
 
     gross = sum((ln["amount"] for ln in lines), ZERO)
 
-    # 5. Bảo hiểm người lao động
-    insurance = ZERO
-    if prof and prof.insurance_salary:
-        base_ins = Decimal(prof.insurance_salary)
-        cap = cfg.get_decimal("payroll.insurance_cap")
-        if cap > 0:
-            base_ins = min(base_ins, cap)
-        insurance = (base_ins * cfg.get_decimal("payroll.insurance_rate") / 100).quantize(Q2)
-        if insurance:
-            add("INSURANCE", f"Bảo hiểm NLĐ {cfg.get('payroll.insurance_rate')}% x {base_ins:,.0f}", -insurance)
+    # 5. Bảo hiểm bắt buộc (NLĐ trừ lương; phần công ty đóng ghi nhận để báo cáo)
+    from . import hr_calc, hr_service
+
+    emp = hr_service.employee_of_driver(driver.id)
+    # Ngày nghỉ không lương / ốm (không hưởng lương) theo đơn nghỉ đã duyệt
+    unpaid = ZERO
+    for lr in db.session.scalars(select(LeaveRequest).where(
+            LeaveRequest.driver_id == driver.id, LeaveRequest.status == "APPROVED",
+            LeaveRequest.leave_type.in_(["UNPAID", "SICK"]), LeaveRequest.date_from < period.end_date,
+            LeaveRequest.date_to >= period.start_date)):
+        unpaid += (min(lr.date_to, last_day) - max(lr.date_from, period.start_date)).days + 1
+    ins = hr_calc.insurance(Decimal(prof.insurance_salary or 0) if prof else ZERO, unpaid_days=unpaid,
+                            enabled=emp.insurance_enabled if emp else True)
+    warnings.extend(ins.warnings)
+    for k, v in ins.emp.items():
+        add("INSURANCE", f"{k} người lao động ({ins.salary_bhtn if k == 'BHTN' else ins.salary:,.0f})", -v,
+            data={"kind": k})
+    employer_ins = ins.co_total
 
     # 6. Thuế TNCN
     if cfg.get("payroll.pit_enabled"):
-        if not cfg.get("payroll.pit_brackets"):
-            warnings.append("Đã bật thuế TNCN nhưng chưa cấu hình biểu thuế")
-        else:
-            deps = prof.dependants if prof else 0
-            taxable = gross - non_taxable - insurance - cfg.get_decimal("payroll.pit_personal_deduction") \
-                - cfg.get_decimal("payroll.pit_dependant_deduction") * deps
-            tax = _pit(taxable)
-            if tax:
-                add("TAX", f"Thuế TNCN (thu nhập tính thuế {max(taxable, ZERO):,.0f})", -tax)
+        deps = max(prof.dependants if prof else 0, hr_service.dependant_count(emp, period) if emp else 0)
+        method = hr_service.pit_method(emp, period) if emp else "PROGRESSIVE"
+        res = hr_calc.pit(income=gross, exempt=non_taxable, insurance_deduct=ins.emp_insurance_only,
+                          dependants=deps, method=method)
+        if res.tax:
+            add("TAX", f"Thuế TNCN – {res.note} (thu nhập tính thuế {res.taxable:,.0f})", -res.tax)
 
     # 7. Ứng lương đã chi
     if cfg.get("payroll.salary_advance_deduct"):
@@ -209,7 +204,7 @@ def compute(period: PayrollPeriod, driver: Driver) -> tuple[list[dict], dict, li
     summary = {"worked_days": worked, "trip_count": len(trip_ids), "gross": gross,
                "work_amount": sum((ln["amount"] for ln in lines if ln["group"] in ("TRIP", "SURCHARGE")), ZERO),
                "adjustment": sum((ln["amount"] for ln in lines if ln["group"] == "ADJUST"), ZERO),
-               "deductions": deductions, "net": net}
+               "deductions": deductions, "net": net, "employer_insurance": employer_ins}
     return lines, summary, warnings
 
 
@@ -221,6 +216,7 @@ def build_payroll(period: PayrollPeriod, driver: Driver, run: int, user_id: int)
                 working_days=s["worked_days"], total_quantity=s["trip_count"], trip_count=s["trip_count"],
                 work_amount=s["work_amount"], adjustment_amount=s["adjustment"], gross_amount=s["gross"],
                 deduction_amount=s["deductions"], total_amount=s["net"], warnings=warnings or None,
+                employer_insurance=s["employer_insurance"],
                 driver_code=driver.driver_code, driver_name=driver.full_name, created_by=user_id)
     for i, ln in enumerate(lines, 1):
         p.lines.append(PayrollLine(seq=i, **ln))

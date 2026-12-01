@@ -1,0 +1,23 @@
+{% extends "admin/base.html" %}
+{% block title %}Phiếu lương {{ period.code }}{% endblock %}
+{% block head %}<style>@media print{.side,.noprint,.flash{display:none!important}main{padding:0!important}.card{box-shadow:none;border:1px solid #ccc}} .slip td.num{white-space:nowrap}</style>{% endblock %}
+{% block content %}
+<div class="noprint actions" style="margin-bottom:10px"><a href="javascript:history.back()">‹ Quay lại</a><button class="btn" onclick="window.print()">In / lưu PDF</button></div>
+<div class="card slip" style="max-width:760px">
+<h1 style="text-align:center;margin-bottom:2px">PHIẾU LƯƠNG THÁNG {{ period.month }}/{{ period.year }}</h1>
+<p class="sub" style="text-align:center">Kỳ {{ period.code }} ({{ period.start_date | dmy }} – đến trước {{ period.end_date | dmy }})</p>
+<table class="kv">
+<tr><th>Họ tên</th><td>{{ (emp.full_name if emp else (driver.full_name if driver else '')) }}</td><th>Mã</th><td>{{ ps.employee_code if kind == 'hr' else ps.driver_code }}</td></tr>
+<tr><th>Bộ phận</th><td>{{ (ps.department_name if kind == 'hr' else 'Tài xế') or '—' }}</td><th>Ngày công</th><td>{{ days | float }}</td></tr>
+<tr><th>Tài khoản</th><td colspan="3">{{ emp.bank_account if emp and emp.bank_account else '—' }} {{ emp.bank_name if emp and emp.bank_name else '' }}</td></tr>
+</table>
+<table style="margin-top:10px"><thead><tr><th>#</th><th>Khoản</th><th>Nội dung</th><th class="num">SL</th><th class="num">Số tiền</th></tr></thead>
+{% for ln in lines %}<tr><td>{{ loop.index }}</td><td>{{ HR_GROUPS.get(ln.group, ln.group) }}</td><td>{{ ln.description }}</td><td class="num">{{ ln.quantity | float if ln.quantity is not none else '' }}</td><td class="num {{ 'neg' if ln.amount < 0 }}">{{ ln.amount | vnd }}</td></tr>{% endfor %}
+<tfoot><tr><th colspan="4">Tổng thu nhập</th><th class="num">{{ gross | vnd }}</th></tr>
+<tr><th colspan="4">THỰC NHẬN</th><th class="num" style="font-size:1.15em">{{ net | vnd }} đ</th></tr></tfoot></table>
+{% if employer %}<p class="muted">Công ty đóng thêm (không trừ lương): {% for k, v in (employer.data or {}).items() %}{{ k }} {{ v | vnd }}{{ ', ' if not loop.last }}{% endfor %} – cộng {{ employer.amount | vnd }} đ.</p>
+{% elif employer_amount %}<p class="muted">Công ty đóng bảo hiểm thêm (không trừ lương): {{ employer_amount | vnd }} đ.</p>{% endif %}
+{% if ps.warnings and has_perm(P.HR_PAYROLL) %}<p class="neg noprint">⚠ {{ ps.warnings | join('; ') }}</p>{% endif %}
+<div style="display:flex;justify-content:space-between;margin-top:40px;text-align:center"><div style="width:45%">Người lao động<br><br><br><br></div><div style="width:45%">Người lập phiếu<br><br><br><br></div></div>
+</div>
+{% endblock %}

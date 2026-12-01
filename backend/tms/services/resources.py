@@ -38,6 +38,16 @@ from ..models import (
     Vehicle,
     WorkingArea,
 )
+from ..models.hr import (
+    ContractKind,
+    Department,
+    Employee,
+    EmployeeAllowance,
+    EmployeeContract,
+    EmployeeDependant,
+    EmpStatus,
+    Position,
+)
 
 
 @dataclass
@@ -159,6 +169,15 @@ def _trailer_hook(obj: Trailer, is_update: bool, changed: set[str]):
 
 
 DRIVER_FK = dict(fk_model=Driver, fk_label="full_name")
+
+
+def _hr_hook(name):
+    def hook(obj, is_update, changed):
+        from . import hr_service
+
+        return getattr(hr_service, name)(obj, is_update, changed)
+
+    return hook
 LOC_FK = dict(fk_model=Location)
 
 RESOURCES: dict[str, Resource] = {r.name: r for r in [
@@ -258,6 +277,60 @@ RESOURCES: dict[str, Resource] = {r.name: r for r in [
         F("amount", "Số tiền / tháng", "decimal", required=True),
         F("valid_from", "Từ", "date", required=True), F("valid_to", "Đến (không gồm)", "date"),
     ], P.PAYRULES, P.PAYRULES, filters=("driver_id",), deletable=True),
+    # ---------------- v0.3 Nhân sự
+    Resource("departments", "Phòng ban", Department, [
+        F("code", "Mã", required=True, upper=True, immutable=True), F("name", "Tên", required=True),
+        F("active", "Đang dùng", "bool", default=True),
+    ], P.HR_VIEW, P.HR_MANAGE, search=("code", "name")),
+    Resource("positions", "Chức danh", Position, [
+        F("code", "Mã", required=True, upper=True, immutable=True), F("name", "Tên", required=True),
+        F("active", "Đang dùng", "bool", default=True),
+    ], P.HR_VIEW, P.HR_MANAGE, search=("code", "name")),
+    Resource("employees", "Hồ sơ nhân viên", Employee, [
+        F("code", "Mã NV", required=True, upper=True, immutable=True), F("full_name", "Họ tên", required=True),
+        F("department_id", "Phòng ban", "fk", fk_model=Department),
+        F("position_id", "Chức danh", "fk", fk_model=Position),
+        F("status", "Trạng thái", "choice", required=True, choices=EmpStatus.LABELS, default=EmpStatus.ACTIVE),
+        F("gender", "Giới tính", "choice", choices={"M": "Nam", "F": "Nữ"}, list=False),
+        F("dob", "Ngày sinh", "date", list=False), F("phone", "Điện thoại"), F("email", "Email", list=False),
+        F("id_number", "Số CCCD", list=False), F("id_issued_on", "Ngày cấp CCCD", "date", list=False),
+        F("id_issued_by", "Nơi cấp", list=False), F("address", "Địa chỉ", list=False),
+        F("emergency_contact", "Liên hệ khẩn cấp", list=False),
+        F("tax_code", "MST cá nhân", list=False), F("social_insurance_no", "Số sổ BHXH", list=False),
+        F("hire_date", "Ngày vào làm", "date"), F("probation_end", "Hết thử việc", "date", list=False),
+        F("termination_date", "Ngày nghỉ việc", "date", list=False),
+        F("insurance_enabled", "Đóng BH bắt buộc", "bool", default=True, list=False),
+        F("pit_resident", "Cá nhân cư trú (thuế lũy tiến)", "bool", default=True, list=False),
+        F("bank_name", "Ngân hàng", list=False), F("bank_account", "Số tài khoản", list=False),
+        F("bank_holder", "Chủ tài khoản", list=False),
+        F("user_id", "Tài khoản đăng nhập", "fk", fk_model=User, fk_label="full_name", list=False),
+        F("driver_id", "Hồ sơ tài xế", "fk", list=False, **DRIVER_FK),
+        F("note", "Ghi chú", "text", list=False),
+    ], P.HR_VIEW, P.HR_MANAGE, search=("code", "full_name", "phone", "id_number"),
+        filters=("status", "department_id"), hooks={"before": _hr_hook("employee_hook")}),
+    Resource("employee-contracts", "Hợp đồng lao động", EmployeeContract, [
+        F("employee_id", "Nhân viên", "fk", required=True, fk_model=Employee, fk_label="full_name"),
+        F("number", "Số HĐ"), F("kind", "Loại", "choice", required=True, choices=ContractKind.LABELS),
+        F("signed_on", "Ngày ký", "date", list=False), F("start_date", "Hiệu lực từ", "date", required=True),
+        F("end_date", "Đến hết ngày", "date"), F("base_salary", "Lương cơ bản", "decimal", required=True),
+        F("insurance_salary", "Lương đóng BH (0 = theo lương CB)", "decimal", default=0),
+        F("standard_days", "Công chuẩn (trống = cấu hình)", "float", list=False),
+        F("note", "Ghi chú", list=False),
+    ], P.HR_VIEW, P.HR_MANAGE, filters=("employee_id", "kind"), deletable=True,
+        hooks={"before": _hr_hook("contract_hook")}),
+    Resource("employee-dependants", "Người phụ thuộc (giảm trừ gia cảnh)", EmployeeDependant, [
+        F("employee_id", "Nhân viên", "fk", required=True, fk_model=Employee, fk_label="full_name"),
+        F("full_name", "Họ tên NPT", required=True), F("relation", "Quan hệ"), F("dob", "Ngày sinh", "date"),
+        F("tax_code", "MST / CCCD NPT"), F("valid_from", "Giảm trừ từ", "date", required=True),
+        F("valid_to", "Đến", "date"),
+    ], P.HR_VIEW, P.HR_MANAGE, filters=("employee_id",), deletable=True,
+        hooks={"before": _hr_hook("dependant_hook")}),
+    Resource("employee-allowances", "Phụ cấp nhân viên", EmployeeAllowance, [
+        F("employee_id", "Nhân viên", "fk", required=True, fk_model=Employee, fk_label="full_name"),
+        F("allowance_type_id", "Loại phụ cấp", "fk", required=True, fk_model=AllowanceType),
+        F("amount", "Số tiền / tháng", "decimal", required=True),
+        F("valid_from", "Từ", "date", required=True), F("valid_to", "Đến (không gồm)", "date"),
+    ], P.HR_VIEW, P.HR_MANAGE, filters=("employee_id",), deletable=True),
 ]}
 
 

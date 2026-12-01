@@ -15,12 +15,14 @@ class Role:
     DISPATCHER = "DISPATCHER"
     SHIFT_LEAD = "SHIFT_LEAD"
     CASHIER = "CASHIER"
-    ALL = (DRIVER, MANAGER, ACCOUNTANT, CLOSER, ADMIN, DISPATCHER, SHIFT_LEAD, CASHIER)
+    HR = "HR"
+    ALL = (DRIVER, MANAGER, ACCOUNTANT, CLOSER, ADMIN, DISPATCHER, SHIFT_LEAD, CASHIER, HR)
     LABELS = {
         DRIVER: "Tài xế",
         DISPATCHER: "Điều độ viên",
         SHIFT_LEAD: "Trưởng ca điều độ",
         CASHIER: "Thủ quỹ",
+        HR: "Nhân sự (HR)",
         MANAGER: "Quản lý đội xe",
         ACCOUNTANT: "Kế toán",
         CLOSER: "Người chốt kỳ",

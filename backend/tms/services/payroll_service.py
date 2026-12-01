@@ -17,6 +17,7 @@ from ..models import (
     Attendance,
     AttStatus,
     Driver,
+    HrPayslip,
     LedgerEntry,
     Payroll,
     PayrollAdjustment,
@@ -203,6 +204,9 @@ def close_period(user: User, period_id: int, version: int | None) -> PayrollPeri
                                            description=f"Xử lý qua lương kỳ {period.code} ({st.code})"))
     db.session.execute(
         update(Payroll).where(Payroll.period_id == period.id, Payroll.is_current.is_(True)).values(is_final=True)
+    )
+    db.session.execute(
+        update(HrPayslip).where(HrPayslip.period_id == period.id, HrPayslip.is_current.is_(True)).values(is_final=True)
     )
     total = sum((p.total_amount for p in current.values()), ZERO)
     period.status = PeriodStatus.CLOSED

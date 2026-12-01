@@ -52,42 +52,54 @@ class P:
     EXPENSE_VIEW = "expense.view"
     SETTLEMENT = "settlement.manage"
     SETTINGS = "settings.manage"
+    # ---- v0.3 ----
+    HR_VIEW = "hr.view"                   # xem hồ sơ nhân sự, hợp đồng
+    HR_MANAGE = "hr.manage"               # sửa hồ sơ, hợp đồng, người phụ thuộc, bảng công
+    HR_PAYROLL = "hr.payroll"             # tính lương nhân viên, bảo hiểm, thuế TNCN
+    TASK_MANAGE = "task.manage"           # giao / quản lý công việc của người khác
 
 
 ROLE_PERMS: dict[str, set[str]] = {
     Role.DRIVER: {P.ATT_OWN, P.PAYROLL_OWN, P.CATALOG_VIEW},
+    Role.HR: {
+        P.HR_VIEW, P.HR_MANAGE, P.HR_PAYROLL, P.CATALOG_VIEW, P.PERIOD_VIEW, P.ATT_VIEW, P.REPORT_VIEW,
+        P.REPORT_EXPORT, P.LEAVE_APPROVE, P.TASK_MANAGE,
+    },
     Role.DISPATCHER: {
         P.CATALOG_VIEW, P.OPS_CATALOG, P.DISPATCH, P.TRACK_VIEW, P.ATT_VIEW, P.REPORT_VIEW, P.EXPENSE_VIEW,
     },
     Role.SHIFT_LEAD: {
         P.CATALOG_VIEW, P.OPS_CATALOG, P.DISPATCH, P.TRACK_VIEW, P.TRIP_APPROVE, P.SHIFT_REVIEW, P.DUTY,
         P.ATT_VIEW, P.ATT_REVIEW, P.REPORT_VIEW, P.ADV_APPROVE, P.PAYITEM_CREATE, P.LEAVE_APPROVE, P.EXPENSE_VIEW,
-        P.PERIOD_VIEW,
+        P.PERIOD_VIEW, P.TASK_MANAGE,
     },
     Role.MANAGER: {
         P.ATT_REVIEW, P.ATT_VIEW, P.CATALOG_VIEW, P.REPORT_VIEW, P.PERIOD_VIEW, P.TRACK_VIEW, P.TRIP_APPROVE,
         P.SHIFT_REVIEW, P.FLEET_MANAGE, P.ADV_APPROVE, P.PAYITEM_CREATE, P.PAYITEM_APPROVE, P.LEAVE_APPROVE,
-        P.EXPENSE_VIEW, P.DUTY, P.OPS_CATALOG,
+        P.EXPENSE_VIEW, P.DUTY, P.OPS_CATALOG, P.TASK_MANAGE,
     },
     Role.ACCOUNTANT: {
         P.ATT_VIEW, P.ATT_REVOKE, P.CATALOG_VIEW, P.CATALOG_MANAGE, P.PRICING_MANAGE, P.PERIOD_VIEW,
         P.PERIOD_MANAGE, P.PAYROLL_VIEW, P.ADJ_CREATE, P.REPORT_VIEW, P.REPORT_EXPORT, P.IMPORT,
         P.PAYRULES, P.PAYITEM_CREATE, P.EXPENSE_REVIEW, P.EXPENSE_VIEW, P.SETTLEMENT, P.SETTINGS, P.OPS_CATALOG,
+        P.HR_VIEW, P.HR_PAYROLL,
     },
     Role.CASHIER: {P.CATALOG_VIEW, P.CASH, P.EXPENSE_VIEW, P.REPORT_VIEW},
     Role.CLOSER: {
         P.ATT_VIEW, P.CATALOG_VIEW, P.PERIOD_VIEW, P.PERIOD_APPROVE, P.PERIOD_CLOSE, P.PAYROLL_VIEW,
         P.ADJ_APPROVE, P.REPORT_VIEW, P.REPORT_EXPORT, P.ADV_APPROVE, P.PAYITEM_APPROVE, P.EXPENSE_VIEW,
+        P.HR_VIEW,
     },
     # Admin: tài khoản, quyền, danh mục; không mặc nhiên sửa lương đã chốt
     Role.ADMIN: {
         P.USER_MANAGE, P.MASTER_MANAGE, P.CATALOG_VIEW, P.CATALOG_MANAGE, P.AUDIT_VIEW, P.ATT_VIEW,
         P.PERIOD_VIEW, P.REPORT_VIEW, P.IMPORT, P.OPS_CATALOG, P.FLEET_MANAGE, P.SETTINGS, P.TRACK_VIEW,
+        P.HR_VIEW, P.HR_MANAGE, P.TASK_MANAGE,
     },
 }
 
 # Vai trò được thấy toàn bộ tài xế; Quản lý / điều độ / trưởng ca bị giới hạn theo đội; Tài xế chỉ thấy mình.
-ALL_SCOPE_ROLES = {Role.ACCOUNTANT, Role.CLOSER, Role.ADMIN, Role.CASHIER}
+ALL_SCOPE_ROLES = {Role.ACCOUNTANT, Role.CLOSER, Role.ADMIN, Role.CASHIER, Role.HR}
 TEAM_SCOPE_ROLES = {Role.MANAGER, Role.DISPATCHER, Role.SHIFT_LEAD}
 
 

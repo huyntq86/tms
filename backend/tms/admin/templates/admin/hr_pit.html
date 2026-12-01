@@ -1,0 +1,10 @@
+{% extends "admin/base.html" %}
+{% block title %}Thuế TNCN{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Thuế TNCN đã khấu trừ</h1><p class="sub">Tổng hợp theo kỳ để kê khai. Nhân viên thiếu MST được tô đỏ.</p></div>{% include "admin/_period_pick.html" %}</div>
+{% if p %}<div class="actions" style="margin-bottom:8px"><a class="btn ghost" href="{{ url_for('admin.hr_pit', period_id=p.id, export='xlsx') }}">Xuất Excel</a></div>
+<div class="card"><table><thead><tr><th>Mã</th><th>Họ tên</th><th>MST</th><th>Loại</th><th class="num">Tổng thu nhập</th><th class="num">BH bắt buộc</th><th class="num">TN tính thuế</th><th class="num">Thuế</th></tr></thead>
+{% for r in rows %}<tr><td>{{ r.code }}</td><td>{{ r.name }}</td><td class="{{ 'neg' if not r.tax_code and r.pit }}">{{ r.tax_code or 'thiếu' }}</td><td>{{ r.kind }}</td><td class="num">{{ r.gross | vnd }}</td><td class="num">{{ r.insurance | vnd }}</td><td class="num">{{ r.taxable | vnd }}</td><td class="num">{{ r.pit | vnd }}</td></tr>
+{% else %}<tr><td colspan="8" class="empty">Chưa có số liệu</td></tr>{% endfor %}
+{% if rows %}<tfoot><tr><th colspan="4">Cộng</th><th class="num">{{ tot.gross | vnd }}</th><th class="num">{{ tot.insurance | vnd }}</th><th></th><th class="num">{{ tot.pit | vnd }}</th></tr></tfoot>{% endif %}</table></div>{% endif %}
+{% endblock %}

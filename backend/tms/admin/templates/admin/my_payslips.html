@@ -1,0 +1,10 @@
+{% extends "admin/base.html" %}
+{% block title %}Phiếu lương của tôi{% endblock %}
+{% block content %}
+<h1>Phiếu lương của tôi</h1>
+{% if not data.employee and not data.driver %}<p class="sub">Tài khoản chưa được gắn với hồ sơ nhân viên. Liên hệ bộ phận nhân sự.</p>{% endif %}
+<div class="card"><table><thead><tr><th>Kỳ</th><th class="num">Tổng thu nhập</th><th class="num">Thực nhận</th><th>Trạng thái</th><th></th></tr></thead>
+{% for s in data.hr %}<tr><td>{{ s.period.code }}</td><td class="num">{{ s.gross | vnd }}</td><td class="num">{{ s.net | vnd }}</td><td>{{ 'Đã chốt' if s.is_final else 'Tạm tính' }}</td><td><a href="{{ url_for('admin.hr_payslip', payslip_id=s.id) }}">Xem / in</a></td></tr>{% endfor %}
+{% for s in data.driver %}<tr><td>{{ s.period.code }}</td><td class="num">{{ (s.gross_amount or s.total_amount) | vnd }}</td><td class="num">{{ s.total_amount | vnd }}</td><td>{{ 'Đã chốt' if s.is_final else 'Tạm tính' }}</td><td><a href="{{ url_for('admin.hr_driver_payslip', payroll_id=s.id) }}">Xem / in</a></td></tr>{% endfor %}
+{% if not data.hr and not data.driver %}<tr><td colspan="5" class="empty">Chưa có phiếu lương</td></tr>{% endif %}</table></div>
+{% endblock %}

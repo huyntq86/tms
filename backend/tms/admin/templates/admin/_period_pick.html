@@ -1,0 +1,1 @@
+<form method="get" class="actions"><label>Kỳ lương<select name="period_id" onchange="this.form.submit()">{% for x in periods %}<option value="{{ x.id }}" {{ 'selected' if p and x.id == p.id }}>{{ x.code }} ({{ PeriodStatus.LABELS[x.status] }})</option>{% endfor %}</select></label></form>

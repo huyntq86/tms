@@ -214,8 +214,11 @@ def purge_locations() -> int:
 
 def run_all() -> dict:
     out = {}
+    from . import plan_service
+
     for fn in (document_expiry, maintenance_due, cutoff_soon, trip_watch, trip_plan_watch, container_deadlines,
-               shift_watch, advance_overdue, purge_locations):
+               shift_watch, advance_overdue, purge_locations, plan_service.task_alerts, plan_service.hr_alerts,
+               plan_service.period_alerts):
         out[fn.__name__] = fn()
     db.session.commit()
     return out

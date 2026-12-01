@@ -77,6 +77,7 @@ class Payroll(Model):
     # v0.2: lương đầy đủ (total_amount = thực nhận)
     gross_amount: Mapped[Decimal | None] = mapped_column(MONEY)
     deduction_amount: Mapped[Decimal | None] = mapped_column(MONEY)
+    employer_insurance: Mapped[Decimal] = mapped_column(MONEY, default=0, server_default="0")
     trip_count: Mapped[int | None] = mapped_column(Integer)
     warnings: Mapped[list | None] = mapped_column(JSON)
     # Snapshot thông tin tài xế
