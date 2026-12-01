@@ -161,7 +161,8 @@ def dashboard():
 @page(P.ATT_REVIEW, P.ATT_VIEW)
 def attendances():
     period = _period_from_args()
-    status = request.args.get("status", "SUBMITTED" if has_perm(g.user, P.ATT_REVIEW) else "")
+    # Mặc định hiện mọi phiếu (kể cả tài xế vừa check-in, chưa gửi duyệt); lọc "Chờ duyệt" bằng tham số status
+    status = request.args.get("status", "")
     stmt = attendance_service.history_stmt(
         g.user, status=status or None, driver_id=a_int("driver_id"), period_id=period.id if period else None)
     if request.args.get("vehicle_changed"):

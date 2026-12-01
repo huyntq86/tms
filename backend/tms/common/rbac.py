@@ -5,7 +5,7 @@ from functools import wraps
 
 import jwt
 from flask import g, request
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from ..extensions import db
 from ..models import AuthSession, Driver, ManagerScope, Role, User
@@ -125,7 +125,8 @@ class DataScope:
         if self.driver_id is not None:
             return stmt.where(driver_id_col == self.driver_id)
         if self.team_ids:
-            sub = select(Driver.id).where(Driver.team_id.in_(self.team_ids))
+            # Đội mình phụ trách + tài xế chưa xếp đội (để không "mất" dữ liệu của tài xế mới tạo)
+            sub = select(Driver.id).where(or_(Driver.team_id.in_(self.team_ids), Driver.team_id.is_(None)))
             return stmt.where(driver_id_col.in_(sub))
         return stmt.where(driver_id_col == -1)
 
@@ -134,7 +135,7 @@ class DataScope:
             return True
         if self.driver_id is not None:
             return driver.id == self.driver_id
-        return driver.team_id is not None and driver.team_id in self.team_ids
+        return driver.team_id is None or driver.team_id in self.team_ids
 
 
 def data_scope(user: User) -> DataScope:
@@ -145,7 +146,8 @@ def data_scope(user: User) -> DataScope:
         return DataScope(driver_id=d.id if d else -1)
     if user.role in TEAM_SCOPE_ROLES:
         ids = db.session.scalars(select(ManagerScope.team_id).where(ManagerScope.user_id == user.id)).all()
-        return DataScope(team_ids=tuple(ids))
+        # Chưa được giao đội nào = phụ trách toàn công ty (công ty nhỏ không chia đội)
+        return DataScope(team_ids=tuple(ids)) if ids else DataScope(all=True)
     return DataScope()
 
 

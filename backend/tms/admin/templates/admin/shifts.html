@@ -2,7 +2,8 @@
 {% from "admin/_macros.html" import csrf, badge, pager with context %}
 {% block title %}Ca tài xế{% endblock %}
 {% block content %}
-<div class="head"><div><h1>Ca làm việc của tài xế</h1><p class="sub">Check-in / check-out trên app. Ca ngoài điểm cho phép, GPS giả, quá giờ hoặc quên check-out cần trưởng ca xem xét.</p></div>
+<div class="head"><div><h1>Ca làm việc của tài xế</h1>
+<p class="muted" style="margin:4px 0 12px">Ca làm việc tài xế check-in trên app (tab <b>Ca</b>). Chấm công theo ngày (tab <b>Công</b>) xem ở <a href="{{ url_for('admin.attendances') }}">Chấm công &amp; duyệt</a>.</p><p class="sub">Check-in / check-out trên app. Ca ngoài điểm cho phép, GPS giả, quá giờ hoặc quên check-out cần trưởng ca xem xét.</p></div>
 <form method="get" class="actions">
 <label>Trạng thái<select name="status"><option value="">Tất cả</option>{% for k, l in ShiftStatus.LABELS.items() %}<option value="{{ k }}" {{ 'selected' if request.args.status == k }}>{{ l }}</option>{% endfor %}</select></label>
 <label>Tài xế<select name="driver_id"><option value="">Tất cả</option>{% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if request.args.driver_id == d.id|string }}>{{ d.full_name }}</option>{% endfor %}</select></label>

@@ -107,3 +107,19 @@ def test_plan_alerts_and_auto_unassign(api, app):
 
 
 _ = (uuid, run_trip)
+
+
+def test_dispatcher_without_team_sees_whole_company(api, app):
+    """Công ty không chia đội: điều độ chưa được giao đội vẫn thấy ca / chấm công của mọi tài xế."""
+    with app.app_context():
+        from sqlalchemy import delete
+
+        from tms.extensions import db
+        from tms.models import ManagerScope, User
+
+        uid = db.session.query(User.id).filter_by(username="dieudo").scalar()
+        db.session.execute(delete(ManagerScope).where(ManagerScope.user_id == uid))
+        db.session.commit()
+    assert shift_in(api).status_code == 201
+    items = api.get("dieudo", "/api/v1/shifts").get_json()["items"]
+    assert len(items) == 1
