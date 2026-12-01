@@ -181,8 +181,12 @@ def test_custom_domain(mt):
         assert r.status_code == 302 and r.headers["Location"].startswith("/admin") and "/t/" not in r.headers["Location"]
         assert client.post("/api/v1/auth/login", headers=h,
                            json={"username": "admin", "password": "Admin@123"}).status_code == 200
-        # tên miền riêng không mở được console / công ty khác
+        # tên miền riêng không mở được console
         assert client.get("/console/login", headers=h).status_code == 404
+        # app tài xế dùng tên miền này làm máy chủ: tra MST và API công ty khác vẫn chạy
+        assert client.get(f"/api/v1/tenants/{A}", headers=h).get_json()["api_base"] == f"/t/{A}/api/v1"
+        assert client.post(f"/t/{A}/api/v1/auth/login", headers=h,
+                           json={"username": "x", "password": "y"}).status_code == 401
         # đường dẫn cũ trên tên miền chung: web chuyển sang tên miền riêng, API vẫn chạy cho app tài xế
         r = client.get(f"/t/{B}/admin/login?x=1")
         assert r.status_code == 302 and r.headers["Location"] == "http://tms.congtya.vn/admin/login?x=1"

@@ -50,8 +50,14 @@ class TenantDispatcher:
                 dom_code = None
         if dom_code:
             m = _PREFIX.match(path)
-            if m and m.group(1) == dom_code:
-                path = m.group(2) or "/"  # /t/<MST>/... trên tên miền riêng -> bỏ tiền tố
+            if path.startswith("/api/v1/tenants/"):
+                # App tài xế tra MST: luôn do console trả lời, kể cả khi gọi qua tên miền riêng của một công ty
+                return self.console(environ, start_response)
+            if m and m.group(1) != dom_code:
+                # /t/<MST khác>/... (app tài xế dùng tên miền này làm máy chủ chung) -> định tuyến theo MST như thường
+                return self._tenant(m.group(1), m.group(2) or "/", "/t/" + m.group(1), environ, start_response)
+            if m:
+                path = m.group(2) or "/"  # /t/<MST>/... trên tên miền riêng của chính công ty đó -> bỏ tiền tố
             return self._tenant(dom_code, path, "", environ, start_response, via_domain=True)
         m = _PREFIX.match(path)
         if m:

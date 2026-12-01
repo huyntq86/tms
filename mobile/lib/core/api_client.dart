@@ -82,6 +82,14 @@ class ApiClient {
       tenantName = (res['short_name'] ?? res['name'] ?? '') as String;
       await _storage.write(key: _kTenant, value: tenantCode);
       await _storage.write(key: _kTenantName, value: tenantName);
+    } on ApiException catch (e) {
+      tenantCode = saved;
+      if (e.status == 404 && e.code != 'TENANT_NOT_FOUND') {
+        // Máy chủ một công ty (chưa bật nhiều công ty) không có dịch vụ tra mã số thuế
+        throw ApiException(404, 'TENANT_LOOKUP_UNAVAILABLE',
+            'Máy chủ chưa bật đăng nhập theo mã số thuế. Để trống ô Mã số thuế rồi đăng nhập, hoặc báo quản trị hệ thống.');
+      }
+      rethrow;
     } catch (_) {
       tenantCode = saved;
       rethrow;
