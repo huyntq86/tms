@@ -4,7 +4,7 @@
 {% block content %}
 <div class="head">
   <div><h1>Chấm công & phê duyệt</h1>
-<p class="muted" style="margin:4px 0 12px">Đây là <b>chấm công theo ngày</b> (tab <b>Công</b> trên app). Check-in ca làm việc (tab <b>Ca</b> trên app, có GPS) xem ở <a href="{{ url_for('admin.shifts') }}">Ca tài xế (check-in)</a>.</p><p class="sub" style="margin:0">Quản lý chỉ thấy tài xế trong phạm vi được cấp.</p></div>
+<p class="muted" style="margin:4px 0 12px">Đây là <b>chấm công theo ngày</b> (tab <b>Công</b> trên app). Check-in ca làm việc (tab <b>Ca</b> trên app, có GPS) xem ở <a href="{{ url_for('admin.shifts') }}">Ca tài xế (check-in)</a>.</p><p class="sub" style="margin:0">Quy trình: tài xế check-in tab <b>Công</b> → nhập các công trong ngày (loại công, số lượng) → bấm <b>Gửi duyệt</b> → phiếu sang <b>Chờ duyệt</b> mới tick chọn và duyệt được. Phiếu <b>Nháp</b> (⏳) là tài xế chưa gửi.<br>Quản lý chỉ thấy tài xế trong phạm vi được cấp.</p></div>
 </div>
 <form class="card form" method="get">
   <label>Kỳ
@@ -33,7 +33,7 @@
     <tbody>
     {% for a in data["items"] %}
       <tr>
-        {% if has_perm(P.ATT_REVIEW) %}<td>{% if a.status == 'SUBMITTED' %}<input class="pick" type="checkbox" name="ids" value="{{ a.id }}" style="width:auto">{% endif %}</td>{% endif %}
+        {% if has_perm(P.ATT_REVIEW) %}<td>{% if a.status == 'SUBMITTED' %}<input class="pick" type="checkbox" name="ids" value="{{ a.id }}" style="width:auto">{% elif a.status in ('DRAFT', 'RETURNED') %}<span title="Chờ tài xế nhập công và bấm Gửi duyệt trên app" style="cursor:help">⏳</span>{% endif %}</td>{% endif %}
         <td>{{ a.work_date | dmy }}</td>
         <td>{{ a.driver.driver_code }} · {{ a.driver.full_name }}</td>
         <td class="mono">{{ a.actual_plate }}{% if a.vehicle_changed %} <span class="badge b-PENDING" title="{{ a.vehicle_change_reason }}">đổi xe</span>{% endif %}</td>

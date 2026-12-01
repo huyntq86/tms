@@ -235,6 +235,9 @@ def attendance_action(att_id, action):
 @page(P.ATT_REVIEW)
 def bulk_approve():
     ids = [int(x) for x in request.form.getlist("ids") if x.isdigit()]
+    if not ids:
+        flash("Chưa chọn phiếu nào. Chỉ phiếu Chờ duyệt (tài xế đã bấm Gửi duyệt) mới chọn được.", "error")
+        return redirect(request.referrer or url_for("admin.attendances"))
     ok, errors = 0, []
     for att_id in ids:
         try:
