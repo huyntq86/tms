@@ -1,13 +1,26 @@
 name: Build APK
+# Chạy tay (Actions > Build APK > Run workflow) hoặc tự chạy khi đẩy tag v* -> tạo GitHub Release kèm file APK.
 on:
   workflow_dispatch:
     inputs:
       api_base_url:
         description: "Địa chỉ máy chủ (bắt buộc HTTPS hợp lệ)"
         default: "https://tms.hoangthanhphat.vn"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || 'https://tms.hoangthanhphat.vn' }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
     defaults:
       run:
         working-directory: mobile
@@ -19,15 +32,43 @@ jobs:
           cache: true
       - run: flutter create --platforms=android --org vn.dapms --project-name dapms_driver .
       - run: rm -f test/widget_test.dart
-      - name: Quyền Internet, vị trí + tên app
-        run: |
-          M=android/app/src/main/AndroidManifest.xml
-          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application|' $M
-          sed -i 's|android:label="dapms_driver"|android:label="DAPMS Tài xế"|' $M
-          grep -n "permission" $M
+      - name: Tên app TMS, quyền, chữ ký
+        id: setup
+        run: python3 tool/ci_android_setup.py
       - run: flutter pub get
-      - run: flutter build apk --release --dart-define=API_BASE_URL=${{ inputs.api_base_url }}
+      - name: Icon ứng dụng
+        run: dart run flutter_launcher_icons
+      - name: Build APK
+        run: flutter build apk --release --dart-define=API_BASE_URL=$API_BASE_URL
+      - name: Đặt tên file
+        id: name
+        run: |
+          V=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          F="TMS-v${V}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$F"
+          sha256sum "$F" > "$F.sha256"
+          echo "file=$F" >> "$GITHUB_OUTPUT"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: dapms-driver-apk
-          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          name: tms-apk
+          path: |
+            mobile/${{ steps.name.outputs.file }}
+            mobile/${{ steps.name.outputs.file }}.sha256
+      - name: GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: TMS ${{ github.ref_name }}
+          files: |
+            mobile/${{ steps.name.outputs.file }}
+            mobile/${{ steps.name.outputs.file }}.sha256
+          body: |
+            **TMS – ứng dụng tài xế** ${{ github.ref_name }} · máy chủ `${{ env.API_BASE_URL }}`
+
+            - Tên ứng dụng **TMS**, icon mới
+            - Đăng nhập theo **Mã số thuế công ty** (để trống = công ty gốc)
+            - Nhận lệnh phải đang trong ca; check-out tự trả lệnh chưa chạy; báo mốc sai vị trí được ghi nhận
+
+            Cài đặt: tải file `.apk` bên dưới trên điện thoại Android → mở → cho phép "cài ứng dụng không rõ nguồn".
+            ${{ steps.setup.outputs.signed == 'true' && 'Ký bằng khóa phát hành cố định: cài đè lên bản trước được.' || '⚠️ Bản này ký bằng khóa tạm: nếu máy đã có bản cũ, gỡ bản cũ trước khi cài.' }}

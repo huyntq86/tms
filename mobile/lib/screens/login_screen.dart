@@ -73,10 +73,15 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.local_shipping_rounded, size: 56, color: theme.colorScheme.primary),
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Image.asset('assets/icon/icon.png', width: 88, height: 88),
+                    ),
+                  ),
                   const SizedBox(height: 12),
-                  Text('DAPMS Tài xế', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
-                  Text('Chấm công & sản lượng container',
+                  Text('TMS', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
+                  Text('Tài xế container · điều độ, ca, chấm công',
                       textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
                   const SizedBox(height: 28),
                   if (s.notice != null && _error == null)

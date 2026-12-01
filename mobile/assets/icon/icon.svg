@@ -1,0 +1,31 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1024' height='1024' viewBox='0 0 1024 1024'><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#13705C"/><stop offset="1" stop-color="#083A30"/></linearGradient><linearGradient id="cont" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7A945"/><stop offset="1" stop-color="#E07A12"/></linearGradient><radialGradient id="glow" cx="0.3" cy="0.2" r="0.9"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs><rect width='1024' height='1024' rx='224' fill='url(#bg)'/><rect width='1024' height='1024' rx='224' fill='url(#glow)'/>
+  <!-- vạch tốc độ -->
+  <g stroke-linecap="round" stroke-width="22">
+    <line x1="92" y1="385" x2="172" y2="385" stroke="#F5A23C"/>
+    <line x1="60" y1="445" x2="172" y2="445" stroke="#FFFFFF" stroke-opacity="0.85"/>
+    <line x1="110" y1="505" x2="172" y2="505" stroke="#F5A23C"/>
+  </g>
+  <!-- container -->
+  <rect x="196" y="318" width="452" height="236" rx="20" fill="url(#cont)"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="10" stroke-linecap="round">
+    <line x1="252" y1="350" x2="252" y2="522"/><line x1="308" y1="350" x2="308" y2="522"/>
+    <line x1="364" y1="350" x2="364" y2="522"/><line x1="420" y1="350" x2="420" y2="522"/>
+    <line x1="476" y1="350" x2="476" y2="522"/><line x1="532" y1="350" x2="532" y2="522"/>
+    <line x1="588" y1="350" x2="588" y2="522"/>
+  </g>
+  <!-- khung xe -->
+  <rect x="186" y="566" width="660" height="34" rx="12" fill="#FFFFFF"/>
+  <!-- cabin -->
+  <path d="M664 600 L664 382 Q664 356 690 356 L772 356 Q790 356 800 372 L846 450 Q852 460 852 474 L852 600 Z" fill="#FFFFFF"/>
+  <path d="M698 390 L768 390 L808 452 L698 452 Z" fill="#0B4A3D"/>
+  <rect x="826" y="500" width="26" height="28" rx="6" fill="#F5A23C"/>
+  <!-- bánh xe -->
+  <g fill="#0A2F28" stroke="#FFFFFF" stroke-width="14">
+    <circle cx="290" cy="622" r="44"/><circle cx="392" cy="622" r="44"/>
+    <circle cx="566" cy="622" r="44"/><circle cx="772" cy="622" r="44"/>
+  </g>
+  <g fill="#FFFFFF"><circle cx="290" cy="622" r="12"/><circle cx="392" cy="622" r="12"/>
+    <circle cx="566" cy="622" r="12"/><circle cx="772" cy="622" r="12"/></g>
+  <!-- chữ TMS -->
+  <text x="512" y="870" text-anchor="middle" font-family="Inter" font-weight="800" font-size="196" letter-spacing="18" fill="#FFFFFF">TMS</text>
+</svg>

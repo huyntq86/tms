@@ -21,7 +21,7 @@ class DapmsApp extends StatelessWidget {
     return AppScope(
       session: session,
       child: MaterialApp(
-        title: 'DAPMS Tài xế',
+        title: 'TMS',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: brand, primary: brand, secondary: const Color(0xFFD97A17)),

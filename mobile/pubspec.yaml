@@ -1,7 +1,7 @@
 name: dapms_driver
-description: DAPMS - Ứng dụng chấm công cho tài xế container (Android/iOS).
+description: TMS - Ứng dụng tài xế container (điều độ, ca, chấm công, chi phí).
 publish_to: "none"
-version: 0.2.0+2
+version: 0.3.0+3
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -21,6 +21,19 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.3
+
+# Icon ứng dụng: dart run flutter_launcher_icons (CI chạy tự động sau flutter create)
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "assets/icon/icon_bg.png"
+  adaptive_icon_foreground: "assets/icon/icon_fg.png"
+  min_sdk_android: 21
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon/icon.png

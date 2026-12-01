@@ -30,7 +30,7 @@ class Device {
     var perm = await Geolocator.checkPermission();
     if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
     if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-      throw LocationUnavailable('Ứng dụng chưa được cấp quyền vị trí (Cài đặt > Ứng dụng > DAPMS > Quyền)');
+      throw LocationUnavailable('Ứng dụng chưa được cấp quyền vị trí (Cài đặt > Ứng dụng > TMS > Quyền)');
     }
     final p = await Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)),
