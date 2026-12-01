@@ -63,16 +63,22 @@ Database đang chạy được đăng ký thành công ty đầu tiên – khôn
    CONSOLE_ADMIN_USER=console
    CONSOLE_ADMIN_PASSWORD=<mật khẩu mạnh, có chữ và số>
    UPLOAD_DIR=/data/uploads
+   COMPOSE_PROFILES=console
+   CONSOLE_BIND=<IP private của máy chủ, xem bằng: ip -4 addr>
+   CONSOLE_PORT=8020
    ```
+   Console chạy ở container `console` riêng, chỉ nghe trên `CONSOLE_BIND:CONSOLE_PORT` và chỉ mở cho IP thuộc
+   `CONSOLE_ALLOWED_NETS` (mặc định 10/8, 172.16/12, 192.168/16, 127/8). Tên miền công khai trả 404 cho `/console`.
+   Truy cập: `http://<IP private>:8020/console` từ máy trong mạng nội bộ (hoặc qua VPN / `ssh -L 8020:<IP>:8020`).
 2. `docker compose --env-file .env up -d --build` – service `migrate` chạy `tenants init`: tạo DB `dapms_console`,
    tạo tài khoản console, đăng ký DB cũ, migration cho mọi công ty.
-3. Vào `https://<tên miền>/console`, đăng nhập, **Thêm công ty**: nhập MST, tên → hệ thống tạo DB, dựng bảng, tạo tài khoản
+3. Vào `http://<IP private>:8020/console`, đăng nhập, **Thêm công ty**: nhập MST, tên → hệ thống tạo DB, dựng bảng, tạo tài khoản
    `admin` với mật khẩu tạm (hiện một lần).
 4. Người dùng vào `https://<tên miền>/` → nhập MST → đăng nhập. App tài xế bản mới có ô **Mã số thuế công ty**; app cũ
    (không có ô này) vẫn chạy vào công ty `LEGACY_TENANT_TAX_CODE`. Đường dẫn `/admin` cũ tự chuyển sang `/t/<MST>/admin`.
 
 Lệnh tay: `docker compose exec api flask --app wsgi:console_app tenants list|create|init|run-alerts`,
-`... console-create-user --username X`. Backup (`scripts/backup.sh`) tự sao lưu DB console và DB từng công ty.
+`... console-create-user --username X`. Quên mật khẩu admin của công ty (chế độ một công ty): `docker compose exec api flask --app wsgi set-password --username admin`. Backup (`scripts/backup.sh`) tự sao lưu DB console và DB từng công ty.
 Tắt lại chế độ nhiều công ty: đặt `MULTI_TENANT=0` (DB các công ty mới vẫn còn, chỉ không truy cập được).
 
 ## Backup / restore (RPO 24h, RTO 4h đề xuất)

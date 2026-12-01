@@ -28,7 +28,36 @@ from .store import ConsoleAudit, ConsoleUser, Tenant, TenantStatus, utcnow
 HERE = os.path.dirname(__file__)
 
 
-def create_console_app(overrides: dict | None = None) -> Flask:
+DEFAULT_NETS = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128,fc00::/7"
+
+
+def _nets(raw: str):
+    import ipaddress
+
+    out = []
+    for part in (raw or "").split(","):
+        part = part.strip()
+        if part:
+            out.append(ipaddress.ip_network(part, strict=False))
+    return out
+
+
+def ip_allowed(ip: str | None, nets) -> bool:
+    import ipaddress
+
+    try:
+        addr = ipaddress.ip_address((ip or "").split("%")[0])
+    except ValueError:
+        return False
+    if getattr(addr, "ipv4_mapped", None):
+        addr = addr.ipv4_mapped
+    return any(addr in n for n in nets)
+
+
+def create_console_app(overrides: dict | None = None, console_enabled: bool = True,
+                       console_only: bool = False) -> Flask:
+    """console_enabled=False: chỉ phục vụ cổng nhập MST (trang công khai), /console trả 404.
+    console_only=True: chỉ phục vụ console (cổng riêng gắn IP nội bộ), không có cổng nhập MST."""
     app = Flask(__name__, template_folder=os.path.join(HERE, "templates"),
                 static_folder=os.path.join(HERE, "..", "admin", "static"), static_url_path="/console/static")
     secret = os.getenv("SECRET_KEY", "dev-secret-change-me-0123456789abcdef")
@@ -37,7 +66,12 @@ def create_console_app(overrides: dict | None = None) -> Flask:
         SESSION_COOKIE_NAME="dapms_console", SESSION_COOKIE_PATH="/console", SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.getenv("APP_ENV") == "prod",
         PERMANENT_SESSION_LIFETIME=timedelta(hours=4), CONSOLE_MAX_FAILED=5,
+        CONSOLE_ENABLED=console_enabled, CONSOLE_ONLY=console_only,
+        CONSOLE_ALLOWED_NETS=_nets(os.getenv("CONSOLE_ALLOWED_NETS", DEFAULT_NETS)),
     )
+    if console_only:
+        # Console truy cập bằng http://<IP nội bộ>:<cổng> – không có HTTPS nên cookie không đặt cờ Secure
+        app.config["SESSION_COOKIE_SECURE"] = os.getenv("CONSOLE_COOKIE_SECURE", "0") == "1"
     if overrides:
         app.config.update(overrides)
     app.json.ensure_ascii = False
@@ -94,6 +128,22 @@ def _tenant(code: str) -> Tenant:
 # ------------------------------------------------------------------ routes
 
 def _routes(app: Flask):
+    @app.before_request
+    def _guard():
+        path = request.path
+        is_console = path == "/console" or path.startswith("/console/")
+        if is_console and path.startswith("/console/static/"):
+            return None
+        if is_console:
+            # Console: chỉ khi bật ở tiến trình này và IP kết nối thuộc mạng nội bộ cho phép.
+            # Không đọc X-Forwarded-For: tiến trình console nhận kết nối trực tiếp, không qua proxy.
+            if not app.config["CONSOLE_ENABLED"] or not ip_allowed(request.remote_addr,
+                                                                    app.config["CONSOLE_ALLOWED_NETS"]):
+                abort(404)
+        elif app.config["CONSOLE_ONLY"] and path not in ("/health", "/ready"):
+            return redirect("/console")
+        return None
+
     @app.context_processor
     def _ctx():
         return {"csrf_token": _csrf, "TS": TenantStatus, "cuser": getattr(g, "cuser", None)}

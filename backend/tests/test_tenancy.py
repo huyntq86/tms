@@ -41,7 +41,16 @@ def mt(app):
     from werkzeug.test import Client
     from werkzeug.wrappers import Response
 
-    client = Client(TenantDispatcher(console, LEG), Response, use_cookies=True)
+    disp = TenantDispatcher(console, LEG)
+
+    def local(environ, start_response):  # trình duyệt trong mạng nội bộ
+        environ.setdefault("REMOTE_ADDR", "127.0.0.1")
+        return disp(environ, start_response)
+
+    client = Client(local, Response, use_cookies=True)
+    client.public = Client(TenantDispatcher(create_console_app({"TESTING": True}, console_enabled=False), LEG),
+                           Response, use_cookies=True)
+    client.only = Client(create_console_app({"TESTING": True}, console_only=True), Response, use_cookies=True)
     yield client, registry, store
     registry._apps.clear()
     cleanup()
@@ -136,3 +145,17 @@ def test_console_create_tenant_flow(mt):
     r = client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "drop", "confirm": B})
     assert store.lookup(B) is not None
     assert client.get("/console/audit").status_code == 200
+
+
+def test_console_private_only(mt):
+    client, registry, store = mt
+    # tên miền công khai: không có console, vẫn có cổng nhập MST
+    assert client.public.get("/console/login").status_code == 404
+    assert client.public.get("/").status_code == 200
+    # tiến trình console riêng: IP nội bộ vào được, IP công khai thì 404 (kể cả giả X-Forwarded-For)
+    assert client.only.get("/console/login", environ_base={"REMOTE_ADDR": "10.1.2.3"}).status_code == 200
+    assert client.only.get("/console/login", environ_base={"REMOTE_ADDR": "192.168.1.20"}).status_code == 200
+    assert client.only.get("/console/login", environ_base={"REMOTE_ADDR": "113.161.5.9"},
+                           headers={"X-Forwarded-For": "10.0.0.1"}).status_code == 404
+    r = client.only.get("/", environ_base={"REMOTE_ADDR": "10.1.2.3"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/console")

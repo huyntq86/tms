@@ -80,7 +80,9 @@ def build_wsgi():
     """Ứng dụng WSGI cho gunicorn khi MULTI_TENANT=1."""
     from .console import create_console_app
 
-    console = create_console_app()
+    # Trang công khai (tên miền): chỉ cổng nhập MST + tra cứu MST. Console chạy ở tiến trình riêng (CONSOLE_ONLY=1)
+    # gắn vào IP nội bộ; đặt CONSOLE_PUBLIC=1 nếu thật sự muốn mở console qua tên miền.
+    console = create_console_app(console_enabled=os.getenv("CONSOLE_PUBLIC", "0") == "1")
     app = TenantDispatcher(console, os.getenv("LEGACY_TENANT_TAX_CODE"))
     if os.getenv("APP_ENV", "dev") == "prod":
         from werkzeug.middleware.proxy_fix import ProxyFix

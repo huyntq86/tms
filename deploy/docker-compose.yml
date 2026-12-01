@@ -57,6 +57,24 @@ services:
     healthcheck:
       disable: true
 
+  # Console quản lý công ty (tenant): tiến trình riêng, chỉ nghe trên IP nội bộ của máy chủ (CONSOLE_BIND),
+  # không đi qua tên miền / nginx công khai. Bật bằng COMPOSE_PROFILES=console trong .env.
+  console:
+    build: ../backend
+    restart: unless-stopped
+    profiles: ["console"]
+    env_file: .env
+    environment:
+      CONSOLE_ONLY: "1"
+      GUNICORN_WORKERS: "2"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [internal]
+    ports:
+      - "${CONSOLE_BIND:-127.0.0.1}:${CONSOLE_PORT:-8020}:8000"
+    volumes:
+      - uploads:/data/uploads
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped

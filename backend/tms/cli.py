@@ -25,6 +25,26 @@ def register_cli(app):
         db.session.commit()
         click.echo(f"Đã tạo admin: {u.username}")
 
+    @app.cli.command("set-password")
+    @click.option("--username", default="admin")
+    @click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True)
+    def set_password(username, password):
+        """Đặt lại mật khẩu (quên mật khẩu admin), mở khóa tài khoản, thu hồi các phiên cũ."""
+        from .common.security import hash_password, validate_password_strength
+        from .services.auth_service import revoke_all_sessions
+
+        errs = validate_password_strength(password)
+        if errs:
+            raise click.UsageError("; ".join(errs))
+        u = db.session.scalar(select(User).where(User.username == username))
+        if not u:
+            raise click.UsageError(f"Không có tài khoản {username}")
+        u.password_hash = hash_password(password)
+        u.failed_logins, u.locked_until, u.status = 0, None, "ACTIVE"
+        revoke_all_sessions(u.id, "password_reset")
+        db.session.commit()
+        click.echo(f"Đã đặt lại mật khẩu cho {username}")
+
     @app.cli.command("run-alerts")
     def run_alerts():
         """Cảnh báo định kỳ (giấy tờ, bảo trì, cắt máng, chuyến, ca, tạm ứng) + xóa vị trí cũ. Cron 15 phút."""
