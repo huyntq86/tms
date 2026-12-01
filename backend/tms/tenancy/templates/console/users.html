@@ -1,0 +1,14 @@
+{% extends "console/base.html" %}
+{% block title %}Tài khoản console{% endblock %}
+{% block content %}
+<h1>Tài khoản console</h1><p class="sub">Người của nhà cung cấp dịch vụ, quản lý danh sách công ty. Không liên quan tới tài khoản trong từng công ty.</p>
+<div class="grid g2">
+<form class="card form" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="create"><h2 class="wide">Thêm tài khoản</h2>
+<label>Tên đăng nhập<input name="username" required></label><label>Họ tên<input name="full_name"></label><label>Mật khẩu<input name="password" type="password" required></label><div class="actions"><button class="btn">Tạo</button></div></form>
+<form class="card form" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="password"><h2 class="wide">Đổi mật khẩu của tôi</h2>
+<label>Mật khẩu hiện tại<input name="old_password" type="password" required></label><label>Mật khẩu mới<input name="new_password" type="password" required></label><div class="actions"><button class="btn">Đổi</button></div></form>
+</div>
+<div class="card"><table><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Trạng thái</th><th>Đăng nhập gần nhất</th><th></th></tr>
+{% for u in users %}<tr><td class="mono">{{ u.username }}</td><td>{{ u.full_name }}</td><td>{{ 'Hoạt động' if u.active else 'Khóa' }}</td><td>{{ u.last_login_at.strftime('%d/%m/%Y %H:%M') if u.last_login_at else '—' }}</td>
+<td>{% if u.id != cuser.id %}<form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ u.id }}"><button class="btn sm ghost" name="action" value="toggle">{{ 'Khóa' if u.active else 'Mở' }}</button></form>{% endif %}</td></tr>{% endfor %}</table></div>
+{% endblock %}

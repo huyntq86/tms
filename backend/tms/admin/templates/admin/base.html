@@ -11,6 +11,7 @@
 <div class="shell">
   <aside class="side">
     <div class="brand"><span class="mark">D</span> DAPMS</div>
+    {% if TENANT_CODE %}<div class="tenant" title="Mã số thuế {{ TENANT_CODE }}">{{ TENANT_NAME }}<small>MST {{ TENANT_CODE }}</small></div>{% endif %}
     <nav>
       {% for label, ep in menu %}
         {% if ep %}<a href="{{ url_for(ep) }}" class="{{ 'active' if request.endpoint == ep or (request.endpoint or '').startswith(ep ~ '_') }}">{{ label }}</a>

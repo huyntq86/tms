@@ -140,3 +140,5 @@ details.act[open] > form { margin-top: 8px; padding: 10px; border: 1px solid var
 table.kv th { text-align: left; width: 22%; color: var(--muted); font-weight: 600; }
 tr.hl td { background: #eef7f2; }
 .neg { color: #b3261e; }
+.side .tenant { margin: -6px 0 14px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.06); color: #e8f3ee; font-size: 13px; font-weight: 600; line-height: 1.3; }
+.side .tenant small { display: block; color: #9fd0c2; font-weight: 400; font-size: 11.5px; }

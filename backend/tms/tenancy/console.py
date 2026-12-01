@@ -1,0 +1,423 @@
+"""Console quản trị nhiều công ty + cổng đăng nhập theo mã số thuế."""
+
+import os
+import secrets
+from datetime import timedelta
+from functools import wraps
+
+import click
+from flask import (
+    Flask,
+    abort,
+    flash,
+    g,
+    jsonify,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from sqlalchemy import select, text
+
+from ..common.security import hash_password, validate_password_strength, verify_password
+from . import registry, store
+from .store import ConsoleAudit, ConsoleUser, Tenant, TenantStatus, utcnow
+
+HERE = os.path.dirname(__file__)
+
+
+def create_console_app(overrides: dict | None = None) -> Flask:
+    app = Flask(__name__, template_folder=os.path.join(HERE, "templates"),
+                static_folder=os.path.join(HERE, "..", "admin", "static"), static_url_path="/console/static")
+    secret = os.getenv("SECRET_KEY", "dev-secret-change-me-0123456789abcdef")
+    app.config.update(
+        SECRET_KEY=registry._derive(secret, "console"),
+        SESSION_COOKIE_NAME="dapms_console", SESSION_COOKIE_PATH="/console", SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.getenv("APP_ENV") == "prod",
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=4), CONSOLE_MAX_FAILED=5,
+    )
+    if overrides:
+        app.config.update(overrides)
+    app.json.ensure_ascii = False
+    _routes(app)
+    _cli(app)
+    return app
+
+
+# ------------------------------------------------------------------ hỗ trợ
+
+def _csrf():
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_urlsafe(24)
+    return session["csrf"]
+
+
+def _check_csrf():
+    tok = request.form.get("_csrf", "")
+    if not tok or not secrets.compare_digest(tok, session.get("csrf", "")):
+        abort(400, "CSRF token không hợp lệ, tải lại trang")
+
+
+def _ip():
+    return request.headers.get("X-Real-IP") or request.remote_addr
+
+
+def login_required(fn):
+    @wraps(fn)
+    def wrapper(*a, **kw):
+        uid = session.get("cuid")
+        if not uid:
+            return redirect(url_for("console_login", next=request.path))
+        with store.session() as s:
+            u = s.get(ConsoleUser, uid)
+        if not u or not u.active:
+            session.clear()
+            return redirect(url_for("console_login"))
+        g.cuser = u
+        if request.method == "POST":
+            _check_csrf()
+        return fn(*a, **kw)
+
+    return wrapper
+
+
+def _tenant(code: str) -> Tenant:
+    with store.session() as s:
+        t = s.scalar(select(Tenant).where(Tenant.tax_code == code))
+    if not t:
+        abort(404)
+    return t
+
+
+# ------------------------------------------------------------------ routes
+
+def _routes(app: Flask):
+    @app.context_processor
+    def _ctx():
+        return {"csrf_token": _csrf, "TS": TenantStatus, "cuser": getattr(g, "cuser", None)}
+
+    @app.get("/health")
+    def health():
+        return jsonify({"status": "ok"})
+
+    @app.get("/ready")
+    def ready():
+        try:
+            with store.engine().connect() as c:
+                c.execute(text("SELECT 1"))
+            return jsonify({"status": "ready", "console_db": "ok"})
+        except Exception:  # noqa: BLE001
+            return jsonify({"status": "not_ready", "console_db": "error"}), 503
+
+    # ---------- cổng đăng nhập theo MST
+    @app.get("/")
+    def portal():
+        return render_template("console/portal.html", last=request.cookies.get("dapms_mst", ""))
+
+    @app.get("/go")
+    def portal_go():
+        raw = request.args.get("mst", "")
+        code = store.normalize_tax_code(raw)
+        info = store.lookup(code) if code else None
+        if not info or info["status"] not in (TenantStatus.ACTIVE, TenantStatus.SUSPENDED):
+            return render_template("console/portal.html", last=raw,
+                                   error="Mã số thuế không đúng hoặc công ty chưa đăng ký sử dụng"), 404
+        dest = f"/t/{code}/admin/login"
+        if request.args.get("username"):
+            from urllib.parse import urlencode
+
+            dest += "?" + urlencode({"username": request.args["username"]})
+        resp = make_response(redirect(dest))
+        resp.set_cookie("dapms_mst", code, max_age=3600 * 24 * 365, httponly=True, samesite="Lax",
+                        secure=os.getenv("APP_ENV") == "prod")
+        return resp
+
+    @app.get("/api/v1/tenants/<raw>")
+    def tenant_lookup(raw):
+        """Ứng dụng di động tra MST -> tên công ty + đường dẫn API."""
+        code = store.normalize_tax_code(raw)
+        info = store.lookup(code) if code else None
+        if not info or info["status"] not in (TenantStatus.ACTIVE, TenantStatus.SUSPENDED):
+            return jsonify({"error": {"code": "TENANT_NOT_FOUND", "message": "Mã số thuế chưa đăng ký sử dụng",
+                                      "field_errors": {}}}), 404
+        if info["status"] == TenantStatus.SUSPENDED:
+            return jsonify({"error": {"code": "TENANT_SUSPENDED", "message": "Công ty đang tạm khóa",
+                                      "field_errors": {}}}), 403
+        return jsonify({"tax_code": code, "name": info["name"], "short_name": info["label"],
+                        "base_path": f"/t/{code}", "api_base": f"/t/{code}/api/v1"})
+
+    # ---------- console: đăng nhập
+    @app.route("/console/login", methods=["GET", "POST"])
+    def console_login():
+        if request.method == "POST":
+            _check_csrf()
+            username = (request.form.get("username") or "").strip()
+            pw = request.form.get("password") or ""
+            with store.session() as s:
+                u = s.scalar(select(ConsoleUser).where(ConsoleUser.username == username))
+                now = utcnow()
+                if u and u.locked_until and u.locked_until > now:
+                    flash("Tài khoản tạm khóa do nhập sai nhiều lần, thử lại sau 15 phút", "error")
+                elif u and u.active and verify_password(u.password_hash, pw):
+                    u.failed_logins, u.locked_until, u.last_login_at = 0, None, now
+                    s.commit()
+                    session.clear()
+                    session.permanent = True
+                    session["cuid"] = u.id
+                    store.audit(u.username, "console.login", ip=_ip())
+                    nxt = request.args.get("next", "")
+                    return redirect(nxt if nxt.startswith("/console") else url_for("console_home"))
+                else:
+                    if u:
+                        u.failed_logins += 1
+                        if u.failed_logins >= app.config["CONSOLE_MAX_FAILED"]:
+                            u.locked_until, u.failed_logins = now + timedelta(minutes=15), 0
+                        s.commit()
+                    store.audit(username[:64], "console.login_failed", ip=_ip())
+                    flash("Sai tên đăng nhập hoặc mật khẩu", "error")
+        return render_template("console/login.html")
+
+    @app.post("/console/logout")
+    def console_logout():
+        _check_csrf()
+        session.clear()
+        return redirect(url_for("console_login"))
+
+    # ---------- danh sách công ty
+    @app.get("/console")
+    @app.get("/console/")
+    @login_required
+    def console_home():
+        q = (request.args.get("q") or "").strip()
+        rows = []
+        for t in registry.all_tenants():
+            if q and q.lower() not in f"{t.tax_code} {t.name} {t.short_name or ''}".lower():
+                continue
+            rows.append((t, registry.stats(t) if request.args.get("stats", "1") == "1" else {}))
+        return render_template("console/home.html", rows=rows, q=q)
+
+    @app.route("/console/tenants/new", methods=["GET", "POST"])
+    @login_required
+    def console_new():
+        if request.method == "POST":
+            f = request.form
+            try:
+                t, pw = registry.provision(
+                    f.get("tax_code", ""), f.get("name", ""), admin_username=(f.get("admin_username") or "admin").strip(),
+                    admin_password=f.get("admin_password") or None,
+                    admin_full_name=f.get("admin_full_name") or "Quản trị công ty", actor=g.cuser.username,
+                    short_name=f.get("short_name"), address=f.get("address"), contact_name=f.get("contact_name"),
+                    contact_phone=f.get("contact_phone"), contact_email=f.get("contact_email"), note=f.get("note"),
+                    max_users=int(f["max_users"]) if (f.get("max_users") or "").isdigit() else None)
+            except registry.ProvisionError as exc:
+                flash(str(exc), "error")
+                return render_template("console/new.html", f=f), 422
+            session["new_pw"] = {"code": t.tax_code, "username": (f.get("admin_username") or "admin").strip(),
+                                 "password": pw}
+            return redirect(url_for("console_tenant", code=t.tax_code))
+        return render_template("console/new.html", f={})
+
+    @app.route("/console/tenants/<code>", methods=["GET", "POST"])
+    @login_required
+    def console_tenant(code):
+        t = _tenant(code)
+        actor = g.cuser.username
+        if request.method == "POST":
+            act = request.form.get("action")
+            try:
+                if act == "update":
+                    with store.session() as s:
+                        row = s.get(Tenant, t.id)
+                        for k in ("name", "short_name", "address", "contact_name", "contact_phone", "contact_email",
+                                  "note"):
+                            if k in request.form:
+                                setattr(row, k, (request.form.get(k) or "").strip() or None)
+                        if not row.name:
+                            raise registry.ProvisionError("Tên công ty bắt buộc")
+                        mu = request.form.get("max_users", "")
+                        row.max_users = int(mu) if mu.isdigit() else None
+                        s.commit()
+                    store.invalidate(code)
+                    store.audit(actor, "tenant.update", code)
+                    flash("Đã lưu thông tin công ty", "success")
+                elif act in ("suspend", "activate"):
+                    registry.set_status(code, TenantStatus.SUSPENDED if act == "suspend" else TenantStatus.ACTIVE,
+                                        actor)
+                    flash("Đã tạm khóa công ty" if act == "suspend" else "Đã mở lại công ty", "success")
+                elif act == "upgrade":
+                    rev = registry.upgrade(t)
+                    with store.session() as s:
+                        s.get(Tenant, t.id).schema_rev = rev
+                        s.commit()
+                    store.audit(actor, "tenant.upgrade", code, rev=rev)
+                    flash(f"Đã cập nhật cấu trúc dữ liệu tới bản {rev}", "success")
+                elif act == "reset_admin":
+                    username = (request.form.get("username") or "admin").strip()
+                    pw = registry.reset_admin_password(code, username, actor)
+                    session["new_pw"] = {"code": code, "username": username, "password": pw}
+                    flash(f"Đã đặt lại mật khẩu cho {username}", "success")
+                elif act == "retry":
+                    pw = request.form.get("admin_password") or None
+                    t2, pw = registry.provision(code, t.name, admin_username=request.form.get("admin_username")
+                                                or "admin", admin_password=pw, actor=actor)
+                    session["new_pw"] = {"code": code, "username": request.form.get("admin_username") or "admin",
+                                         "password": pw}
+                    flash("Đã khởi tạo lại", "success")
+                elif act == "drop":
+                    if request.form.get("confirm") != code:
+                        raise registry.ProvisionError("Gõ đúng mã số thuế để xác nhận xóa")
+                    registry.drop(code, actor)
+                    flash(f"Đã xóa công ty {code} và toàn bộ dữ liệu", "success")
+                    return redirect(url_for("console_home"))
+                else:
+                    abort(400)
+            except registry.ProvisionError as exc:
+                flash(str(exc), "error")
+            return redirect(url_for("console_tenant", code=code))
+        with store.session() as s:
+            logs = list(s.scalars(select(ConsoleAudit).where(ConsoleAudit.tenant_code == code)
+                                  .order_by(ConsoleAudit.id.desc()).limit(30)))
+        newpw = session.pop("new_pw", None)
+        if newpw and newpw.get("code") != code:
+            newpw = None
+        return render_template("console/tenant.html", t=t, st=registry.stats(t), logs=logs, newpw=newpw,
+                               db_url=registry.tenant_db_url(t).split("@")[-1],
+                               upload_dir=registry.tenant_upload_dir(t))
+
+    # ---------- tài khoản console
+    @app.route("/console/users", methods=["GET", "POST"])
+    @login_required
+    def console_users():
+        if request.method == "POST":
+            act = request.form.get("action")
+            with store.session() as s:
+                if act == "create":
+                    username = (request.form.get("username") or "").strip()
+                    pw = request.form.get("password") or ""
+                    errs = validate_password_strength(pw)
+                    if not username or errs:
+                        flash("; ".join(errs) or "Nhập tên đăng nhập", "error")
+                    elif s.scalar(select(ConsoleUser).where(ConsoleUser.username == username)):
+                        flash("Tên đăng nhập đã tồn tại", "error")
+                    else:
+                        s.add(ConsoleUser(username=username, password_hash=hash_password(pw),
+                                          full_name=request.form.get("full_name") or username))
+                        s.commit()
+                        store.audit(g.cuser.username, "console.user_create", username=username)
+                        flash("Đã tạo tài khoản console", "success")
+                elif act == "toggle":
+                    u = s.get(ConsoleUser, int(request.form.get("id", 0)))
+                    if u and u.id != g.cuser.id:
+                        u.active = not u.active
+                        s.commit()
+                        store.audit(g.cuser.username, "console.user_toggle", username=u.username, active=u.active)
+                elif act == "password":
+                    u = s.get(ConsoleUser, g.cuser.id)
+                    pw = request.form.get("new_password") or ""
+                    errs = validate_password_strength(pw)
+                    if not verify_password(u.password_hash, request.form.get("old_password") or ""):
+                        flash("Mật khẩu hiện tại không đúng", "error")
+                    elif errs:
+                        flash("; ".join(errs), "error")
+                    else:
+                        u.password_hash = hash_password(pw)
+                        s.commit()
+                        store.audit(g.cuser.username, "console.password")
+                        flash("Đã đổi mật khẩu", "success")
+            return redirect(url_for("console_users"))
+        with store.session() as s:
+            users = list(s.scalars(select(ConsoleUser).order_by(ConsoleUser.id)))
+        return render_template("console/users.html", users=users)
+
+    @app.get("/console/audit")
+    @login_required
+    def console_audit():
+        with store.session() as s:
+            logs = list(s.scalars(select(ConsoleAudit).order_by(ConsoleAudit.id.desc()).limit(300)))
+        return render_template("console/audit.html", logs=logs)
+
+
+# ------------------------------------------------------------------ CLI
+
+def bootstrap(echo=print) -> dict:
+    """Khởi tạo console DB, tài khoản console đầu tiên, đăng ký DB cũ, migration mọi tenant. Chạy mỗi lần deploy."""
+    store.ensure_console_db()
+    out = {}
+    with store.session() as s:
+        has_user = s.scalar(select(ConsoleUser.id).limit(1))
+        if not has_user and os.getenv("CONSOLE_ADMIN_PASSWORD"):
+            s.add(ConsoleUser(username=os.getenv("CONSOLE_ADMIN_USER", "console"),
+                              password_hash=hash_password(os.environ["CONSOLE_ADMIN_PASSWORD"]),
+                              full_name="Quản trị console"))
+            s.commit()
+            echo("Đã tạo tài khoản console từ CONSOLE_ADMIN_USER / CONSOLE_ADMIN_PASSWORD")
+    legacy = os.getenv("LEGACY_TENANT_TAX_CODE")
+    if legacy:
+        registry.register_existing(legacy, os.getenv("LEGACY_TENANT_NAME", "Công ty"), store.base_database_url(),
+                                   upload_dir=os.getenv("UPLOAD_DIR", "/tmp/tms-uploads"), actor="deploy")
+    for t in registry.all_tenants():
+        if t.status not in (TenantStatus.ACTIVE, TenantStatus.SUSPENDED):
+            continue
+        try:
+            rev = registry.upgrade(t)
+            with store.session() as s:
+                s.get(Tenant, t.id).schema_rev = rev
+                s.commit()
+            out[t.tax_code] = rev
+        except Exception as exc:  # noqa: BLE001
+            out[t.tax_code] = f"ERROR: {exc}"
+        echo(f"{t.tax_code} {t.name}: {out[t.tax_code]}")
+    store.invalidate()
+    return out
+
+
+def _cli(app: Flask):
+    grp = click.Group("tenants", help="Quản lý nhiều công ty (tenant)")
+
+    @grp.command("init")
+    def init_cmd():
+        """Tạo console DB, đăng ký DB cũ (LEGACY_TENANT_TAX_CODE), chạy migration cho mọi công ty."""
+        res = bootstrap(click.echo)
+        if any(str(v).startswith("ERROR") for v in res.values()):
+            raise SystemExit(1)
+
+    @grp.command("list")
+    def list_cmd():
+        for t in registry.all_tenants():
+            click.echo(f"{t.tax_code}\t{t.status}\t{t.db_name}\t{t.name}")
+
+    @grp.command("create")
+    @click.option("--tax-code", required=True)
+    @click.option("--name", required=True)
+    @click.option("--admin", "admin_username", default="admin")
+    @click.option("--password", default=None, help="Bỏ trống để sinh ngẫu nhiên")
+    def create_cmd(tax_code, name, admin_username, password):
+        t, pw = registry.provision(tax_code, name, admin_username=admin_username, admin_password=password,
+                                   actor="cli")
+        click.echo(f"Đã tạo {t.tax_code} ({t.db_name}). Đăng nhập /t/{t.tax_code}/admin – {admin_username} / {pw}")
+
+    @grp.command("run-alerts")
+    def alerts_cmd():
+        """Cảnh báo định kỳ cho mọi công ty đang hoạt động (scheduler gọi mỗi 15 phút)."""
+        from ..services import alerts_service
+
+        for code, res in registry.run_for_all(lambda app: alerts_service.run_all()).items():
+            click.echo(f"{code}: {res}")
+
+    app.cli.add_command(grp)
+
+    @app.cli.command("console-create-user")
+    @click.option("--username", required=True)
+    @click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True)
+    def create_user_cmd(username, password):
+        """Tạo tài khoản quản trị console."""
+        store.ensure_console_db()
+        errs = validate_password_strength(password)
+        if errs:
+            raise click.UsageError("; ".join(errs))
+        with store.session() as s:
+            s.add(ConsoleUser(username=username, password_hash=hash_password(password), full_name=username))
+            s.commit()
+        click.echo(f"Đã tạo tài khoản console {username}")

@@ -164,3 +164,13 @@ allowance-types, trip-rates, surcharge-rules, salary-profiles, driver-allowances
 | GET | `/plan?days=` | mọi người dùng | Các mốc trong X ngày tới theo quyền (chuyến, cắt máng, lưu bãi, giấy tờ, HĐ, thử việc, kỳ lương, việc) |
 
 Thay đổi v0.3 ở luồng cũ: nhận lệnh cần đang trong ca (`NO_OPEN_SHIFT`, tắt bằng `dispatch.require_shift_to_accept`); giao lệnh chặn xe/romooc đang dùng ở ca khác, giới hạn `dispatch.max_active_trips`; điều độ báo mốc thay tài xế phải ghi lý do; check-out tự trả các lệnh chưa chạy về `PLANNED`; `POST /shifts/{id}/force-close` nhận thêm `at` (mặc định = hoạt động cuối của tài xế).
+
+## Nhiều công ty (MULTI_TENANT=1)
+
+- Mọi đường dẫn API của một công ty có tiền tố `/t/<MST>`: ví dụ `POST /t/0312345678/api/v1/auth/login`.
+  Token và phiên chỉ có hiệu lực trong công ty đã cấp.
+- `GET /api/v1/tenants/<MST>` (không cần đăng nhập): `{tax_code, name, short_name, base_path, api_base}`;
+  404 `TENANT_NOT_FOUND`, 403 `TENANT_SUSPENDED`.
+- Gọi `/api/v1/...` không tiền tố: vào công ty `LEGACY_TENANT_TAX_CODE` (tương thích app cũ); không cấu hình thì 404.
+- Công ty tạm khóa: mọi request trả 403 `TENANT_403`; MST chưa đăng ký: 404 `TENANT_404`.
+- URL ảnh chứng từ (`url` trong attachment) đã gồm tiền tố công ty.

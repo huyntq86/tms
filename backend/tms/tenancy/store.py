@@ -1,0 +1,190 @@
+"""Cơ sở dữ liệu điều khiển (console): danh sách công ty (tenant), tài khoản console, nhật ký console.
+
+Mỗi tenant có database PostgreSQL riêng; console chỉ lưu thông tin kết nối và trạng thái, không chứa dữ liệu nghiệp vụ.
+"""
+
+import os
+import re
+import threading
+import time
+from datetime import UTC, datetime
+
+from sqlalchemy import JSON, DateTime, Integer, String, Text, create_engine, select
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+
+
+def utcnow():
+    return datetime.now(UTC)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class TenantStatus:
+    PROVISIONING = "PROVISIONING"
+    ACTIVE = "ACTIVE"
+    SUSPENDED = "SUSPENDED"
+    FAILED = "FAILED"
+    LABELS = {PROVISIONING: "Đang khởi tạo", ACTIVE: "Hoạt động", SUSPENDED: "Tạm khóa", FAILED: "Lỗi khởi tạo"}
+
+
+class Tenant(Base):
+    __tablename__ = "tenants"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tax_code: Mapped[str] = mapped_column(String(14), unique=True)  # MST 10 số hoặc 10-3 (chi nhánh)
+    name: Mapped[str] = mapped_column(String(255))
+    short_name: Mapped[str | None] = mapped_column(String(80))
+    address: Mapped[str | None] = mapped_column(String(255))
+    contact_name: Mapped[str | None] = mapped_column(String(120))
+    contact_phone: Mapped[str | None] = mapped_column(String(30))
+    contact_email: Mapped[str | None] = mapped_column(String(120))
+    db_name: Mapped[str] = mapped_column(String(63), unique=True)
+    db_url: Mapped[str | None] = mapped_column(Text)  # trống = máy chủ DB mặc định + db_name
+    upload_dir: Mapped[str | None] = mapped_column(String(255))  # trống = UPLOAD_DIR/<MST>
+    status: Mapped[str] = mapped_column(String(14), default=TenantStatus.PROVISIONING)
+    is_legacy: Mapped[bool] = mapped_column(default=False)  # dữ liệu cũ trước khi tách tenant
+    max_users: Mapped[int | None] = mapped_column(Integer)
+    note: Mapped[str | None] = mapped_column(Text)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    schema_rev: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    @property
+    def label(self) -> str:
+        return self.short_name or self.name
+
+
+class ConsoleUser(Base):
+    __tablename__ = "console_users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    full_name: Mapped[str] = mapped_column(String(120))
+    active: Mapped[bool] = mapped_column(default=True)
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ConsoleAudit(Base):
+    __tablename__ = "console_audit"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    actor: Mapped[str | None] = mapped_column(String(64))
+    action: Mapped[str] = mapped_column(String(40))
+    tenant_code: Mapped[str | None] = mapped_column(String(14), index=True)
+    ip: Mapped[str | None] = mapped_column(String(64))
+    detail: Mapped[dict | None] = mapped_column(JSON)
+
+
+# ------------------------------------------------------------------ kết nối
+
+TAX_CODE_RE = re.compile(r"^\d{10}(-\d{3})?$")
+
+
+def normalize_tax_code(raw: str | None) -> str | None:
+    v = re.sub(r"[\s.]", "", raw or "")
+    return v if TAX_CODE_RE.match(v) else None
+
+
+def base_database_url() -> str:
+    return os.getenv("DATABASE_URL", "postgresql+psycopg2://postgres@localhost/tms")
+
+
+def console_database_url() -> str:
+    url = os.getenv("CONSOLE_DATABASE_URL")
+    if url:
+        return url
+    return make_url(base_database_url()).set(database=os.getenv("CONSOLE_DB_NAME", "dapms_console")) \
+        .render_as_string(hide_password=False)
+
+
+_engine = None
+_Session = None
+_lock = threading.Lock()
+
+
+def engine():
+    global _engine, _Session
+    if _engine is None:
+        with _lock:
+            if _engine is None:
+                _engine = create_engine(console_database_url(), pool_pre_ping=True, pool_size=2, max_overflow=4)
+                _Session = sessionmaker(bind=_engine, expire_on_commit=False)
+    return _engine
+
+
+def session():
+    engine()
+    return _Session()
+
+
+def reset_engine():
+    """Dùng trong test / sau khi đổi CONSOLE_DATABASE_URL."""
+    global _engine, _Session
+    if _engine is not None:
+        _engine.dispose()
+    _engine, _Session = None, None
+    _cache.clear()
+
+
+def maintenance_engine(url: str | None = None):
+    """Kết nối tới DB 'postgres' của cùng máy chủ để CREATE / DROP DATABASE (autocommit)."""
+    u = make_url(url or base_database_url()).set(database="postgres")
+    return create_engine(u, isolation_level="AUTOCOMMIT", pool_pre_ping=True)
+
+
+def ensure_console_db():
+    """Tạo database console nếu chưa có, rồi tạo bảng."""
+    from sqlalchemy import text
+
+    url = make_url(console_database_url())
+    eng = maintenance_engine(console_database_url())
+    try:
+        with eng.connect() as c:
+            exists = c.scalar(text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": url.database})
+            if not exists:
+                c.execute(text(f'CREATE DATABASE "{url.database}"'))
+    finally:
+        eng.dispose()
+    Base.metadata.create_all(engine())
+
+
+# ------------------------------------------------------------------ tra cứu tenant (có cache ngắn)
+
+_cache: dict[str, tuple[float, dict | None]] = {}
+CACHE_SECONDS = 15
+
+
+def lookup(code: str) -> dict | None:
+    """Thông tin tối thiểu để định tuyến request: dict hoặc None. Cache 15 giây để không truy vấn mỗi request."""
+    now = time.monotonic()
+    hit = _cache.get(code)
+    if hit and now - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    with session() as s:
+        t = s.scalar(select(Tenant).where(Tenant.tax_code == code))
+        val = None if t is None else {
+            "id": t.id, "tax_code": t.tax_code, "name": t.name, "label": t.label, "status": t.status,
+            "db_name": t.db_name, "db_url": t.db_url, "upload_dir": t.upload_dir, "is_legacy": t.is_legacy, "max_users": t.max_users,
+            "updated": t.updated_at.isoformat() if t.updated_at else "",
+        }
+    _cache[code] = (now, val)
+    return val
+
+
+def invalidate(code: str | None = None):
+    if code:
+        _cache.pop(code, None)
+    else:
+        _cache.clear()
+
+
+def audit(actor: str | None, action: str, tenant_code: str | None = None, ip: str | None = None, **detail):
+    with session() as s:
+        s.add(ConsoleAudit(actor=actor, action=action, tenant_code=tenant_code, ip=ip, detail=detail or None))
+        s.commit()

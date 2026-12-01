@@ -78,7 +78,7 @@ def login():
             session.permanent = True
             session.update(uid=user.id, sid=sess.sid)
             nxt = request.args.get("next") or ""
-            if not nxt.startswith("/admin"):
+            if not nxt.startswith(request.script_root + "/admin/") and nxt != request.script_root + "/admin":
                 nxt = url_for("admin.dashboard")
             if user.must_change_password:
                 flash("Vui lòng đổi mật khẩu trước khi tiếp tục", "info")
@@ -196,7 +196,7 @@ def attendance_action(att_id, action):
     else:
         raise AppError("Thao tác không hợp lệ")
     nxt = request.form.get("next")
-    return redirect(nxt if nxt and nxt.startswith("/admin") else url_for("admin.attendance_detail", att_id=att_id))
+    return redirect(nxt if nxt and nxt.startswith(request.script_root + "/admin") else url_for("admin.attendance_detail", att_id=att_id))
 
 
 @bp.post("/attendances/bulk-approve")

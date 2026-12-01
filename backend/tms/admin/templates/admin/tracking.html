@@ -25,7 +25,7 @@ async function load() {
   for (const d of data.items) {
     if (d.lat == null) continue;
     bounds.push([d.lat, d.lng]);
-    const trip = d.trip ? `<br>Chuyến <a href="/admin/trips/${d.trip.id}">${esc(d.trip.code)}</a> (${esc(d.trip.status)})` : '<br>Đang rảnh';
+    const trip = d.trip ? `<br>Chuyến <a href="{{ request.script_root }}/admin/trips/${d.trip.id}">${esc(d.trip.code)}</a> (${esc(d.trip.status)})` : '<br>Đang rảnh';
     L.marker([d.lat, d.lng]).addTo(layer).bindPopup(`<b>${esc(d.code)} · ${esc(d.driver)}</b><br>${esc(d.plate || '')}<br>${new Date(d.at).toLocaleString('vi-VN')}${trip}`);
   }
   document.getElementById('info').textContent = data.items.length + ' tài xế trong ca · cập nhật ' + new Date().toLocaleTimeString('vi-VN');

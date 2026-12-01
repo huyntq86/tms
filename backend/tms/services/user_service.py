@@ -1,6 +1,6 @@
 """M01-04: quản lý tài khoản, khóa, đặt lại mật khẩu, phạm vi quản lý."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from ..common.audit import audit, snapshot
@@ -26,6 +26,7 @@ def create_user(username: str, password: str, full_name: str, role: str, team_id
     errs = validate_password_strength(password)
     if errs:
         raise Unprocessable("Mật khẩu chưa đạt yêu cầu", field_errors={"password": errs})
+    _check_user_quota()
     u = User(username=username.strip().lower(), password_hash=hash_password(password), full_name=full_name.strip(),
              role=role, status=UserStatus.ACTIVE, must_change_password=True)
     db.session.add(u)
@@ -127,3 +128,14 @@ def create_team(code: str, name: str) -> Team:
     audit("team.create", "team", t.id, after={"code": t.code, "name": t.name})
     db.session.commit()
     return t
+
+
+def _check_user_quota():
+    """Giới hạn số tài khoản theo gói của công ty (khai ở console, chỉ áp dụng khi chạy nhiều công ty)."""
+    from flask import current_app, has_app_context
+
+    limit = current_app.config.get("TENANT_MAX_USERS") if has_app_context() else None
+    if limit:
+        n = db.session.scalar(select(func.count()).select_from(User).where(User.status == UserStatus.ACTIVE))
+        if n >= limit:
+            raise Unprocessable(f"Đã đạt giới hạn {limit} tài khoản của gói dịch vụ. Liên hệ nhà cung cấp để nâng gói.")

@@ -49,6 +49,32 @@ Migration 0003 thêm bảng nhân sự / công việc, cột `payrolls.employer_
 Sau khi nâng cấp: tạo tài khoản vai trò **Nhân sự (HR)**; kế toán kiểm tra *Cấu hình > Bảo hiểm & thuế* (nếu trước đây đã lưu
 giảm trừ gia cảnh = 0 hoặc biểu thuế trống thì nhập lại: 15.500.000 / 6.200.000 và biểu 5 bậc); khai lương tối thiểu vùng đúng nơi đăng ký đóng BH.
 
+### Bật nhiều công ty (multi-tenant, console)
+
+Mỗi công ty một database PostgreSQL riêng (`dapms_t_<MST>`), đường dẫn riêng `/t/<MST>/admin` và `/t/<MST>/api/v1`,
+khóa ký phiên / token riêng. Console quản trị ở `/console`, cổng đăng nhập chọn công ty theo mã số thuế ở `/`.
+Database đang chạy được đăng ký thành công ty đầu tiên – không chuyển, không sửa dữ liệu.
+
+1. Thêm vào `deploy/.env`:
+   ```
+   MULTI_TENANT=1
+   LEGACY_TENANT_TAX_CODE=<MST thật của công ty đang dùng>
+   LEGACY_TENANT_NAME=<Tên công ty>
+   CONSOLE_ADMIN_USER=console
+   CONSOLE_ADMIN_PASSWORD=<mật khẩu mạnh, có chữ và số>
+   UPLOAD_DIR=/data/uploads
+   ```
+2. `docker compose --env-file .env up -d --build` – service `migrate` chạy `tenants init`: tạo DB `dapms_console`,
+   tạo tài khoản console, đăng ký DB cũ, migration cho mọi công ty.
+3. Vào `https://<tên miền>/console`, đăng nhập, **Thêm công ty**: nhập MST, tên → hệ thống tạo DB, dựng bảng, tạo tài khoản
+   `admin` với mật khẩu tạm (hiện một lần).
+4. Người dùng vào `https://<tên miền>/` → nhập MST → đăng nhập. App tài xế bản mới có ô **Mã số thuế công ty**; app cũ
+   (không có ô này) vẫn chạy vào công ty `LEGACY_TENANT_TAX_CODE`. Đường dẫn `/admin` cũ tự chuyển sang `/t/<MST>/admin`.
+
+Lệnh tay: `docker compose exec api flask --app wsgi:console_app tenants list|create|init|run-alerts`,
+`... console-create-user --username X`. Backup (`scripts/backup.sh`) tự sao lưu DB console và DB từng công ty.
+Tắt lại chế độ nhiều công ty: đặt `MULTI_TENANT=0` (DB các công ty mới vẫn còn, chỉ không truy cập được).
+
 ## Backup / restore (RPO 24h, RTO 4h đề xuất)
 
 ```cron

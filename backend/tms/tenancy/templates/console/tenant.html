@@ -1,0 +1,40 @@
+{% extends "console/base.html" %}
+{% block title %}{{ t.name }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ t.name }} <small class="muted mono">{{ t.tax_code }}</small></h1>
+<p class="sub"><a href="{{ url_for('console_home') }}">‹ Công ty</a> · <span class="badge b-{{ t.status }}">{{ TS.LABELS[t.status] }}</span>{% if t.is_legacy %} · <span class="badge">dữ liệu gốc (trước khi tách tenant)</span>{% endif %}</p></div>
+{% if t.status == 'ACTIVE' %}<a class="btn" href="/t/{{ t.tax_code }}/admin/login" target="_blank">Mở trang công ty ↗</a>{% endif %}</div>
+{% if newpw %}<div class="flash success">Tài khoản quản trị: <strong>{{ newpw.username }}</strong> · mật khẩu tạm: <span class="pw mono">{{ newpw.password }}</span><br>Chỉ hiển thị một lần – gửi cho khách hàng qua kênh an toàn. Người dùng phải đổi mật khẩu khi đăng nhập lần đầu.</div>{% endif %}
+{% if t.last_error %}<div class="flash error">Lỗi khởi tạo: {{ t.last_error }}</div>{% endif %}
+<div class="grid g2">
+<div class="card"><h2>Truy cập</h2><table class="kv">
+<tr><th>Web quản trị</th><td class="mono">/t/{{ t.tax_code }}/admin</td></tr>
+<tr><th>API (app tài xế)</th><td class="mono">/t/{{ t.tax_code }}/api/v1</td></tr>
+<tr><th>Đăng nhập</th><td>Trang chủ → nhập MST {{ t.tax_code }} → tài khoản của công ty</td></tr>
+<tr><th>Database</th><td class="mono">{{ t.db_name }}<br><small class="muted">{{ db_url }}</small></td></tr>
+<tr><th>Thư mục ảnh chứng từ</th><td class="mono">{{ upload_dir }}</td></tr>
+<tr><th>Phiên bản dữ liệu</th><td class="mono">{{ st.rev or t.schema_rev or '—' }}</td></tr>
+<tr><th>Tài khoản · tài xế</th><td>{{ st.users or 0 }}{% if t.max_users %}/{{ t.max_users }}{% endif %} · {{ st.drivers or 0 }}</td></tr>
+<tr><th>Dung lượng DB</th><td>{{ st.db_size or '—' }}</td></tr>
+<tr><th>Tạo lúc</th><td>{{ t.created_at.strftime('%d/%m/%Y %H:%M') }}</td></tr>
+</table></div>
+<form class="card form" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="update"><h2 class="wide">Thông tin</h2>
+<label class="wide">Tên công ty<input name="name" value="{{ t.name }}" required></label><label>Tên viết tắt<input name="short_name" value="{{ t.short_name or '' }}"></label>
+<label class="wide">Địa chỉ<input name="address" value="{{ t.address or '' }}"></label><label>Người liên hệ<input name="contact_name" value="{{ t.contact_name or '' }}"></label>
+<label>Điện thoại<input name="contact_phone" value="{{ t.contact_phone or '' }}"></label><label>Email<input name="contact_email" value="{{ t.contact_email or '' }}"></label>
+<label>Giới hạn tài khoản<input name="max_users" value="{{ t.max_users or '' }}"></label><label class="wide">Ghi chú<textarea name="note" rows="2">{{ t.note or '' }}</textarea></label>
+<div class="actions"><button class="btn">Lưu</button></div></form>
+</div>
+<div class="card"><h2>Thao tác</h2><div class="actions">
+{% if t.status == 'ACTIVE' %}<form method="post" class="inline" onsubmit="return confirm('Tạm khóa? Người dùng của công ty sẽ không đăng nhập / gọi API được.')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn danger" name="action" value="suspend">Tạm khóa</button></form>{% endif %}
+{% if t.status == 'SUSPENDED' %}<form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn" name="action" value="activate">Mở lại</button></form>{% endif %}
+{% if t.status in ('ACTIVE', 'SUSPENDED') %}<form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ghost" name="action" value="upgrade">Cập nhật cấu trúc dữ liệu</button></form>
+<form method="post" class="inline" onsubmit="return confirm('Đặt lại mật khẩu tài khoản này?')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input name="username" value="admin" style="width:120px"><button class="btn ghost" name="action" value="reset_admin">Đặt lại mật khẩu quản trị</button></form>{% endif %}
+{% if t.status == 'FAILED' %}<form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input name="admin_username" value="admin" style="width:120px"><button class="btn" name="action" value="retry">Khởi tạo lại</button></form>{% endif %}
+</div>
+{% if t.status in ('SUSPENDED', 'FAILED') and not t.is_legacy %}<form method="post" class="actions" style="margin-top:14px;border-top:1px solid #eee;padding-top:12px" onsubmit="return confirm('XÓA VĨNH VIỄN database của công ty này? Không khôi phục được nếu chưa sao lưu.')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Gõ mã số thuế để xóa vĩnh viễn<input name="confirm" placeholder="{{ t.tax_code }}"></label><button class="btn danger" name="action" value="drop">Xóa công ty &amp; database</button></form>{% endif %}
+</div>
+<div class="card"><h2>Nhật ký</h2><table><tr><th>Lúc</th><th>Người làm</th><th>Thao tác</th><th>Chi tiết</th></tr>
+{% for l in logs %}<tr><td>{{ l.at.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ l.actor or '' }}</td><td class="mono">{{ l.action }}</td><td class="mono"><small>{{ l.detail or '' }}</small></td></tr>{% else %}<tr><td colspan="4" class="empty">Chưa có</td></tr>{% endfor %}</table></div>
+{% endblock %}

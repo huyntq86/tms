@@ -9,12 +9,13 @@
   <form class="card" method="post">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <h1>DAPMS</h1>
-    <p class="sub">Hệ thống chấm công & tiền công tài xế container</p>
+    {% if TENANT_CODE %}<p class="sub"><strong>{{ TENANT_NAME }}</strong><br>MST {{ TENANT_CODE }} · <a href="/">Đổi công ty</a></p>
+    {% else %}<p class="sub">Hệ thống chấm công & tiền công tài xế container</p>{% endif %}
     {% with msgs = get_flashed_messages(with_categories=true) %}
       {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
     {% endwith %}
     <div class="grid">
-      <label>Tên đăng nhập <input name="username" autocomplete="username" required autofocus></label>
+      <label>Tên đăng nhập <input name="username" autocomplete="username" required autofocus value="{{ request.args.get('username', '') }}"></label>
       <label>Mật khẩu <input name="password" type="password" autocomplete="current-password" required></label>
       <button class="btn" type="submit">Đăng nhập</button>
     </div>

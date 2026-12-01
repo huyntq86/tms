@@ -3,6 +3,6 @@
 {% block title %}Thông báo{% endblock %}
 {% block content %}
 <div class="head"><h1>Thông báo</h1><form method="post">{{ csrf() }}<button class="btn sm ghost">Đánh dấu đã đọc tất cả</button></form></div>
-<div class="card"><table>{% for n in data['items'] %}<tr style="{{ 'font-weight:600' if not n.read_at }}"><td>{{ n.created_at | dt }}</td><td>{% if n.link %}<a href="{{ n.link }}">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}{% if n.body %}<div class="muted">{{ n.body }}</div>{% endif %}</td></tr>
+<div class="card"><table>{% for n in data['items'] %}<tr style="{{ 'font-weight:600' if not n.read_at }}"><td>{{ n.created_at | dt }}</td><td>{% if n.link %}<a href="{{ n.link | tl }}">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}{% if n.body %}<div class="muted">{{ n.body }}</div>{% endif %}</td></tr>
 {% else %}<tr><td class="empty">Không có thông báo</td></tr>{% endfor %}</table>{{ pager(data, 'admin.notifications') }}</div>
 {% endblock %}

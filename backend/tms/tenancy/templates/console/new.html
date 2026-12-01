@@ -1,0 +1,21 @@
+{% extends "console/base.html" %}
+{% block title %}Thêm công ty{% endblock %}
+{% block content %}
+<h1>Thêm công ty</h1><p class="sub">Hệ thống tạo database riêng <span class="mono">dapms_t_&lt;MST&gt;</span>, dựng cấu trúc dữ liệu mới nhất và tài khoản quản trị đầu tiên (bắt buộc đổi mật khẩu khi đăng nhập lần đầu). Mất khoảng 5–20 giây.</p>
+<form class="card form" method="post" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Đang khởi tạo…'"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<h2 class="wide">Thông tin công ty</h2>
+<label>Mã số thuế *<input name="tax_code" required value="{{ f.tax_code or '' }}" placeholder="0312345678 hoặc 0312345678-001" inputmode="numeric"></label>
+<label class="wide">Tên công ty *<input name="name" required value="{{ f.name or '' }}"></label>
+<label>Tên viết tắt<input name="short_name" value="{{ f.short_name or '' }}"></label>
+<label class="wide">Địa chỉ<input name="address" value="{{ f.address or '' }}"></label>
+<label>Người liên hệ<input name="contact_name" value="{{ f.contact_name or '' }}"></label>
+<label>Điện thoại<input name="contact_phone" value="{{ f.contact_phone or '' }}"></label>
+<label>Email<input name="contact_email" type="email" value="{{ f.contact_email or '' }}"></label>
+<label>Giới hạn tài khoản<input name="max_users" value="{{ f.max_users or '' }}" placeholder="không giới hạn" inputmode="numeric"></label>
+<h2 class="wide">Tài khoản quản trị đầu tiên của công ty</h2>
+<label>Tên đăng nhập<input name="admin_username" value="{{ f.admin_username or 'admin' }}"></label>
+<label>Họ tên<input name="admin_full_name" value="{{ f.admin_full_name or 'Quản trị công ty' }}"></label>
+<label>Mật khẩu tạm<input name="admin_password" placeholder="để trống = sinh ngẫu nhiên"></label>
+<label class="wide">Ghi chú<textarea name="note" rows="2">{{ f.note or '' }}</textarea></label>
+<div class="actions"><button class="btn">Tạo công ty</button><a href="{{ url_for('console_home') }}">Hủy</a></div></form>
+{% endblock %}

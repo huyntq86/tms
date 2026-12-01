@@ -44,7 +44,8 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> login(String username, String password) async {
+  Future<void> login(String username, String password, {String? taxCode}) async {
+    if (taxCode != null) await api.selectTenant(taxCode.trim());
     final res = await api.login(username.trim(), password);
     user = res['user'] as Map<String, dynamic>?;
     if (user?['role'] != 'DRIVER') {

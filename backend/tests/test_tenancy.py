@@ -1,0 +1,138 @@
+"""Nhiều công ty: console, định tuyến /t/<MST>, tách database, khóa công ty, cổng đăng nhập theo MST."""
+
+import os
+import re
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
+
+A, B, LEG = "0311111111", "0322222222-001", "0399999999"
+
+
+@pytest.fixture(scope="module")
+def mt(app):
+    base = os.getenv("TEST_DATABASE_URL", "postgresql+psycopg2://postgres@localhost/tms_test")
+    env = {"DATABASE_URL": base, "CONSOLE_DATABASE_URL": make_url(base).set(database="tms_test_console")
+           .render_as_string(hide_password=False), "CONSOLE_ADMIN_USER": "console",
+           "CONSOLE_ADMIN_PASSWORD": "Console@123", "UPLOAD_DIR": "/tmp/tms-mt-test"}
+    old = {k: os.environ.get(k) for k in env}
+    os.environ.update(env)
+    from tms.tenancy import registry, store
+    from tms.tenancy.console import bootstrap, create_console_app
+    from tms.tenancy.dispatcher import TenantDispatcher
+
+    def cleanup():
+        store.reset_engine()
+        eng = store.maintenance_engine(base)
+        with eng.connect() as c:
+            for db_name in ("tms_test_console", registry.db_name_for(A), registry.db_name_for(B)):
+                c.execute(text("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=:n"),
+                          {"n": db_name})
+                c.execute(text(f'DROP DATABASE IF EXISTS "{db_name}"'))
+        eng.dispose()
+
+    cleanup()
+    bootstrap(lambda *_: None)
+    registry.register_existing(LEG, "Công ty gốc", base, actor="test")
+    registry.provision(A, "Công ty A", admin_password="Admin@123", actor="test")
+    registry.provision(B, "Công ty B", admin_password="Admin@123", actor="test", max_users=2)
+    console = create_console_app({"TESTING": True})
+    from werkzeug.test import Client
+    from werkzeug.wrappers import Response
+
+    client = Client(TenantDispatcher(console, LEG), Response, use_cookies=True)
+    yield client, registry, store
+    registry._apps.clear()
+    cleanup()
+    for k, v in old.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+
+
+def _login(client, code, user="admin", pw="Admin@123"):
+    return client.post(f"/t/{code}/api/v1/auth/login", json={"username": user, "password": pw})
+
+
+def test_databases_are_isolated(mt):
+    client, registry, store = mt
+    ra = _login(client, A)
+    assert ra.status_code == 200, ra.get_data(as_text=True)
+    tok_a = ra.get_json()["access_token"]
+    h = {"Authorization": f"Bearer {tok_a}"}
+    r = client.post(f"/t/{A}/api/v1/users", json={"username": "chi_a", "password": "Demo@1234", "full_name": "Chỉ ở A",
+                                                  "role": "ACCOUNTANT"}, headers=h)
+    assert r.status_code == 201, r.get_json()
+    names_a = {u["username"] for u in client.get(f"/t/{A}/api/v1/users", headers=h).get_json()["items"]}
+    tok_b = _login(client, B).get_json()["access_token"]
+    names_b = {u["username"] for u in client.get(f"/t/{B}/api/v1/users",
+                                                 headers={"Authorization": f"Bearer {tok_b}"}).get_json()["items"]}
+    assert "chi_a" in names_a and "chi_a" not in names_b
+    # token của A không dùng được ở B (khóa ký riêng từng công ty)
+    assert client.get(f"/t/{B}/api/v1/auth/me", headers=h).status_code == 401
+    # tài khoản A không đăng nhập được B
+    assert _login(client, B, "chi_a", "Demo@1234").status_code == 401
+
+
+def test_unknown_suspended_and_lookup(mt):
+    client, registry, store = mt
+    assert client.get("/t/0300000000/api/v1/auth/me").status_code == 404
+    r = client.get(f"/api/v1/tenants/{A}")
+    assert r.status_code == 200 and r.get_json()["api_base"] == f"/t/{A}/api/v1"
+    registry.set_status(A, "SUSPENDED", "test")
+    try:
+        assert _login(client, A).status_code == 403
+        assert client.get(f"/api/v1/tenants/{A}").status_code == 403
+    finally:
+        registry.set_status(A, "ACTIVE", "test")
+    assert _login(client, A).status_code == 200
+
+
+def test_user_quota(mt):
+    client, registry, store = mt
+    h = {"Authorization": "Bearer " + _login(client, B).get_json()["access_token"]}
+    body = {"password": "Demo@1234", "full_name": "x", "role": "ACCOUNTANT"}
+    r = client.post(f"/t/{B}/api/v1/users", json={"username": "user1", **body}, headers=h)
+    assert r.status_code == 201, r.get_json()
+    r = client.post(f"/t/{B}/api/v1/users", json={"username": "user2", **body}, headers=h)
+    assert r.status_code == 422 and "giới hạn" in r.get_json()["error"]["message"]
+
+
+def test_web_paths_cookies_and_portal(mt):
+    client, registry, store = mt
+    r = client.get(f"/go?mst={A}&username=admin")
+    assert r.status_code == 302 and r.headers["Location"].startswith(f"/t/{A}/admin/login")
+    page = client.get(f"/t/{A}/admin/login").get_data(as_text=True)
+    assert "Công ty A" in page and f"/t/{A}/admin" in page
+    token = re.search(r'name="_csrf" value="([^"]+)"', page).group(1)
+    r = client.post(f"/t/{A}/admin/login", data={"_csrf": token, "username": "admin", "password": "Admin@123"})
+    assert r.status_code == 302 and r.headers["Location"].startswith(f"/t/{A}/admin")
+    assert f"Path=/t/{A}" in r.headers.get("Set-Cookie", "")
+    assert client.get("/go?mst=123").status_code == 404
+    # web cũ không tiền tố -> chuyển sang công ty gốc
+    r = client.get("/admin/trips")
+    assert r.status_code == 302 and r.headers["Location"] == f"/t/{LEG}/admin/trips"
+
+
+def test_console_create_tenant_flow(mt):
+    client, registry, store = mt
+    page = client.get("/console/login").get_data(as_text=True)
+    token = re.search(r'name="_csrf" value="([^"]+)"', page).group(1)
+    r = client.post("/console/login", data={"_csrf": token, "username": "console", "password": "Console@123"})
+    assert r.status_code == 302
+    home = client.get("/console").get_data(as_text=True)
+    assert A in home and "Công ty B" in home and LEG in home
+    detail = client.get(f"/console/tenants/{A}")
+    assert detail.status_code == 200
+    token = re.search(r'name="_csrf" value="([^"]+)"', detail.get_data(as_text=True)).group(1)
+    r = client.post(f"/console/tenants/{A}", data={"_csrf": token, "action": "reset_admin", "username": "admin"})
+    assert r.status_code == 302
+    shown = client.get(f"/console/tenants/{A}").get_data(as_text=True)
+    pw = re.search(r'class="pw mono">([^<]+)<', shown).group(1)
+    assert _login(client, A, "admin", pw).status_code == 200
+    # chưa khóa thì không xóa được
+    r = client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "drop", "confirm": B})
+    assert store.lookup(B) is not None
+    assert client.get("/console/audit").status_code == 200

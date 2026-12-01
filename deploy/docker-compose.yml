@@ -23,7 +23,9 @@ services:
   migrate:
     build: ../backend
     env_file: .env
-    command: ["flask", "--app", "wsgi", "db", "upgrade"]
+    # Một công ty: migration DB chính. Nhiều công ty (MULTI_TENANT=1): tạo DB console, đăng ký DB cũ,
+    # migration cho mọi công ty.
+    command: ["sh", "-c", "if [ \"$${MULTI_TENANT:-0}\" = 1 ]; then flask --app wsgi:console_app tenants init; else flask --app wsgi db upgrade; fi"]
     depends_on:
       db: { condition: service_healthy }
     networks: [internal]
@@ -51,7 +53,7 @@ services:
     networks: [internal]
     volumes:
       - uploads:/data/uploads
-    command: ["sh", "-c", "while true; do flask --app wsgi run-alerts || true; sleep 900; done"]
+    command: ["sh", "-c", "while true; do if [ \"$${MULTI_TENANT:-0}\" = 1 ]; then flask --app wsgi:console_app tenants run-alerts; else flask --app wsgi run-alerts; fi || true; sleep 900; done"]
     healthcheck:
       disable: true
 

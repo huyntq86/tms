@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đăng nhập · DAPMS</title><link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}"></head>
+<body class="login"><form class="card" method="get" action="{{ url_for('portal_go') }}">
+<h1>DAPMS</h1><p class="sub">Hệ thống điều độ, chấm công &amp; tiền công tài xế container</p>
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+<div class="grid"><label>Mã số thuế công ty <input name="mst" value="{{ last }}" required autofocus inputmode="numeric" placeholder="0312345678 hoặc 0312345678-001" pattern="[0-9 .]{10,14}(-[0-9]{3})?"></label>
+<label>Tên đăng nhập <input name="username" autocomplete="username" placeholder="(nhập ở bước sau cũng được)"></label>
+<button class="btn" type="submit">Tiếp tục</button></div>
+<p class="muted" style="margin-top:14px;font-size:12.5px">Mỗi công ty có dữ liệu và đường dẫn riêng: <span class="mono">/t/&lt;mã số thuế&gt;/admin</span>. Tài xế dùng ứng dụng di động, nhập cùng mã số thuế.</p>
+</form></body></html>

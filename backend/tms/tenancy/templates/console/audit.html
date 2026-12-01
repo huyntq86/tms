@@ -1,0 +1,7 @@
+{% extends "console/base.html" %}
+{% block title %}Nhật ký console{% endblock %}
+{% block content %}
+<h1>Nhật ký console</h1>
+<div class="card"><table><tr><th>Lúc</th><th>Người làm</th><th>Thao tác</th><th>Công ty</th><th>IP</th><th>Chi tiết</th></tr>
+{% for l in logs %}<tr><td>{{ l.at.strftime('%d/%m/%Y %H:%M:%S') }}</td><td>{{ l.actor or '' }}</td><td class="mono">{{ l.action }}</td><td class="mono">{% if l.tenant_code %}<a href="{{ url_for('console_tenant', code=l.tenant_code) }}">{{ l.tenant_code }}</a>{% endif %}</td><td class="mono">{{ l.ip or '' }}</td><td class="mono"><small>{{ l.detail or '' }}</small></td></tr>{% else %}<tr><td colspan="6" class="empty">Chưa có</td></tr>{% endfor %}</table></div>
+{% endblock %}

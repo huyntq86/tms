@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Console{% endblock %} · DAPMS Console</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+  <style>.side{background:linear-gradient(180deg,#1d2433,#141a26)} .mark{background:#5b6cff!important} .mono{font-family:ui-monospace,monospace} .pw{font-size:18px;letter-spacing:.5px;background:#fff8e1;padding:6px 10px;border-radius:6px;display:inline-block}</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="mark">C</span> DAPMS Console</div>
+    <nav>
+      <a href="{{ url_for('console_home') }}" class="{{ 'active' if request.endpoint in ('console_home', 'console_tenant') }}">Công ty (tenant)</a>
+      <a href="{{ url_for('console_new') }}" class="{{ 'active' if request.endpoint == 'console_new' }}">+ Thêm công ty</a>
+      <a href="{{ url_for('console_users') }}" class="{{ 'active' if request.endpoint == 'console_users' }}">Tài khoản console</a>
+      <a href="{{ url_for('console_audit') }}" class="{{ 'active' if request.endpoint == 'console_audit' }}">Nhật ký console</a>
+      <a href="/" target="_blank">Cổng đăng nhập ↗</a>
+    </nav>
+    {% if cuser %}<div class="me"><div><strong>{{ cuser.full_name }}</strong></div><div class="role">Quản trị console</div>
+      <form method="post" action="{{ url_for('console_logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button>Đăng xuất</button></form></div>{% endif %}
+  </aside>
+  <main>
+    {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}{% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

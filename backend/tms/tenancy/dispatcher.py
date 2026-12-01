@@ -1,0 +1,89 @@
+"""WSGI định tuyến theo tenant.
+
+  /t/<MST>/...      -> app của công ty có MST đó (SCRIPT_NAME = /t/<MST>, nên url_for tự sinh đúng đường dẫn)
+  /api/v1/... , /admin/...  (không tiền tố) -> công ty mặc định LEGACY_TENANT nếu có (giữ tương thích app cũ)
+  còn lại           -> console (cổng đăng nhập chọn công ty, trang quản trị console, tra cứu MST)
+"""
+
+import html
+import json
+import os
+import re
+
+from . import registry, store
+from .store import TenantStatus
+
+_PREFIX = re.compile(r"^/t/([0-9]{10}(?:-[0-9]{3})?)(/.*)?$")
+
+
+def _page(start_response, status: str, title: str, message: str, json_api: bool):
+    if json_api:
+        body = json.dumps({"error": {"code": "TENANT_" + status.split()[0], "message": message,
+                                     "field_errors": {}}}, ensure_ascii=False).encode()
+        ctype = "application/json; charset=utf-8"
+    else:
+        body = (f"<!doctype html><html lang='vi'><meta charset='utf-8'><title>{html.escape(title)}</title>"
+                "<body style='font-family:system-ui;max-width:560px;margin:80px auto;padding:0 20px'>"
+                f"<h1>{html.escape(title)}</h1><p>{html.escape(message)}</p><p><a href='/'>‹ Về trang đăng nhập</a></p>"
+                "</body></html>").encode()
+        ctype = "text/html; charset=utf-8"
+    start_response(status, [("Content-Type", ctype), ("Content-Length", str(len(body)))])
+    return [body]
+
+
+class TenantDispatcher:
+    def __init__(self, console_app, legacy_code: str | None = None):
+        self.console = console_app
+        self.legacy = store.normalize_tax_code(legacy_code) if legacy_code else None
+
+    def __call__(self, environ, start_response):
+        path = environ.get("PATH_INFO", "") or "/"
+        m = _PREFIX.match(path)
+        if m:
+            code, rest = m.group(1), m.group(2) or "/"
+            return self._tenant(code, rest, "/t/" + code, environ, start_response)
+        if self.legacy and (path.startswith("/api/v1/") and not path.startswith("/api/v1/tenants")):
+            return self._tenant(self.legacy, path, "", environ, start_response)
+        if self.legacy and (path == "/admin" or path.startswith("/admin/")):
+            # Web cũ -> chuyển sang đường dẫn có MST để cookie phiên tách theo công ty
+            qs = environ.get("QUERY_STRING")
+            loc = f"/t/{self.legacy}{path}" + (f"?{qs}" if qs else "")
+            start_response("302 Found", [("Location", loc), ("Content-Length", "0")])
+            return [b""]
+        return self.console(environ, start_response)
+
+    def _tenant(self, code, rest, script, environ, start_response):
+        json_api = rest.startswith("/api/")
+        try:
+            info = store.lookup(code)
+        except Exception:  # noqa: BLE001 – console DB không truy cập được
+            return _page(start_response, "503 Service Unavailable", "Hệ thống đang bảo trì",
+                         "Không đọc được danh sách công ty, vui lòng thử lại sau.", json_api)
+        if info is None:
+            return _page(start_response, "404 Not Found", "Không tìm thấy công ty",
+                         f"Mã số thuế {code} chưa được đăng ký trên hệ thống.", json_api)
+        if info["status"] == TenantStatus.SUSPENDED:
+            return _page(start_response, "403 Forbidden", "Công ty đang tạm khóa",
+                         "Tài khoản công ty đang tạm khóa. Vui lòng liên hệ nhà cung cấp dịch vụ.", json_api)
+        if info["status"] != TenantStatus.ACTIVE:
+            return _page(start_response, "503 Service Unavailable", "Công ty đang khởi tạo",
+                         "Dữ liệu công ty chưa sẵn sàng.", json_api)
+        app = registry.get_app(info)
+        environ = dict(environ)
+        environ["SCRIPT_NAME"] = environ.get("SCRIPT_NAME", "") + script
+        environ["PATH_INFO"] = rest
+        environ["dapms.tenant"] = code
+        return app(environ, start_response)
+
+
+def build_wsgi():
+    """Ứng dụng WSGI cho gunicorn khi MULTI_TENANT=1."""
+    from .console import create_console_app
+
+    console = create_console_app()
+    app = TenantDispatcher(console, os.getenv("LEGACY_TENANT_TAX_CODE"))
+    if os.getenv("APP_ENV", "dev") == "prod":
+        from werkzeug.middleware.proxy_fix import ProxyFix
+
+        app = ProxyFix(app, x_for=1, x_proto=1, x_host=1)
+    return console, app

@@ -26,8 +26,14 @@ from .serializers import d, money
 from .timeutil import to_local_iso
 
 
+def _root() -> str:
+    from flask import has_request_context, request
+
+    return request.script_root if has_request_context() else ""
+
+
 def attachment_out(a: Attachment) -> dict:
-    return {"id": a.id, "filename": a.filename, "mime": a.mime, "size": a.size, "url": f"/api/v1/attachments/{a.id}"}
+    return {"id": a.id, "filename": a.filename, "mime": a.mime, "size": a.size, "url": f"{_root()}/api/v1/attachments/{a.id}"}
 
 
 def container_out(c: Container) -> dict:

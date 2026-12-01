@@ -11,6 +11,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final _mst = TextEditingController();
   final _user = TextEditingController();
   final _pass = TextEditingController();
   bool _busy = false;
@@ -18,7 +19,19 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // Điền sẵn mã số thuế công ty đã dùng lần trước
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final api = AppScope.read(context).api;
+      await api.loadTenant();
+      if (mounted && _mst.text.isEmpty) setState(() => _mst.text = api.tenantCode);
+    });
+  }
+
+  @override
   void dispose() {
+    _mst.dispose();
     _user.dispose();
     _pass.dispose();
     super.dispose();
@@ -34,7 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await AppScope.read(context).login(_user.text, _pass.text);
+      await AppScope.read(context).login(_user.text, _pass.text, taxCode: _mst.text);
       // Không giữ mật khẩu trong bộ nhớ sau khi đăng nhập
       _pass.clear();
     } on ApiException catch (e) {
@@ -71,6 +84,22 @@ class _LoginScreenState extends State<LoginScreen> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Text(s.notice!, style: TextStyle(color: theme.colorScheme.tertiary)),
                     ),
+                  TextField(
+                    controller: _mst,
+                    decoration: const InputDecoration(
+                        labelText: 'Mã số thuế công ty',
+                        helperText: 'Hỏi điều độ / kế toán nếu chưa biết',
+                        prefixIcon: Icon(Icons.business)),
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
+                    autocorrect: false,
+                  ),
+                  if (s.api.tenantName.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, left: 4),
+                      child: Text(s.api.tenantName, style: theme.textTheme.bodySmall),
+                    ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: _user,
                     decoration: const InputDecoration(labelText: 'Tên đăng nhập', prefixIcon: Icon(Icons.person)),

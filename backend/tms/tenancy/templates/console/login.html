@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đăng nhập console · DAPMS</title><link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}"></head>
+<body class="login"><form class="card" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<h1>DAPMS Console</h1><p class="sub">Quản trị nhà cung cấp dịch vụ: tạo và quản lý các công ty sử dụng hệ thống.</p>
+{% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}{% endwith %}
+<div class="grid"><label>Tên đăng nhập <input name="username" autocomplete="username" required autofocus></label>
+<label>Mật khẩu <input name="password" type="password" autocomplete="current-password" required></label>
+<button class="btn" type="submit">Đăng nhập</button></div></form></body></html>

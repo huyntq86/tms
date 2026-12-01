@@ -45,7 +45,48 @@ class ApiClient {
   final FlutterSecureStorage _storage;
 
   static const _kRefresh = 'refresh_token';
+  static const _kTenant = 'tenant_code';
+  static const _kTenantName = 'tenant_name';
   String? _accessToken;
+
+  /// Công ty đang dùng (mã số thuế). Rỗng = máy chủ một công ty (bản cũ).
+  String tenantCode = '';
+  String tenantName = '';
+
+  /// Gốc API của công ty: https://host/t/<MST> (hoặc https://host khi không dùng nhiều công ty).
+  String get _base => '${AppConfig.apiBaseUrl}${tenantCode.isEmpty ? '' : '/t/$tenantCode'}';
+
+  Future<void> loadTenant() async {
+    tenantCode = await _storage.read(key: _kTenant) ?? '';
+    tenantName = await _storage.read(key: _kTenantName) ?? '';
+  }
+
+  /// Tra mã số thuế trên máy chủ -> tên công ty; lưu lại để lần sau không phải nhập.
+  Future<void> selectTenant(String rawCode) async {
+    final code = rawCode.replaceAll(RegExp(r'[\s.]'), '');
+    if (code.isEmpty) {
+      tenantCode = '';
+      tenantName = '';
+      await _storage.delete(key: _kTenant);
+      await _storage.delete(key: _kTenantName);
+      return;
+    }
+    if (!RegExp(r'^\d{10}(-\d{3})?$').hasMatch(code)) {
+      throw ApiException(422, 'TENANT_INVALID', 'Mã số thuế gồm 10 chữ số (chi nhánh: 10 số-3 số)');
+    }
+    final saved = tenantCode;
+    tenantCode = '';
+    try {
+      final res = await _send('GET', '/api/v1/tenants/$code', auth: false, retryNetwork: false);
+      tenantCode = code;
+      tenantName = (res['short_name'] ?? res['name'] ?? '') as String;
+      await _storage.write(key: _kTenant, value: tenantCode);
+      await _storage.write(key: _kTenantName, value: tenantName);
+    } catch (_) {
+      tenantCode = saved;
+      rethrow;
+    }
+  }
   Completer<bool>? _refreshing;
 
   /// Gọi khi refresh thất bại -> app quay về màn hình đăng nhập.
@@ -64,6 +105,7 @@ class ApiClient {
 
   /// Khôi phục phiên khi mở app (refresh token lưu trong secure storage - Keychain/Keystore).
   Future<bool> restoreSession() async {
+    await loadTenant();
     final rt = await _storage.read(key: _kRefresh);
     if (rt == null) return false;
     return _refresh();
@@ -130,7 +172,7 @@ class ApiClient {
   /// Upload ảnh / PDF (multipart, field "file") -> {"id", "url", ...}. Tự refresh token khi 401.
   Future<Map<String, dynamic>> uploadFile(String filePath) async {
     Future<Map<String, dynamic>> send() async {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/v1/attachments');
+      final uri = Uri.parse('$_base/api/v1/attachments');
       var attempt = 0;
       while (true) {
         attempt++;
@@ -165,7 +207,8 @@ class ApiClient {
   }
 
   /// URL tuyệt đối + header để hiển thị ảnh có xác thực (Image.network).
-  String absoluteUrl(String path) => '${AppConfig.apiBaseUrl}$path';
+  String absoluteUrl(String path) =>
+      path.startsWith('/t/') ? '${AppConfig.apiBaseUrl}$path' : '$_base$path';
   Map<String, String> get authHeaders => {if (_accessToken != null) 'Authorization': 'Bearer $_accessToken'};
 
   /// Request có xác thực; tự refresh khi access token hết hạn rồi gửi lại một lần.
@@ -193,7 +236,7 @@ class ApiClient {
       String? idempotencyKey,
       bool auth = true,
       bool retryNetwork = false}) async {
-    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path').replace(queryParameters: query);
+    final uri = Uri.parse('$_base$path').replace(queryParameters: query);
     final headers = <String, String>{
       'Accept': 'application/json',
       if (body != null) 'Content-Type': 'application/json; charset=utf-8',

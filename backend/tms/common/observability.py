@@ -20,6 +20,10 @@ class JsonFormatter(logging.Formatter):
             "msg": record.getMessage(),
         }
         if has_request_context():
+            from flask import current_app
+
+            if current_app.config.get("TENANT_CODE"):
+                data["tenant"] = current_app.config["TENANT_CODE"]
             data["request_id"] = getattr(g, "request_id", None)
             data["path"] = request.path
             data["method"] = request.method

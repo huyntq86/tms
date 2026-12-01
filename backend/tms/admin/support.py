@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
-from flask import abort, flash, g, redirect, request, session, url_for
+from flask import abort, current_app, flash, g, redirect, request, session, url_for
 from sqlalchemy import func, select
 
 from ..common.errors import AppError
@@ -88,7 +88,7 @@ def page(*perms):
         @wraps(fn)
         def wrapper(*args, **kwargs):
             if g.user is None:
-                return redirect(url_for("admin.login", next=request.full_path))
+                return redirect(url_for("admin.login", next=request.script_root + request.full_path))
             if g.user.role == Role.DRIVER:
                 session.clear()
                 flash("Tài xế vui lòng dùng ứng dụng di động", "error")
@@ -214,8 +214,19 @@ def register_template_helpers(app_or_bp):
             "has_perm": lambda p: has_perm(getattr(g, "user", None), p),
             "AttStatus": AttStatus, "PeriodStatus": PeriodStatus, "Role": Role,
             "unread": _unread(getattr(g, "user", None)),
+            "TENANT_CODE": current_app.config.get("TENANT_CODE"),
+            "TENANT_NAME": current_app.config.get("TENANT_NAME"),
         }
 
     app_or_bp.add_app_template_filter(vnd, "vnd")
     app_or_bp.add_app_template_filter(dmy, "dmy")
     app_or_bp.add_app_template_filter(dt_local, "dt")
+    app_or_bp.add_app_template_filter(tenant_link, "tl")
+
+
+def tenant_link(link):
+    """Link tuyệt đối trong hệ thống ("/admin/...") -> thêm tiền tố tenant (/t/<MST>) khi chạy nhiều công ty."""
+    if not link or not link.startswith("/") or link.startswith("//"):
+        return link
+    root = request.script_root or ""
+    return link if root and link.startswith(root + "/") else root + link
