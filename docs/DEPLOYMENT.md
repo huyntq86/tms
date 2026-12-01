@@ -106,7 +106,16 @@ Tắt lại chế độ nhiều công ty: đặt `MULTI_TENANT=0` (DB các công
 - Web Admin: cookie HttpOnly + SameSite=Lax + Secure (prod), CSRF token cho mọi form POST. Tài xế không đăng nhập web.
 - HSTS, X-Frame-Options DENY, nosniff qua Nginx. `create_app('prod')` từ chối khởi động nếu SECRET_KEY còn mặc định.
 
-## Phát hành mobile
+## Phát hành mobile (app TMS)
 
-Xem `mobile/README.md`. Ký Android bằng keystore của khách hàng (không commit `*.jks`, `key.properties`);
-iOS qua tài khoản Apple Developer của khách hàng. Build với `--dart-define=API_BASE_URL=https://<domain>`.
+- GitHub → **Actions → Build APK → Run workflow** (để mặc định địa chỉ máy chủ, tick *release*): build APK tên **TMS**,
+  icon mới, tạo **GitHub Release `v<version trong mobile/pubspec.yaml>`** kèm `TMS-v<version>.apk` + `.sha256`.
+  Đẩy tag `v*` cũng tự chạy. Bản mới: tăng `version:` trong `mobile/pubspec.yaml` (ví dụ `0.3.1+4`) rồi chạy lại.
+- **Chữ ký cố định (bắt buộc để cập nhật đè, không phải gỡ app):** GitHub → Settings → Secrets and variables →
+  Actions → *New repository secret*:
+  `ANDROID_KEYSTORE_BASE64` (nội dung file `tms-release.jks.base64.txt`), `ANDROID_KEYSTORE_PASSWORD`,
+  `ANDROID_KEY_ALIAS` = `tms`. Không có secrets thì APK ký bằng khóa tạm (cảnh báo vàng trong log build).
+  Giữ bản sao file `tms-release.jks` + mật khẩu ở nơi an toàn: mất khóa thì mọi máy phải gỡ app để cài bản mới.
+  Không commit `*.jks` (repo công khai).
+- Icon nguồn: `mobile/assets/icon/` (`icon.svg`, `icon_fg.svg`, `icon_bg.svg` → PNG 1024 bằng `rsvg-convert`).
+- iOS qua tài khoản Apple Developer của khách hàng. Build tay: `--dart-define=API_BASE_URL=https://<domain>`.
