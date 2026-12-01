@@ -25,8 +25,44 @@ class _LoginScreenState extends State<LoginScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final api = AppScope.read(context).api;
       await api.loadTenant();
-      if (mounted && _mst.text.isEmpty) setState(() => _mst.text = api.tenantCode);
+      if (mounted) setState(() => _mst.text = _mst.text.isEmpty ? api.tenantCode : _mst.text);
     });
+  }
+
+  Future<void> _changeServer() async {
+    final api = AppScope.read(context).api;
+    final ctl = TextEditingController(text: api.serverHost);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Địa chỉ máy chủ'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Tên miền công ty dùng để vào trang quản trị, ví dụ tms.congty.vn. Để trống = máy chủ mặc định.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: ctl,
+            autofocus: true,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            decoration: const InputDecoration(labelText: 'Máy chủ', prefixIcon: Icon(Icons.dns_outlined)),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Hủy')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Lưu')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await api.setServer(ctl.text);
+      setState(() {
+        _error = null;
+        _mst.text = api.tenantCode;
+      });
+    } on ApiException catch (e) {
+      setState(() => _error = e.message);
+    }
   }
 
   @override
@@ -124,6 +160,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     onSubmitted: (_) => _submit(),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _busy ? null : _changeServer,
+                      icon: const Icon(Icons.dns_outlined, size: 18),
+                      label: Text('Máy chủ: ${s.api.serverHost} · Đổi'),
+                    ),
                   ),
                   if (_error != null)
                     Padding(

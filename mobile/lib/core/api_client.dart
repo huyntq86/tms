@@ -53,12 +53,46 @@ class ApiClient {
   String tenantCode = '';
   String tenantName = '';
 
+  static const _kServer = 'server_base';
+
+  /// Địa chỉ máy chủ: mặc định lúc build (API_BASE_URL), người dùng đổi được ở màn đăng nhập.
+  String serverBase = AppConfig.apiBaseUrl;
+
+  /// Tên máy chủ để hiển thị (bỏ https://).
+  String get serverHost => Uri.tryParse(serverBase)?.host ?? serverBase;
+
   /// Gốc API của công ty: https://host/t/<MST> (hoặc https://host khi không dùng nhiều công ty).
-  String get _base => '${AppConfig.apiBaseUrl}${tenantCode.isEmpty ? '' : '/t/$tenantCode'}';
+  String get _base => '$serverBase${tenantCode.isEmpty ? '' : '/t/$tenantCode'}';
 
   Future<void> loadTenant() async {
     tenantCode = await _storage.read(key: _kTenant) ?? '';
     tenantName = await _storage.read(key: _kTenantName) ?? '';
+    serverBase = await _storage.read(key: _kServer) ?? AppConfig.apiBaseUrl;
+  }
+
+  /// Đổi máy chủ: "tmsdemo.congty.vn", "https://tmsdemo.congty.vn/admin" -> "https://tmsdemo.congty.vn".
+  /// Chuỗi rỗng = về máy chủ mặc định. Đổi máy chủ thì quên công ty đã chọn và phiên đăng nhập cũ.
+  Future<void> setServer(String raw) async {
+    var v = raw.trim();
+    if (v.isEmpty) {
+      v = AppConfig.apiBaseUrl;
+    } else {
+      if (!v.contains('://')) v = 'https://$v';
+      final u = Uri.tryParse(v);
+      if (u == null || u.host.isEmpty || !u.host.contains('.')) {
+        throw ApiException(422, 'SERVER_INVALID', 'Địa chỉ máy chủ không hợp lệ (ví dụ: tms.congty.vn)');
+      }
+      v = '${u.scheme}://${u.host}${u.hasPort ? ':${u.port}' : ''}';
+    }
+    if (v == serverBase) return;
+    serverBase = v;
+    tenantCode = '';
+    tenantName = '';
+    _accessToken = null;
+    await _storage.write(key: _kServer, value: v);
+    await _storage.delete(key: _kTenant);
+    await _storage.delete(key: _kTenantName);
+    await _storage.delete(key: _kRefresh);
   }
 
   /// Tra mã số thuế trên máy chủ -> tên công ty; lưu lại để lần sau không phải nhập.
@@ -216,7 +250,7 @@ class ApiClient {
 
   /// URL tuyệt đối + header để hiển thị ảnh có xác thực (Image.network).
   String absoluteUrl(String path) =>
-      path.startsWith('/t/') ? '${AppConfig.apiBaseUrl}$path' : '$_base$path';
+      path.startsWith('/t/') ? '$serverBase$path' : '$_base$path';
   Map<String, String> get authHeaders => {if (_accessToken != null) 'Authorization': 'Bearer $_accessToken'};
 
   /// Request có xác thực; tự refresh khi access token hết hạn rồi gửi lại một lần.

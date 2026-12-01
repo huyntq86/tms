@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       api_base_url:
-        description: "Địa chỉ máy chủ (bắt buộc HTTPS hợp lệ)"
-        default: "https://tms.hoangthanhphat.vn"
+        description: "Máy chủ mặc định của app (HTTPS). Để trống = biến API_BASE_URL của repo hoặc https://tmsdemo.lewutech.vn. Tài xế đổi được trên màn đăng nhập."
+        default: ""
       release:
         description: "Tạo GitHub Release v<phiên bản trong pubspec> kèm file APK"
         type: boolean
@@ -20,7 +20,7 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     env:
-      API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || 'https://tms.hoangthanhphat.vn' }}
+      API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || 'https://tmsdemo.lewutech.vn' }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -71,7 +71,7 @@ jobs:
             mobile/${{ steps.name.outputs.file }}
             mobile/${{ steps.name.outputs.file }}.sha256
           body: |
-            **TMS – ứng dụng tài xế** v${{ steps.name.outputs.version }} · máy chủ `${{ env.API_BASE_URL }}`
+            **TMS – ứng dụng tài xế** v${{ steps.name.outputs.version }} · máy chủ mặc định `${{ env.API_BASE_URL }}` (đổi được ở màn đăng nhập: *Máy chủ · Đổi*)
 
             - Tên ứng dụng **TMS**, icon mới
             - Đăng nhập theo **Mã số thuế công ty** (để trống = công ty gốc)
