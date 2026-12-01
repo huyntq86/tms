@@ -8,7 +8,7 @@ import urllib.request
 from sqlalchemy import select
 
 from ..extensions import db
-from ..models import Driver, ManagerScope, Notification, Role, User, UserStatus
+from ..models import Driver, Notification, User, UserStatus
 
 log = logging.getLogger("tms.notify")
 
@@ -42,12 +42,11 @@ def team_staff(driver_id: int | None, roles: tuple[str, ...]) -> list[int]:
     d = db.session.get(Driver, driver_id) if driver_id else None
     users = db.session.scalars(select(User).where(User.role.in_(roles), User.status == UserStatus.ACTIVE)).all()
     out = []
+    from ..common.rbac import data_scope
+
     for u in users:
-        if u.role in (Role.ACCOUNTANT, Role.CLOSER, Role.CASHIER, Role.ADMIN):
-            out.append(u.id)
-            continue
-        team_ids = set(db.session.scalars(select(ManagerScope.team_id).where(ManagerScope.user_id == u.id)))
-        if d is None or (d.team_id and d.team_id in team_ids):
+        # Cùng phạm vi với quyền xem: vai trò toàn công ty, người chưa giao đội, hoặc đội phụ trách / tài xế chưa xếp đội
+        if d is None or data_scope(u).allows_driver(d):
             out.append(u.id)
     return out
 

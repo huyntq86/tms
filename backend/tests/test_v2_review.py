@@ -123,3 +123,26 @@ def test_dispatcher_without_team_sees_whole_company(api, app):
     assert shift_in(api).status_code == 201
     items = api.get("dieudo", "/api/v1/shifts").get_json()["items"]
     assert len(items) == 1
+
+
+def test_shift_lead_confirms_open_checkin_from_notification(api, app, client):
+    """Check-in ngoài điểm: trưởng ca mở link thông báo trên web và xác nhận ngay khi ca đang chạy."""
+    from .test_admin_web import _csrf, _web_login
+
+    s = shift_in(api, lat=10.0, lng=105.0).get_json()
+    notes = api.get("truongca", "/api/v1/me/notifications").get_json()["items"]
+    link = next(n["link"] for n in notes if n["kind"] == "shift.review")
+    assert link == f"/admin/shifts/{s['id']}"
+    # nằm trong danh sách "cần duyệt" dù ca chưa kết thúc
+    pending = api.get("truongca", "/api/v1/shifts", query_string={"status": "NEEDS_REVIEW"}).get_json()["items"]
+    assert [x["id"] for x in pending] == [s["id"]]
+    _web_login(client, "truongca")
+    token = _csrf(client, link)
+    assert "Xác nhận check-in" in client.get(link).get_data(as_text=True)
+    r = client.post(link, data={"_csrf": token, "shift_id": s["id"], "action": "approve", "note": "ok"},
+                    headers={"Referer": link})
+    assert r.status_code == 302
+    got = api.get("truongca", "/api/v1/shifts").get_json()["items"][0]
+    assert got["status"] == "OPEN" and not got["review_reason"]
+    # check-out bình thường sau khi đã xác nhận: không phải duyệt lại
+    assert api.post("taixe1", "/api/v1/me/shift/check-out", json=BAIXE).get_json()["status"] == "CLOSED"

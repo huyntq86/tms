@@ -3,7 +3,7 @@
 import math
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 
 from ..common.audit import audit
 from ..common.errors import Conflict, Forbidden, NotFound, Unprocessable
@@ -231,8 +231,21 @@ def review(user: User, shift_id: int, approve: bool, note: str | None = None) ->
     shift = db.session.get(DriverShift, shift_id)
     if not shift or not data_scope(user).allows_driver(shift.driver):
         raise NotFound("Không tìm thấy ca")
+    if shift.status == ShiftStatus.OPEN:
+        # Ca đang chạy có check-in bất thường: trưởng ca xác nhận ngay, không phải chờ tài xế check-out
+        if not shift.review_reason:
+            raise Conflict("Ca đang mở và không có gì cần xác nhận", code="INVALID_STATE")
+        if not approve:
+            raise Conflict("Ca đang mở: dùng \"Đóng ca\" để kết thúc hộ rồi mới loại ca", code="INVALID_STATE")
+        shift.note = ((shift.note or "") + f" | Đã xác nhận check-in ({shift.review_reason})"
+                      + (f": {note}" if note else "")).strip(" |")
+        shift.review_reason = None
+        shift.reviewed_by, shift.reviewed_at = user.id, utcnow()
+        audit("shift.confirm_checkin", "driver_shift", shift.id, after={"note": note})
+        db.session.commit()
+        return shift
     if shift.status not in (ShiftStatus.NEEDS_REVIEW, ShiftStatus.CLOSED):
-        raise Conflict("Ca chưa kết thúc hoặc đã xử lý", code="INVALID_STATE")
+        raise Conflict("Ca đã được xử lý", code="INVALID_STATE")
     if not approve and not (note or "").strip():
         raise Unprocessable("Không công nhận ca phải có lý do", field_errors={"note": ["Bắt buộc"]})
     shift.status = ShiftStatus.APPROVED if approve else ShiftStatus.REJECTED
@@ -287,7 +300,11 @@ def shifts_stmt(user: User, date_from: date | None = None, date_to: date | None 
     if date_to:
         stmt = stmt.where(DriverShift.business_date <= date_to)
     if status:
-        stmt = stmt.where(DriverShift.status.in_(status.split(",")))
+        sts = status.split(",")
+        cond = DriverShift.status.in_(sts)
+        if ShiftStatus.NEEDS_REVIEW in sts:  # "cần duyệt" gồm cả ca đang mở có check-in bất thường
+            cond = or_(cond, and_(DriverShift.status == ShiftStatus.OPEN, DriverShift.review_reason.isnot(None)))
+        stmt = stmt.where(cond)
     if driver_id:
         stmt = stmt.where(DriverShift.driver_id == driver_id)
     return stmt

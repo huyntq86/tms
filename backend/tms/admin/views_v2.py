@@ -303,8 +303,9 @@ def attachment(att_id):
 # ================================================================== ca làm việc, theo dõi
 
 @bp.route("/shifts", methods=["GET", "POST"])
+@bp.route("/shifts/<int:shift_id>", methods=["GET", "POST"])
 @page(P.SHIFT_REVIEW, P.TRACK_VIEW, P.ATT_VIEW)
-def shifts():
+def shifts(shift_id=None):
     if request.method == "POST":
         sid, act = f_int("shift_id", True), request.form.get("action")
         if act == "close":
@@ -315,6 +316,8 @@ def shifts():
         return _back("admin.shifts")
     stmt = shift_service.shifts_stmt(g.user, _a_date("date_from"), _a_date("date_to"), request.args.get("status"),
                                      a_int("driver_id"))
+    if shift_id:  # mở từ thông báo: chỉ ca đó (vẫn theo phạm vi người xem)
+        stmt = stmt.where(DriverShift.id == shift_id)
     data = paged(stmt, 40)
     last = {s.id: shift_service.last_activity(s) for s in data["items"] if s.status == ShiftStatus.OPEN}
     return render_template("admin/shifts.html", data=data, ShiftStatus=ShiftStatus, drivers=_drivers(), last=last)
@@ -356,8 +359,9 @@ def duty():
 # ================================================================== tạm ứng / chi phí / giải trừ
 
 @bp.route("/advances", methods=["GET", "POST"])
+@bp.route("/advances/<int:adv_id>", methods=["GET", "POST"])
 @page(P.ADV_APPROVE, P.CASH, P.SETTLEMENT, P.EXPENSE_VIEW)
-def advances():
+def advances(adv_id=None):
     if request.method == "POST":
         act = request.form.get("action")
         if act == "create":
@@ -370,6 +374,10 @@ def advances():
         flash("Đã cập nhật tạm ứng", "success")
         return _back("admin.advances")
     stmt = cash_service.advances_stmt(g.user, request.args.get("status"), a_int("driver_id"))
+    if adv_id:  # mở từ thông báo
+        from ..models import Advance
+
+        stmt = stmt.where(Advance.id == adv_id)
     return render_template("admin/advances.html", data=paged(stmt, 40), AdvStatus=AdvStatus, drivers=_drivers())
 
 
@@ -600,4 +608,4 @@ def unread_count(user) -> int:
                                                         Notification.read_at.is_(None))) or 0
 
 
-_unused = (timedelta, DriverShift)
+_unused = (timedelta,)

@@ -3,6 +3,7 @@
 {% block title %}Tạm ứng{% endblock %}
 {% block content %}
 <div class="head"><div><h1>Tạm ứng</h1><p class="sub">Tài xế đề nghị trên app → duyệt theo hạn mức (trưởng ca / quản lý / chốt lương) → thủ quỹ chi. Tạm ứng chi phí chuyến ghi vào công nợ; ứng lương trừ vào kỳ lương.</p></div>
+{% if request.view_args.get('adv_id') %}<div class="flash info">Đang xem một phiếu tạm ứng mở từ thông báo. <a href="{{ url_for('admin.advances') }}">Xem tất cả</a></div>{% endif %}
 <form method="get" class="actions"><label>Trạng thái<select name="status"><option value="">Tất cả</option>{% for k, l in AdvStatus.LABELS.items() %}<option value="{{ k }}" {{ 'selected' if request.args.status == k }}>{{ l }}</option>{% endfor %}</select></label>
 <label>Tài xế<select name="driver_id"><option value="">Tất cả</option>{% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if request.args.driver_id == d.id|string }}>{{ d.full_name }}</option>{% endfor %}</select></label><button class="btn ghost">Lọc</button></form></div>
 {% if has_perm(P.ADV_APPROVE) %}<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="create"><h2 class="wide">Lập đề nghị thay tài xế</h2>
