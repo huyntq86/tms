@@ -4,7 +4,8 @@
 #   sudo ./add-domain.sh tms.congtya.vn [email-nhan-thong-bao-ssl]
 #   sudo ./add-domain.sh --remove tms.congtya.vn
 #
-# Trước khi chạy: (1) khai tên miền cho công ty trong console, (2) trỏ bản ghi A của tên miền về IP công khai máy chủ.
+# Bình thường KHÔNG cần chạy tay: dapms-domain-agent (install-domain-agent.sh) tự gọi script này khi khai tên miền
+# trong console. Mã thoát: 0 xong, 2 lỗi SSL, 3 DNS chưa trỏ về, 1 lỗi khác.
 # Script chỉ tạo MỘT file riêng /etc/nginx/sites-available/dapms-<tên miền>.conf, kiểm tra `nginx -t` trước khi
 # reload, lỗi thì tự gỡ file vừa tạo -> không ảnh hưởng các website khác trên máy chủ.
 #
@@ -37,7 +38,10 @@ CONF="$AVAIL/dapms-$D.conf"
 PUB_IP="$(curl -fsS4 --max-time 5 https://api.ipify.org || true)"
 DNS_IP="$(getent ahostsv4 "$D" | awk 'NR==1{print $1}' || true)"
 echo "Tên miền: $D  ->  DNS: ${DNS_IP:-chưa có}   |   IP công khai máy chủ: ${PUB_IP:-không xác định}"
-[[ -n "$DNS_IP" ]] || die "tên miền chưa có bản ghi A. Trỏ $D về ${PUB_IP:-IP máy chủ} rồi chạy lại (DNS có thể mất 5–30 phút)."
+if [[ -z "$DNS_IP" ]]; then
+  echo "Tên miền chưa có bản ghi A. Trỏ $D về ${PUB_IP:-IP máy chủ} (DNS có thể mất 5–30 phút)." >&2
+  exit 3
+fi
 if [[ -n "$PUB_IP" && "$DNS_IP" != "$PUB_IP" ]]; then
   echo "CẢNH BÁO: DNS ($DNS_IP) khác IP máy chủ ($PUB_IP) – nếu không dùng Cloudflare/proxy thì cấp SSL sẽ thất bại."
 fi

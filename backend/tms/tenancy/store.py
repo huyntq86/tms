@@ -71,6 +71,31 @@ class ConsoleUser(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class DomainStatus:
+    PENDING = "PENDING"      # chờ tiến trình trên máy chủ cấu hình
+    WAIT_DNS = "WAIT_DNS"    # DNS chưa trỏ về máy chủ, tự thử lại
+    ACTIVE = "ACTIVE"        # đã có nginx + SSL
+    ERROR = "ERROR"          # lỗi, tự thử lại sau 15 phút
+    REMOVING = "REMOVING"    # đang gỡ khỏi nginx
+    LABELS = {PENDING: "Đang chờ cấu hình", WAIT_DNS: "Chờ DNS trỏ về máy chủ", ACTIVE: "Đã hoạt động (HTTPS)",
+              ERROR: "Lỗi – sẽ tự thử lại", REMOVING: "Đang gỡ"}
+
+
+class DomainJob(Base):
+    """Trạng thái mong muốn của tên miền trên nginx máy chủ; tiến trình domain-agent đọc và thực hiện."""
+
+    __tablename__ = "domain_jobs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    domain: Mapped[str] = mapped_column(String(253), unique=True)
+    tenant_code: Mapped[str | None] = mapped_column(String(14))
+    present: Mapped[bool] = mapped_column(default=True)  # False = cần gỡ khỏi nginx
+    status: Mapped[str] = mapped_column(String(10), default=DomainStatus.PENDING)
+    note: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class ConsoleAudit(Base):
     __tablename__ = "console_audit"
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -9,7 +9,11 @@
 <div class="grid g2">
 <div class="card"><h2>Truy cập</h2><table class="kv">
 {% if t.domain %}<tr><th>Web quản trị</th><td class="mono"><a href="https://{{ t.domain }}/admin" target="_blank">https://{{ t.domain }}/admin</a></td></tr>
-<tr><th>Tên miền riêng</th><td>Trỏ bản ghi A của <span class="mono">{{ t.domain }}</span> về IP công khai máy chủ, rồi trên máy chủ chạy:<br><span class="mono">sudo /opt/dapms/deploy/scripts/add-domain.sh {{ t.domain }}</span><br><small class="muted">Đường dẫn cũ /t/{{ t.tax_code }}/admin tự chuyển sang tên miền này.</small></td></tr>
+<tr><th>Tên miền riêng</th><td><span class="mono">{{ t.domain }}</span>
+{% if job %} <span class="badge b-{{ 'APPROVED' if job.status == 'ACTIVE' else ('REJECTED' if job.status == 'ERROR' else 'PENDING') }}">{{ DS.LABELS.get(job.status, job.status) }}</span>{% endif %}
+{% if job and job.status != 'ACTIVE' %}<form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm ghost" name="action" value="retry_domain">Thử lại ngay</button></form>{% endif %}
+<br><small class="muted">Trỏ bản ghi A của tên miền về IP công khai máy chủ. Máy chủ tự thêm nginx + cấp SSL trong vòng 1–2 phút sau khi DNS đúng. Đường dẫn cũ /t/{{ t.tax_code }}/admin tự chuyển sang tên miền này.</small>
+{% if job and job.note and job.status != 'ACTIVE' %}<pre class="mono" style="white-space:pre-wrap;font-size:11.5px;background:#f6f6f4;padding:8px;border-radius:6px;margin-top:6px">{{ job.note }}</pre>{% endif %}</td></tr>
 {% else %}<tr><th>Web quản trị</th><td class="mono">{{ main_base or "https://<tên miền chung>" }}/t/{{ t.tax_code }}/admin</td></tr>{% endif %}
 <tr><th>App tài xế</th><td>App TMS, nhập MST <span class="mono">{{ t.tax_code }}</span> (API <span class="mono">/t/{{ t.tax_code }}/api/v1</span>)</td></tr>
 <tr><th>Database</th><td class="mono">{{ t.db_name }}<br><small class="muted">{{ db_url }}</small></td></tr>

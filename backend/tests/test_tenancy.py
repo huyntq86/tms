@@ -190,3 +190,29 @@ def test_custom_domain(mt):
     finally:
         registry.set_domain(B, "", "test")
     assert client.get(f"/t/{B}/admin/login").status_code == 200
+
+
+def test_domain_agent_queue(mt):
+    client, registry, store = mt
+    from tms.tenancy.console import agent_token
+
+    h = {"Authorization": f"Bearer {agent_token()}"}
+    assert client.get("/console/agent/jobs").status_code == 404  # thiếu khóa
+    registry.set_domain(A, "tms.khachhang-a.vn", "test")
+    jobs = client.get("/console/agent/jobs", headers=h).get_json()["jobs"]
+    j = next(x for x in jobs if x["domain"] == "tms.khachhang-a.vn")
+    assert j["action"] == "add"
+    # DNS chưa trỏ -> chờ, không lấy lại ngay
+    client.post(f"/console/agent/jobs/{j['id']}", headers=h, json={"result": "wait_dns", "note": "chưa có bản ghi A"})
+    assert all(x["domain"] != "tms.khachhang-a.vn" for x in client.get("/console/agent/jobs", headers=h).get_json()["jobs"])
+    assert registry.domain_job("tms.khachhang-a.vn").status == "WAIT_DNS"
+    # đổi sang tên miền khác: tên cũ phải gỡ, tên mới thêm
+    registry.set_domain(A, "tms2.khachhang-a.vn", "test")
+    jobs = {x["domain"]: x for x in client.get("/console/agent/jobs", headers=h).get_json()["jobs"]}
+    assert jobs["tms.khachhang-a.vn"]["action"] == "remove" and jobs["tms2.khachhang-a.vn"]["action"] == "add"
+    client.post(f"/console/agent/jobs/{jobs['tms.khachhang-a.vn']['id']}", headers=h, json={"result": "removed"})
+    client.post(f"/console/agent/jobs/{jobs['tms2.khachhang-a.vn']['id']}", headers=h, json={"result": "ok"})
+    assert registry.domain_job("tms.khachhang-a.vn") is None
+    assert registry.domain_job("tms2.khachhang-a.vn").status == "ACTIVE"
+    registry.set_domain(A, "", "test")
+    assert registry.domain_job("tms2.khachhang-a.vn").present is False

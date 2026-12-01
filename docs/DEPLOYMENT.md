@@ -77,14 +77,17 @@ Database đang chạy được đăng ký thành công ty đầu tiên – khôn
 4. Người dùng vào `https://<tên miền>/` → nhập MST → đăng nhập. App tài xế bản mới có ô **Mã số thuế công ty**; app cũ
    (không có ô này) vẫn chạy vào công ty `LEGACY_TENANT_TAX_CODE`. Đường dẫn `/admin` cũ tự chuyển sang `/t/<MST>/admin`.
 
-**Tên miền riêng cho từng khách hàng:** trong console (trang công ty hoặc lúc thêm công ty) điền *Tên miền riêng*,
-ví dụ `tms.congtya.vn`. Khách trỏ bản ghi A của tên miền về IP công khai máy chủ, sau đó trên máy chủ:
-`sudo /opt/dapms/deploy/scripts/add-domain.sh tms.congtya.vn [email]` – script tạo file nginx riêng
-`/etc/nginx/sites-available/dapms-<tên miền>.conf` trỏ về `127.0.0.1:8010` (đổi bằng `DAPMS_UPSTREAM`), kiểm tra
-`nginx -t` trước khi reload (lỗi thì tự gỡ), cấp SSL Let's Encrypt bằng certbot (tự gia hạn). Khách vào
-`https://tms.congtya.vn/admin` – không cần MST trên đường dẫn; `/t/<MST>/admin` trên tên miền chung tự chuyển sang
-tên miền riêng; API `/t/<MST>/api/v1` vẫn chạy cho app tài xế. Gỡ: `sudo add-domain.sh --remove tms.congtya.vn`.
-Đặt `SERVER_NAME=<tên miền chung>` trong `.env` để console hiện đúng link.
+**Tên miền riêng cho từng khách hàng (tự động):**
+- Cài một lần trên máy chủ: `sudo /opt/dapms/deploy/scripts/install-domain-agent.sh` (systemd timer
+  `dapms-domain-agent` chạy mỗi phút; cài certbot nếu thiếu). Tùy chọn trong `.env`: `CERTBOT_EMAIL`,
+  `DAPMS_UPSTREAM` (mặc định `127.0.0.1:8010`), `SERVER_NAME=<tên miền chung>`.
+- Từ đó chỉ cần điền *Tên miền riêng* trong console và trỏ bản ghi A của tên miền về IP công khai máy chủ. Agent hỏi
+  console (qua cổng console nội bộ, khóa suy ra từ `SECRET_KEY`), gọi `add-domain.sh`: tạo file nginx riêng
+  `/etc/nginx/sites-available/dapms-<tên miền>.conf` → `nginx -t` (lỗi thì tự gỡ) → reload → certbot SSL. DNS chưa
+  đúng thì thử lại mỗi 2 phút; lỗi SSL thử lại sau 15 phút trở lên. Trạng thái hiện trên console. Bỏ / đổi tên miền
+  trong console thì agent tự gỡ cấu hình cũ.
+- Mọi công ty dùng chung cổng `127.0.0.1:8010`; ứng dụng phân luồng theo tên miền (Host) hoặc tiền tố `/t/<MST>`.
+- Nhật ký agent: `journalctl -u dapms-domain-agent -n 50`. Chạy tay: `sudo add-domain.sh <tên miền>` / `--remove`.
 
 Lệnh tay: `docker compose exec api flask --app wsgi:console_app tenants list|create|init|run-alerts`,
 `... console-create-user --username X`. Quên mật khẩu admin của công ty (chế độ một công ty): `docker compose exec api flask --app wsgi set-password --username admin`. Backup (`scripts/backup.sh`) tự sao lưu DB console và DB từng công ty.

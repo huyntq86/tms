@@ -23,7 +23,7 @@ from sqlalchemy import select, text
 
 from ..common.security import hash_password, validate_password_strength, verify_password
 from . import registry, store
-from .store import ConsoleAudit, ConsoleUser, Tenant, TenantStatus, utcnow
+from .store import ConsoleAudit, ConsoleUser, DomainJob, DomainStatus, Tenant, TenantStatus, utcnow
 
 HERE = os.path.dirname(__file__)
 
@@ -52,6 +52,12 @@ def ip_allowed(ip: str | None, nets) -> bool:
     if getattr(addr, "ipv4_mapped", None):
         addr = addr.ipv4_mapped
     return any(addr in n for n in nets)
+
+
+def agent_token() -> str:
+    """Khóa của domain-agent: CONSOLE_AGENT_TOKEN hoặc suy ra từ SECRET_KEY (agent trên máy chủ đọc cùng file .env)."""
+    return os.getenv("CONSOLE_AGENT_TOKEN") or registry._derive(
+        os.getenv("SECRET_KEY", "dev-secret-change-me-0123456789abcdef"), "domain-agent")
 
 
 def create_console_app(overrides: dict | None = None, console_enabled: bool = True,
@@ -146,6 +152,48 @@ def _routes(app: Flask):
         elif app.config["CONSOLE_ONLY"] and path not in ("/health", "/ready"):
             return redirect("/console")
         return None
+
+    # ---------- API cho domain-agent chạy trên máy chủ (cấu hình nginx + SSL cho tên miền riêng)
+    def _agent_ok():
+        tok = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+        return bool(tok) and secrets.compare_digest(tok, agent_token())
+
+    @app.get("/console/agent/jobs")
+    def agent_jobs():
+        if not _agent_ok():
+            abort(404)
+        now = utcnow()
+        with store.session() as s:
+            jobs = [j for j in s.scalars(select(DomainJob).order_by(DomainJob.id))
+                    if j.status != DomainStatus.ACTIVE and (j.next_try_at is None or j.next_try_at <= now)]
+            return jsonify({"jobs": [{"id": j.id, "domain": j.domain, "action": "add" if j.present else "remove",
+                                      "tenant": j.tenant_code, "attempts": j.attempts} for j in jobs],
+                            "email": os.getenv("CERTBOT_EMAIL", "")})
+
+    @app.post("/console/agent/jobs/<int:job_id>")
+    def agent_report(job_id):
+        if not _agent_ok():
+            abort(404)
+        b = request.get_json(silent=True) or {}
+        result, note = b.get("result"), (b.get("note") or "")[-1500:]
+        with store.session() as s:
+            j = s.get(DomainJob, job_id)
+            if not j:
+                return jsonify({"ok": False}), 404
+            j.attempts += 1
+            j.note = note or None
+            if result == "removed":
+                s.delete(j)
+            elif result == "ok":
+                j.status, j.next_try_at = DomainStatus.ACTIVE, None
+            elif result == "wait_dns":
+                j.status, j.next_try_at = DomainStatus.WAIT_DNS, utcnow() + timedelta(minutes=2 if j.attempts < 30 else 15)
+            else:
+                j.status = DomainStatus.ERROR if j.present else DomainStatus.REMOVING
+                j.next_try_at = utcnow() + timedelta(minutes=min(15 * j.attempts, 120))
+            s.commit()
+        store.audit("domain-agent", f"domain.{result}", b.get("tenant"), domain=b.get("domain"), note=note[-200:])
+        return jsonify({"ok": True})
 
     @app.context_processor
     def _ctx():
@@ -251,7 +299,9 @@ def _routes(app: Flask):
             if q and q.lower() not in f"{t.tax_code} {t.name} {t.short_name or ''}".lower():
                 continue
             rows.append((t, registry.stats(t) if request.args.get("stats", "1") == "1" else {}))
-        return render_template("console/home.html", rows=rows, q=q)
+        with store.session() as s:
+            jobs = {j.domain: j for j in s.scalars(select(DomainJob))}
+        return render_template("console/home.html", rows=rows, q=q, jobs=jobs, DS=DomainStatus)
 
     @app.route("/console/tenants/new", methods=["GET", "POST"])
     @login_required
@@ -332,6 +382,13 @@ def _routes(app: Flask):
                     session["new_pw"] = {"code": code, "username": request.form.get("admin_username") or "admin",
                                          "password": pw}
                     flash("Đã khởi tạo lại", "success")
+                elif act == "retry_domain":
+                    with store.session() as s:
+                        j = s.scalar(select(DomainJob).where(DomainJob.domain == t.domain))
+                        if j:
+                            j.next_try_at, j.status = None, DomainStatus.PENDING if j.present else j.status
+                            s.commit()
+                    flash("Đã yêu cầu cấu hình lại tên miền, kết quả sau khoảng 1 phút", "success")
                 elif act == "drop":
                     if request.form.get("confirm") != code:
                         raise registry.ProvisionError("Gõ đúng mã số thuế để xác nhận xóa")
@@ -350,6 +407,7 @@ def _routes(app: Flask):
         if newpw and newpw.get("code") != code:
             newpw = None
         return render_template("console/tenant.html", t=t, st=registry.stats(t), logs=logs, newpw=newpw,
+                               job=registry.domain_job(t.domain), DS=DomainStatus,
                                db_url=registry.tenant_db_url(t).split("@")[-1],
                                upload_dir=registry.tenant_upload_dir(t))
 

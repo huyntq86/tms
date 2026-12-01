@@ -281,8 +281,37 @@ def set_domain(code: str, raw: str | None, actor: str | None = None) -> Tenant:
     store.invalidate(code)
     drop_cached(code)
     if before != domain:
+        _queue_domain(before, domain, code)
         store.audit(actor, "tenant.domain", code, before=before, after=domain)
     return t
+
+
+def _queue_domain(old: str | None, new: str | None, code: str):
+    """Ghi việc cho domain-agent trên máy chủ: thêm tên miền mới, gỡ tên miền cũ."""
+    from .store import DomainJob, DomainStatus
+
+    with store.session() as s:
+        if old:
+            j = s.scalar(select(DomainJob).where(DomainJob.domain == old))
+            if j:
+                j.present, j.status, j.attempts, j.next_try_at, j.note = False, DomainStatus.REMOVING, 0, None, None
+        if new:
+            j = s.scalar(select(DomainJob).where(DomainJob.domain == new))
+            if j is None:
+                j = DomainJob(domain=new)
+                s.add(j)
+            j.tenant_code, j.present, j.status, j.attempts, j.next_try_at, j.note = \
+                code, True, DomainStatus.PENDING, 0, None, None
+        s.commit()
+
+
+def domain_job(domain: str | None):
+    if not domain:
+        return None
+    from .store import DomainJob
+
+    with store.session() as s:
+        return s.scalar(select(DomainJob).where(DomainJob.domain == domain))
 
 
 def set_status(code: str, status: str, actor: str | None = None) -> Tenant:
