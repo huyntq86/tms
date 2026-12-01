@@ -7,6 +7,7 @@ import '../v2/notifications_screen.dart';
 import 'approvals.dart';
 import 'dispatch.dart';
 import 'me.dart';
+import 'menu.dart';
 import 'tasks.dart';
 
 /// Giao diện cho quản trị, điều độ, trưởng ca, quản lý, kế toán, thủ quỹ, nhân sự...: các tab hiện theo quyền.
@@ -55,6 +56,7 @@ class _StaffHomeState extends State<StaffHome> {
           const _Tab('Điều độ', Icons.local_shipping_outlined, 'Bảng điều độ', DispatchTab()),
         if (s.canAny(approvalPerms)) const _Tab('Duyệt', Icons.fact_check_outlined, 'Chờ duyệt', ApprovalsTab()),
         const _Tab('Công việc', Icons.task_alt, 'Công việc & kế hoạch', TasksTab()),
+        const _Tab('Chức năng', Icons.apps, 'Tất cả chức năng', MenuTab()),
         const _Tab('Tôi', Icons.person_outline, 'Tài khoản', MeTab()),
       ];
 

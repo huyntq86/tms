@@ -1,7 +1,7 @@
 name: dapms_driver
 description: TMS - Ứng dụng tài xế container (điều độ, ca, chấm công, chi phí).
 publish_to: "none"
-version: 0.4.0+7
+version: 0.5.0+8
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -16,6 +16,8 @@ dependencies:
   uuid: ^4.4.0
   geolocator: ^13.0.1
   image_picker: ^1.1.2
+  webview_flutter: ^4.10.0
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:

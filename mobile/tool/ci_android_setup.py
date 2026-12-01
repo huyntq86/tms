@@ -24,6 +24,13 @@ def manifest():
     add = "".join(f'    <uses-permission android:name="android.permission.{p}"/>\n'
                   for p in perms if f"android.permission.{p}\"" not in s)
     s = s.replace("<application", add + "    <application", 1)
+    # Android 11+: khai báo để mở trang web bằng trình duyệt (tải file Excel, gửi tệp)
+    if "android.intent.action.VIEW" not in s or 'android:scheme="https"' not in s:
+        s = s.replace("</manifest>", '    <queries>\n        <intent>\n'
+                      '            <action android:name="android.intent.action.VIEW"/>\n'
+                      '            <data android:scheme="https"/>\n        </intent>\n        <intent>\n'
+                      '            <action android:name="android.intent.action.VIEW"/>\n'
+                      '            <data android:scheme="http"/>\n        </intent>\n    </queries>\n</manifest>', 1)
     m.write_text(s)
     print("Manifest: label", APP_LABEL, "| quyền:", ", ".join(perms))
 

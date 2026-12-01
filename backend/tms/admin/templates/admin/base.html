@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('admin.static', filename='admin.css') }}">
   {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{{ 'app' if session.get('app') }}">
 <div class="shell">
   <aside class="side">
     <div class="brand"><span class="mark">D</span> DAPMS</div>

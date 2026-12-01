@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/session.dart';
 import '../../widgets/common.dart';
 import 'common.dart';
+import 'web_page.dart';
 
 /// Thông tin tài khoản, công ty, phiếu lương của tôi, đăng xuất.
 class MeTab extends StatelessWidget {
@@ -38,13 +39,27 @@ class MeTab extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.open_in_browser),
-              title: const Text('Trang quản trị web (đầy đủ chức năng)'),
-              subtitle: Text(web),
-              trailing: const Icon(Icons.copy, size: 18),
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: web));
-                showOk(context, 'Đã chép địa chỉ, dán vào trình duyệt để mở');
-              },
+              title: const Text('Trang quản trị web'),
+              subtitle: Text('Mở bằng trình duyệt, đã đăng nhập sẵn\n$web'),
+              isThreeLine: true,
+              trailing: IconButton(
+                tooltip: 'Chép địa chỉ',
+                icon: const Icon(Icons.copy, size: 18),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: web));
+                  showOk(context, 'Đã chép địa chỉ');
+                },
+              ),
+              onTap: () => openInBrowser(context, '/admin'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.password),
+              title: const Text('Đổi mật khẩu'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const WebPageScreen(title: 'Đổi mật khẩu', path: '/admin/account/password'))),
             ),
           ),
           const SizedBox(height: 8),

@@ -44,13 +44,36 @@ def res_list(name):
     return jsonify(paginate(stmt, lambda o: resources.to_dict(r, o), max_limit=500))
 
 
+@bp.get("/res")
+@api_auth()
+def res_index():
+    """Các danh mục người dùng được xem (giống trang "Danh mục vận hành & giá" trên web)."""
+    from ...common.rbac import has_perm
+
+    user = current_user()
+    return jsonify({"items": [{"name": r.name, "label": r.label, "can_edit": has_perm(user, r.edit_perm)}
+                              for r in resources.RESOURCES.values() if has_perm(user, r.view_perm)]})
+
+
 @bp.get("/res/<name>/meta")
 @api_auth()
 def res_meta(name):
+    from ...common.rbac import has_perm
+
     r = resources.get_resource(name)
-    return jsonify({"name": r.name, "label": r.label, "deletable": r.deletable, "fields": [
-        {"name": f.name, "label": f.label, "kind": f.kind, "required": f.required, "choices": f.choices,
-         "immutable": f.immutable} for f in r.fields]})
+    user = current_user()
+    resources.list_stmt(r, user)  # kiểm tra quyền xem
+    fields = []
+    for f in r.fields:
+        d = {"name": f.name, "label": f.label, "kind": f.kind, "required": f.required, "choices": f.choices,
+             "immutable": f.immutable, "list": f.list,
+             "default": f.default if isinstance(f.default, (str, int, float, bool)) or f.default is None
+             else str(f.default)}
+        if f.kind == "fk":
+            d["options"] = [{"id": i, "label": lbl} for i, lbl in resources.options(r, f)]
+        fields.append(d)
+    return jsonify({"name": r.name, "label": r.label, "deletable": r.deletable, "can_edit": has_perm(user, r.edit_perm),
+                    "searchable": bool(r.search), "filters": list(r.filters), "fields": fields})
 
 
 @bp.post("/res/<name>")

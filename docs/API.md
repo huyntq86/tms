@@ -174,3 +174,15 @@ Thay đổi v0.3 ở luồng cũ: nhận lệnh cần đang trong ca (`NO_OPEN_S
 - Gọi `/api/v1/...` không tiền tố: vào công ty `LEGACY_TENANT_TAX_CODE` (tương thích app cũ); không cấu hình thì 404.
 - Công ty tạm khóa: mọi request trả 403 `TENANT_403`; MST chưa đăng ký: 404 `TENANT_404`.
 - URL ảnh chứng từ (`url` trong attachment) đã gồm tiền tố công ty.
+
+## App di động: menu và trang web trong app (0.5)
+
+| Phương thức | Đường dẫn | Ghi chú |
+|---|---|---|
+| GET | `/api/v1/me/menu` | Menu trang quản trị web theo quyền: `[{key, label, section, path}]`. Tài xế: rỗng |
+| POST | `/api/v1/auth/web-ticket` | `{next, browser}` → `{url}`: vé dùng chung phiên app, sống 60 giây; mở `url` để vào trang web đã đăng nhập |
+| GET | `/admin/sso?t=…&next=…` | Đổi vé lấy phiên web. Không có `browser=1` thì ẩn thanh menu bên (chế độ trong app) |
+| GET | `/api/v1/res` | Danh mục khai báo được xem, kèm `can_edit` |
+| GET | `/api/v1/res/<tên>/meta` | Thêm `options` cho trường liên kết, `list`, `default`, `can_edit`, `searchable` |
+
+Đăng xuất trên app thu hồi phiên, trang web mở trong app cũng hết hiệu lực theo.

@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from flask import Response, flash, g, redirect, render_template, request, session, url_for
+from flask import Response, abort, flash, g, redirect, render_template, request, session, url_for
 from sqlalchemy import func, select
 
 from ..common.audit import audit
@@ -88,6 +88,37 @@ def login():
             db.session.rollback()
             flash(exc.message, "error")
     return render_template("admin/login.html")
+
+
+@bp.get("/sso")
+def sso():
+    """Mở trang web từ app di động: đổi vé 60 giây lấy phiên web dùng chung phiên của app."""
+    from itsdangerous import BadSignature, SignatureExpired
+
+    from ..api.v1.app_menu import TICKET_MAX_AGE, ticket_serializer
+
+    try:
+        data = ticket_serializer().loads(request.args.get("t", ""), max_age=TICKET_MAX_AGE)
+    except SignatureExpired:
+        flash("Liên kết từ ứng dụng đã hết hạn, vui lòng mở lại", "error")
+        return redirect(url_for("admin.login"))
+    except BadSignature:
+        abort(400, "Liên kết không hợp lệ")
+    sess = db.session.scalar(select(AuthSession).where(AuthSession.sid == data["sid"]))
+    user = db.session.get(User, data["uid"])
+    if sess is None or sess.revoked_at is not None or sess.user_id != data["uid"] or user is None \
+            or not user.is_active or user.role == Role.DRIVER:
+        flash("Phiên đăng nhập không còn hiệu lực", "error")
+        return redirect(url_for("admin.login"))
+    session.clear()
+    session.permanent = True
+    session.update(uid=user.id, sid=sess.sid, app=0 if request.args.get("browser") else 1)
+    nxt = request.args.get("next") or ""
+    if not (nxt == request.script_root + "/admin" or nxt.startswith(request.script_root + "/admin/")):
+        nxt = url_for("admin.dashboard")
+    if user.must_change_password:
+        return redirect(url_for("admin.password"))
+    return redirect(nxt)
 
 
 @bp.post("/logout")
