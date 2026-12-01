@@ -6,6 +6,10 @@ on:
       api_base_url:
         description: "Địa chỉ máy chủ (bắt buộc HTTPS hợp lệ)"
         default: "https://tms.hoangthanhphat.vn"
+      release:
+        description: "Tạo GitHub Release v<phiên bản trong pubspec> kèm file APK"
+        type: boolean
+        default: true
   push:
     tags: ["v*"]
 
@@ -56,15 +60,18 @@ jobs:
             mobile/${{ steps.name.outputs.file }}
             mobile/${{ steps.name.outputs.file }}.sha256
       - name: GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release
         uses: softprops/action-gh-release@v2
         with:
-          name: TMS ${{ github.ref_name }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.name.outputs.version) }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          name: TMS v${{ steps.name.outputs.version }}
           files: |
             mobile/${{ steps.name.outputs.file }}
             mobile/${{ steps.name.outputs.file }}.sha256
           body: |
-            **TMS – ứng dụng tài xế** ${{ github.ref_name }} · máy chủ `${{ env.API_BASE_URL }}`
+            **TMS – ứng dụng tài xế** v${{ steps.name.outputs.version }} · máy chủ `${{ env.API_BASE_URL }}`
 
             - Tên ứng dụng **TMS**, icon mới
             - Đăng nhập theo **Mã số thuế công ty** (để trống = công ty gốc)
