@@ -46,7 +46,8 @@ def signing():
         block = (f'    signingConfigs {{\n        create("release") {{\n            storeFile = file("release.jks")\n'
                  f'            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")\n'
                  f'            keyAlias = "{alias}"\n'
-                 f'            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")\n'
+                 f'            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")?.takeIf {{ it.isNotBlank() }}'
+                 f' ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")\n'
                  f'        }}\n    }}\n\n    buildTypes {{')
         s = s.replace("    buildTypes {", block, 1)
         s = s.replace('signingConfig = signingConfigs.getByName("debug")',
