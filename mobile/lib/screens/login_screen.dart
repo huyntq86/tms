@@ -74,8 +74,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (_user.text.trim().isEmpty || _pass.text.isEmpty) {
-      setState(() => _error = 'Nhập tên đăng nhập và mật khẩu');
+    if (_mst.text.trim().isEmpty || _user.text.trim().isEmpty || _pass.text.isEmpty) {
+      setState(() => _error = 'Nhập mã số thuế công ty, tên đăng nhập và mật khẩu');
       return;
     }
     setState(() {
@@ -117,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text('TMS', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
-                  Text('Tài xế container · điều độ, ca, chấm công',
+                  Text('Điều độ · tài xế · tiền · nhân sự',
                       textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
                   const SizedBox(height: 28),
                   if (s.notice != null && _error == null)
@@ -129,7 +129,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _mst,
                     decoration: const InputDecoration(
                         labelText: 'Mã số thuế công ty',
-                        helperText: 'Hỏi điều độ / kế toán nếu chưa biết',
+                        helperText: 'Bắt buộc – tài khoản chỉ đăng nhập được vào đúng công ty của mình',
                         prefixIcon: Icon(Icons.business)),
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.next,

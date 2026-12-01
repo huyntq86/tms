@@ -4,6 +4,7 @@ import 'core/api_client.dart';
 import 'core/session.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/staff/staff_home.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,7 +47,7 @@ class _Gate extends StatelessWidget {
       case SessionState.signedOut:
         return const LoginScreen();
       case SessionState.signedIn:
-        return const HomeScreen();
+        return s.isDriver ? const HomeScreen() : const StaffHome();
     }
   }
 }

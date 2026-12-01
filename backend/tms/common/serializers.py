@@ -38,7 +38,30 @@ def user_out(u: User) -> dict:
         "id": u.id, "username": u.username, "full_name": u.full_name, "role": u.role,
         "status": u.status, "must_change_password": u.must_change_password,
         "team_ids": [s.team_id for s in u.scopes],
+        "role_label": _role_label(u.role),
+        "permissions": sorted(ROLE_PERMS_OF(u.role)),
+        "tenant": _tenant(),
     }
+
+
+def _role_label(role: str) -> str:
+    from ..models import Role
+
+    return Role.LABELS.get(role, role)
+
+
+def ROLE_PERMS_OF(role: str) -> set:  # noqa: N802
+    from .rbac import ROLE_PERMS
+
+    return ROLE_PERMS.get(role, set())
+
+
+def _tenant() -> dict | None:
+    from flask import current_app, has_app_context
+
+    if not has_app_context() or not current_app.config.get("TENANT_CODE"):
+        return None
+    return {"tax_code": current_app.config["TENANT_CODE"], "name": current_app.config.get("TENANT_NAME")}
 
 
 def driver_out(x: Driver) -> dict:

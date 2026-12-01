@@ -179,6 +179,11 @@ def _authenticate_bearer() -> User:
         raise Unauthorized("Access token đã hết hạn", code="TOKEN_EXPIRED") from exc
     except jwt.PyJWTError as exc:
         raise Unauthorized("Access token không hợp lệ", code="TOKEN_INVALID") from exc
+    from flask import current_app
+
+    tenant = current_app.config.get("TENANT_CODE")
+    if tenant and claims.get("tid") and claims["tid"] != tenant:
+        raise Unauthorized("Phiên đăng nhập thuộc công ty khác", code="TENANT_MISMATCH")
     sess = db.session.scalar(select(AuthSession).where(AuthSession.sid == claims["sid"]))
     if sess is None or sess.revoked_at is not None:
         raise Unauthorized("Phiên đăng nhập đã bị thu hồi", code="SESSION_REVOKED")

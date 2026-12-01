@@ -6,7 +6,10 @@ import '../../widgets/common.dart';
 import 'trip_detail_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+  const NotificationsScreen({super.key, this.tripPage});
+
+  /// Màn hình mở khi bấm thông báo về chuyến (mặc định: màn chuyến của tài xế).
+  final Widget Function(int tripId)? tripPage;
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -51,7 +54,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     onTap: () {
                       final m = RegExp(r'/trips/(\d+)').firstMatch((n['link'] as String?) ?? '');
                       if (m != null) {
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => TripDetailScreen(tripId: int.parse(m.group(1)!))));
+                        final id = int.parse(m.group(1)!);
+                        Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => widget.tripPage?.call(id) ?? TripDetailScreen(tripId: id)));
                       }
                     },
                   ),

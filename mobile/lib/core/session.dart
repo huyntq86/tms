@@ -44,20 +44,28 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> login(String username, String password, {String? taxCode}) async {
-    if (taxCode != null) await api.selectTenant(taxCode.trim());
+  Future<void> login(String username, String password, {required String taxCode}) async {
+    await api.selectTenant(taxCode.trim());
     final res = await api.login(username.trim(), password);
     user = res['user'] as Map<String, dynamic>?;
-    if (user?['role'] != 'DRIVER') {
-      await api.logout();
-      throw ApiException(403, 'NOT_DRIVER',
-          'Tài khoản này không phải tài xế. App TMS chỉ dành cho tài xế; quản trị, điều độ, kế toán vui lòng dùng trang web ${api.serverBase}/admin');
-    }
     await _loadProfile();
     notice = null;
     state = SessionState.signedIn;
     notifyListeners();
   }
+
+  /// Tài xế dùng giao diện tài xế; các vai trò khác dùng giao diện quản lý theo quyền.
+  bool get isDriver => user?['role'] == 'DRIVER';
+
+  /// Quyền theo vai trò (máy chủ trả về trong /auth/me), vd 'dispatch.manage'.
+  bool can(String perm) => ((user?['permissions'] as List?) ?? const []).contains(perm);
+
+  bool canAny(List<String> perms) => perms.any(can);
+
+  String get roleLabel => (user?['role_label'] ?? user?['role'] ?? '') as String;
+
+  String get companyName =>
+      ((user?['tenant'] as Map<String, dynamic>?)?['name'] as String?) ?? (api.tenantName.isNotEmpty ? api.tenantName : '');
 
   Future<void> logout() async {
     await api.logout();
@@ -69,6 +77,10 @@ class AppSession extends ChangeNotifier {
 
   Future<void> _loadProfile() async {
     user = await api.get('/api/v1/auth/me');
+    if (!isDriver) {
+      driver = null;
+      return;
+    }
     final d = await api.get('/api/v1/drivers/me');
     driver = d['driver'] as Map<String, dynamic>?;
     await loadCatalog();

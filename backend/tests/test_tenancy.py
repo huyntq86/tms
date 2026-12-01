@@ -229,3 +229,17 @@ def test_reset_admin_unlocks(mt):
     assert _login(client, B, "admin", "Admin@123").status_code == 401  # đang bị khóa tạm
     pw = registry.reset_admin_password(B, "ADMIN", "test")
     assert _login(client, B, "admin", pw).status_code == 200
+
+
+def test_login_bound_to_tax_code(mt):
+    client, registry, store = mt
+    ok = client.post(f"/t/{B}/api/v1/auth/login", json={"username": "admin", "password": "Admin@123", "tax_code": B})
+    if ok.status_code != 200:  # mật khẩu B có thể đã đặt lại ở test trước
+        pw = registry.reset_admin_password(B, "admin", "test")
+        ok = client.post(f"/t/{B}/api/v1/auth/login", json={"username": "admin", "password": pw, "tax_code": B})
+    assert ok.status_code == 200
+    me = ok.get_json()["user"]
+    assert me["tenant"]["tax_code"] == B and "user.manage" in me["permissions"] and me["role_label"]
+    # MST khác với công ty của đường dẫn -> từ chối, kể cả đúng mật khẩu
+    r = client.post(f"/t/{B}/api/v1/auth/login", json={"username": "admin", "password": "x", "tax_code": A})
+    assert r.status_code == 401 and r.get_json()["error"]["code"] == "TENANT_MISMATCH"

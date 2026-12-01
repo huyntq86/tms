@@ -99,11 +99,7 @@ class ApiClient {
   Future<void> selectTenant(String rawCode) async {
     final code = rawCode.replaceAll(RegExp(r'[\s.]'), '');
     if (code.isEmpty) {
-      tenantCode = '';
-      tenantName = '';
-      await _storage.delete(key: _kTenant);
-      await _storage.delete(key: _kTenantName);
-      return;
+      throw ApiException(422, 'TENANT_REQUIRED', 'Nhập mã số thuế công ty');
     }
     if (!RegExp(r'^\d{10}(-\d{3})?$').hasMatch(code)) {
       throw ApiException(422, 'TENANT_INVALID', 'Mã số thuế gồm 10 chữ số (chi nhánh: 10 số-3 số)');
@@ -142,11 +138,14 @@ class ApiClient {
   // ---------------- auth ----------------
 
   Future<Map<String, dynamic>> login(String username, String password) async {
+    // Gửi kèm MST: máy chủ từ chối nếu tài khoản không thuộc đúng công ty (không đăng nhập chéo công ty)
     final res = await _send('POST', '/api/v1/auth/login',
-        body: {'username': username, 'password': password}, auth: false, retryNetwork: false);
+        body: {'username': username, 'password': password, if (tenantCode.isNotEmpty) 'tax_code': tenantCode},
+        auth: false, retryNetwork: false);
     await _saveTokens(res);
     return res;
   }
+
 
   /// Khôi phục phiên khi mở app (refresh token lưu trong secure storage - Keychain/Keystore).
   Future<bool> restoreSession() async {

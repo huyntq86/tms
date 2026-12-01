@@ -55,6 +55,8 @@ def create_access_token(user_id: int, role: str, sid: str) -> tuple[str, int]:
         "exp": int((now + ttl).timestamp()),
         "typ": "access",
     }
+    if current_app.config.get("TENANT_CODE"):
+        payload["tid"] = current_app.config["TENANT_CODE"]  # token chỉ hợp lệ trong đúng công ty đã cấp
     token = jwt.encode(payload, current_app.config["JWT_SECRET"], algorithm=current_app.config["JWT_ALGORITHM"])
     return token, int(ttl.total_seconds())
 

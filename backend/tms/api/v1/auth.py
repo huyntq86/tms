@@ -14,6 +14,7 @@ from . import bp
 class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=128)
+    tax_code: str | None = Field(default=None, max_length=20)
 
 
 class RefreshIn(BaseModel):
@@ -28,6 +29,16 @@ class ChangePasswordIn(BaseModel):
 @bp.post("/auth/login")
 def login():
     body = parse_body(LoginIn)
+    # App gửi kèm MST công ty: phải khớp công ty của đường dẫn đang gọi, không cho đăng nhập chéo công ty
+    from flask import current_app
+
+    tenant = current_app.config.get("TENANT_CODE")
+    if body.tax_code is not None and tenant:
+        given = "".join(ch for ch in body.tax_code if ch.isdigit() or ch == "-")
+        if given != tenant:
+            from ...common.errors import Unauthorized
+
+            raise Unauthorized("Tài khoản không thuộc công ty có mã số thuế này", code="TENANT_MISMATCH")
     return jsonify(auth_service.login(body.username, body.password, request.headers.get("User-Agent")))
 
 
