@@ -30,6 +30,7 @@ from ..models import (
 )
 from . import hr_calc, notify_service
 from . import settings_service as cfg
+from .hr_calc import _vn  # noqa: E402
 
 ZERO = Decimal(0)
 ITEM_LABEL = {"BONUS": "Thưởng", "PENALTY": "Phạt", "ADD": "Cộng", "DEDUCT": "Trừ"}
@@ -253,7 +254,7 @@ def create_pay_item(user: User, employee_id: int, period_id: int, kind: str, amo
     db.session.add(it)
     db.session.flush()
     notify_service.notify(notify_service.role_users(Role.CLOSER), "hr.payitem", "Khoản thưởng/phạt nhân viên chờ duyệt",
-                          f"{ITEM_LABEL[kind]} {amount:,.0f}: {reason}", "/admin/hr/pay-items")
+                          f"{ITEM_LABEL[kind]} {_vn(amount)}: {reason}", "/admin/hr/pay-items")
     audit("hr_payitem.create", "hr_pay_item", it.id, after={"kind": kind, "amount": str(amount)})
     db.session.commit()
     return it
@@ -314,8 +315,8 @@ def compute(period: PayrollPeriod, emp: Employee) -> tuple[list[dict], dict, lis
     paid_days = work + paid
     ratio = min(paid_days / std, Decimal(1)) if std else ZERO
     if base:
-        add("BASE", f"Lương {ContractKind.LABELS.get(c.kind, c.kind).lower()} {base:,.0f} x "
-                    f"{paid_days.normalize()}/{std.normalize()} công", base * ratio, paid_days,
+        add("BASE", f"Lương {ContractKind.LABELS.get(c.kind, c.kind).lower()} {_vn(base)} x "
+                    f"{paid_days.normalize()}/{std.normalize()} công", hr_calc._r(base * ratio), paid_days,
             {"work_days": str(work), "paid_leave": str(paid), "unpaid": str(unpaid)})
     else:
         warnings.append("Hợp đồng chưa có lương cơ bản")
@@ -329,7 +330,7 @@ def compute(period: PayrollPeriod, emp: Employee) -> tuple[list[dict], dict, lis
     for al in db.session.scalars(select(EmployeeAllowance).where(
             EmployeeAllowance.employee_id == emp.id, EmployeeAllowance.valid_from <= last,
             or_(EmployeeAllowance.valid_to.is_(None), EmployeeAllowance.valid_to > period.start_date))):
-        amt = Decimal(al.amount) * (ratio if cfg.get("hr.prorate_allowances") else 1)
+        amt = hr_calc._r(Decimal(al.amount) * (ratio if cfg.get("hr.prorate_allowances") else 1))
         add("ALLOWANCE", al.allowance_type.name, amt)
         if not al.allowance_type.taxable:
             exempt += amt
@@ -352,7 +353,7 @@ def compute(period: PayrollPeriod, emp: Employee) -> tuple[list[dict], dict, lis
     ins = hr_calc.insurance(Decimal(c.insurance_salary or 0) or base, unpaid_days=unpaid, enabled=ins_on)
     warnings.extend(ins.warnings)
     for k, v in ins.emp.items():
-        add("INSURANCE", f"{k} người lao động ({ins.salary_bhtn if k == 'BHTN' else ins.salary:,.0f})", -v,
+        add("INSURANCE", f"{k} người lao động ({_vn(ins.salary_bhtn if k == 'BHTN' else ins.salary)})", -v,
             data={"kind": k})
 
     deps = dependant_count(emp, period)
@@ -362,7 +363,7 @@ def compute(period: PayrollPeriod, emp: Employee) -> tuple[list[dict], dict, lis
     if tax.method == "PROGRESSIVE" and cfg.get_decimal("payroll.pit_personal_deduction") == 0:
         warnings.append("Giảm trừ gia cảnh bản thân đang = 0: kiểm tra Cấu hình > Bảo hiểm & thuế")
     if tax.tax:
-        add("TAX", f"Thuế TNCN – {tax.note} (thu nhập tính thuế {tax.taxable:,.0f})", -tax.tax,
+        add("TAX", f"Thuế TNCN – {tax.note} (thu nhập tính thuế {_vn(tax.taxable)})", -tax.tax,
             data={"method": tax.method})
 
     net_raw = sum((ln["amount"] for ln in lines), ZERO)

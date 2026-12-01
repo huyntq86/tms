@@ -37,6 +37,18 @@ Rollback ứng dụng: `git checkout <tag cũ>` rồi `up -d --build`. Migration
 - Reverse proxy phải cho phép upload ≥ 10 MB: `client_max_body_size 12m;` trong server block của DAPMS.
 - Tài khoản mới theo vai trò: Điều độ (DISPATCHER), Trưởng ca (SHIFT_LEAD), Thủ quỹ (CASHIER) – tạo ở Web Admin › Tài khoản.
 
+### Nâng cấp lên v0.3 (Nhân sự, kế hoạch & công việc)
+
+```bash
+cd /opt/dapms && git pull
+cd deploy && docker compose --env-file .env up -d --build   # migrate chạy 0002 -> 0003 rồi api, scheduler khởi động lại
+docker compose --env-file .env logs migrate | tail -3          # thấy "Running upgrade 0002 -> 0003"
+```
+
+Migration 0003 thêm bảng nhân sự / công việc, cột `payrolls.employer_insurance` và tự tạo hồ sơ nhân sự cho mọi tài xế đã có.
+Sau khi nâng cấp: tạo tài khoản vai trò **Nhân sự (HR)**; kế toán kiểm tra *Cấu hình > Bảo hiểm & thuế* (nếu trước đây đã lưu
+giảm trừ gia cảnh = 0 hoặc biểu thuế trống thì nhập lại: 15.500.000 / 6.200.000 và biểu 5 bậc); khai lương tối thiểu vùng đúng nơi đăng ký đóng BH.
+
 ## Backup / restore (RPO 24h, RTO 4h đề xuất)
 
 ```cron

@@ -217,8 +217,9 @@ def hr_driver_payslip(payroll_id):
 def hr_insurance():
     p, periods = _pick_period()
     rows = hr_service.insurance_report(p.id) if p else []
-    keys_e = sorted({k for r in rows for k in r["emp"]})
-    keys_c = sorted({k for r in rows for k in r["co"]})
+    order = ["BHXH", "BHYT", "BHTN", "TNLĐ", "KPCĐ", "CĐ", "BH"]
+    keys_e = sorted({k for r in rows for k in r["emp"]}, key=lambda k: order.index(k) if k in order else 99)
+    keys_c = sorted({k for r in rows for k in r["co"]}, key=lambda k: order.index(k) if k in order else 99)
     tot_e = sum((r["emp_total"] for r in rows), Decimal(0))
     tot_c = sum((r["co_total"] for r in rows), Decimal(0))
     if p and request.args.get("export") == "xlsx":

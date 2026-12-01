@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import badge %}
+{% from "admin/_macros.html" import badge with context %}
 {% block title %}{{ e.full_name }}{% endblock %}
 {% block content %}
 <div class="head"><div><h1>{{ e.full_name }} <small class="muted">{{ e.code }}</small></h1>

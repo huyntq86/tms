@@ -12,6 +12,11 @@ ZERO = Decimal(0)
 Q0 = Decimal(1)
 
 
+def _vn(v) -> str:
+    """Định dạng tiền kiểu Việt Nam: 1.234.567."""
+    return f"{Decimal(v or 0):,.0f}".replace(",", ".")
+
+
 def _r(v: Decimal) -> Decimal:
     return Decimal(v).quantize(Q0, rounding=ROUND_HALF_UP)
 
@@ -53,7 +58,7 @@ def insurance(declared: Decimal, *, unpaid_days: Decimal = ZERO, enabled: bool =
     cap_bhtn = region * mult
     base = declared
     if region and base < region:
-        out.warnings.append(f"Lương đóng BH {declared:,.0f} thấp hơn lương tối thiểu vùng {region:,.0f}: "
+        out.warnings.append(f"Lương đóng BH {_vn(declared)} thấp hơn lương tối thiểu vùng {_vn(region)}: "
                             "tạm tính theo lương vùng")
         base = region
     out.salary = min(base, cap) if cap else base
@@ -112,7 +117,7 @@ def pit(*, income: Decimal, exempt: Decimal, insurance_deduct: Decimal, dependan
         cfg.get_decimal("payroll.pit_dependant_deduction") * int(dependants or 0)
     taxable = max(assessable - Decimal(insurance_deduct) - ded, ZERO)
     return Pit("PROGRESSIVE", taxable, pit_progressive(taxable), ded,
-               f"Giảm trừ gia cảnh {ded:,.0f} ({int(dependants or 0)} NPT)")
+               f"Giảm trừ gia cảnh {_vn(ded)} ({int(dependants or 0)} NPT)")
 
 
 def ot_pay(hourly: Decimal, normal: Decimal, weekend: Decimal, holiday: Decimal) -> tuple[Decimal, Decimal, list]:

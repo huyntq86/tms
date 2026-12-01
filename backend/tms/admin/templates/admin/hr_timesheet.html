@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import csrf %}
+{% from "admin/_macros.html" import csrf with context %}
 {% block title %}Bảng công nhân viên{% endblock %}
 {% block content %}
 <div class="head"><div><h1>Bảng công nhân viên</h1><p class="sub">Nhân viên văn phòng (tài xế tính công từ ca check-in). Để trống = chưa nhập. Giờ làm thêm tính theo % trong Cấu hình &gt; Nhân sự.</p></div>{% include "admin/_period_pick.html" %}</div>

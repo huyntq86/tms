@@ -146,3 +146,21 @@ allowance-types, trip-rates, surcharge-rules, salary-profiles, driver-allowances
 | GET | `/payrolls/{id}/lines` | | Dòng phiếu lương v0.2 |
 | GET | `/payroll-periods/{id}/bank-file` | REPORT_EXPORT | File chuyển khoản (kỳ đã chốt) |
 | GET | `/reports/customer-cost?customer_id=` · `/reports/trip-margin` · `/reports/driver-performance` · `/reports/ledger` | REPORT_VIEW | |
+
+## v0.3 – Nhân sự, công việc, kế hoạch
+
+| Method | Path | Quyền | Ghi chú |
+| --- | --- | --- | --- |
+| GET | `/hr/employees?status=&q=` | HR_VIEW | Hồ sơ nhân sự (gồm cả tài xế – mỗi tài xế tự có 1 hồ sơ) |
+| PUT | `/hr/timesheets/{period_id}/{employee_id}` | HR_MANAGE | `{work_days, paid_leave_days, unpaid_leave_days, ot_normal_hours, ot_weekend_hours, ot_holiday_hours, note}` |
+| POST | `/hr/pay-items` · `/hr/pay-items/{id}/approve|reject` | HR_PAYROLL / người chốt hoặc kế toán khác | Thưởng / phạt nhân viên, không tự duyệt |
+| POST | `/hr/payroll/{period_id}/calculate` | HR_PAYROLL | Tạo lần tính mới, bản cũ thôi hiệu lực; kỳ đã chốt → 409 |
+| GET | `/hr/payroll/{period_id}` | HR_PAYROLL / HR_VIEW | Danh sách phiếu lương hiện hành |
+| GET | `/hr/payslips/{id}` | HR hoặc chính chủ | Có `lines` (BASE, OT, ALLOWANCE, ITEM, INSURANCE, TAX, ROUND, EMPLOYER) |
+| GET | `/hr/reports/insurance/{period_id}` | HR_PAYROLL / HR_VIEW | BH phần NLĐ + công ty, gồm tài xế |
+| GET | `/me/payslips-all` | mọi người dùng | Phiếu lương nhân viên + phiếu lương tài xế của chính mình |
+| GET/POST | `/tasks?scope=mine|created|all&status=active|DONE` | mọi người dùng (`all` cần TASK_MANAGE) | `{title, due_at, start_at, remind_minutes, repeat: NONE|DAILY|WEEKLY|MONTHLY, priority, category, assignee_id}` |
+| PATCH | `/tasks/{id}` · POST `/tasks/{id}/status` | người giao / TASK_MANAGE; người phụ trách đổi trạng thái | `status`: IN_PROGRESS / DONE / CANCELLED |
+| GET | `/plan?days=` | mọi người dùng | Các mốc trong X ngày tới theo quyền (chuyến, cắt máng, lưu bãi, giấy tờ, HĐ, thử việc, kỳ lương, việc) |
+
+Thay đổi v0.3 ở luồng cũ: nhận lệnh cần đang trong ca (`NO_OPEN_SHIFT`, tắt bằng `dispatch.require_shift_to_accept`); giao lệnh chặn xe/romooc đang dùng ở ca khác, giới hạn `dispatch.max_active_trips`; điều độ báo mốc thay tài xế phải ghi lý do; check-out tự trả các lệnh chưa chạy về `PLANNED`; `POST /shifts/{id}/force-close` nhận thêm `at` (mặc định = hoạt động cuối của tài xế).

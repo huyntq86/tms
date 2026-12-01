@@ -153,16 +153,22 @@ def test_hr_alerts_contract_and_dedup(api, app):
         assert db.session.scalar(select(Notification).where(Notification.kind == "hr.contract_expiry"))
 
 
-def test_web_pages_render(client, seeded):
+def test_web_pages_render(client, api):
     import re
 
+    _period(api)
+    api.post("nhansu", f"/api/v1/hr/payroll/{_period(api)}/calculate")
+
     for user in ("nhansu", "ketoan"):
-        client.get("/admin/logout")
+        with client.session_transaction() as sess:
+            sess.clear()
         page = client.get("/admin/login").get_data(as_text=True)
         token = re.search(r'name="_csrf" value="([^"]+)"', page).group(1)
         client.post("/admin/login", data={"_csrf": token, "username": user, "password": "Demo@123"})
         for url in ("/admin/plan", "/admin/tasks", "/admin/me/payslips", "/admin/hr", "/admin/hr/timesheet",
                     "/admin/hr/payroll", "/admin/hr/insurance", "/admin/hr/pit", "/admin/hr/pay-items",
-                    "/admin/r/employees", "/admin/hr/employees/1", "/admin/r/employee-contracts"):
+                    "/admin/r/employees", "/admin/hr/employees/1", "/admin/r/employee-contracts",
+                    "/admin/hr/payslips/1", "/admin/hr/payroll?export=xlsx", "/admin/hr/insurance?export=xlsx",
+                    "/admin/r/employee-contracts?employee_id=1"):
             r = client.get(url)
             assert r.status_code == 200, (user, url, r.status_code)

@@ -32,6 +32,7 @@ from ..models import (
     TripStatus,
 )
 from . import settings_service as cfg
+from .hr_calc import _vn  # noqa: E402
 
 ZERO = Decimal(0)
 Q2 = Decimal("0.01")
@@ -109,7 +110,7 @@ def compute(period: PayrollPeriod, driver: Driver) -> tuple[list[dict], dict, li
         ratio = Decimal(worked) / std
         if cfg.get("payroll.cap_base_at_standard"):
             ratio = min(ratio, Decimal(1))
-        add("BASE", f"Lương cơ bản {prof.base_salary:,.0f} x {worked}/{std.normalize()} công",
+        add("BASE", f"Lương cơ bản {_vn(prof.base_salary)} x {worked}/{std.normalize()} công",
             Decimal(prof.base_salary) * ratio, worked, "SALARY_PROFILE", prof.id,
             {"shift_days": len(days), "leave_days": len(leave_days)})
     elif not prof:
@@ -160,7 +161,7 @@ def compute(period: PayrollPeriod, driver: Driver) -> tuple[list[dict], dict, li
                             enabled=emp.insurance_enabled if emp else True)
     warnings.extend(ins.warnings)
     for k, v in ins.emp.items():
-        add("INSURANCE", f"{k} người lao động ({ins.salary_bhtn if k == 'BHTN' else ins.salary:,.0f})", -v,
+        add("INSURANCE", f"{k} người lao động ({_vn(ins.salary_bhtn if k == 'BHTN' else ins.salary)})", -v,
             data={"kind": k})
     employer_ins = ins.co_total
 
@@ -171,7 +172,7 @@ def compute(period: PayrollPeriod, driver: Driver) -> tuple[list[dict], dict, li
         res = hr_calc.pit(income=gross, exempt=non_taxable, insurance_deduct=ins.emp_insurance_only,
                           dependants=deps, method=method)
         if res.tax:
-            add("TAX", f"Thuế TNCN – {res.note} (thu nhập tính thuế {res.taxable:,.0f})", -res.tax)
+            add("TAX", f"Thuế TNCN – {res.note} (thu nhập tính thuế {_vn(res.taxable)})", -res.tax)
 
     # 7. Ứng lương đã chi
     if cfg.get("payroll.salary_advance_deduct"):
