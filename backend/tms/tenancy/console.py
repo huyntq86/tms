@@ -64,17 +64,20 @@ def create_console_app(overrides: dict | None = None, console_enabled: bool = Tr
     app.config.update(
         SECRET_KEY=registry._derive(secret, "console"),
         SESSION_COOKIE_NAME="dapms_console", SESSION_COOKIE_PATH="/console", SESSION_COOKIE_HTTPONLY=True,
-        SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.getenv("APP_ENV") == "prod",
+        SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE="auto" if os.getenv("APP_ENV") == "prod" else False,
         PERMANENT_SESSION_LIFETIME=timedelta(hours=4), CONSOLE_MAX_FAILED=5,
         CONSOLE_ENABLED=console_enabled, CONSOLE_ONLY=console_only,
         CONSOLE_ALLOWED_NETS=_nets(os.getenv("CONSOLE_ALLOWED_NETS", DEFAULT_NETS)),
     )
     if console_only:
         # Console truy cập bằng http://<IP nội bộ>:<cổng> – không có HTTPS nên cookie không đặt cờ Secure
-        app.config["SESSION_COOKIE_SECURE"] = os.getenv("CONSOLE_COOKIE_SECURE", "0") == "1"
+        app.config["SESSION_COOKIE_SECURE"] = True if os.getenv("CONSOLE_COOKIE_SECURE", "0") == "1" else "auto"
     if overrides:
         app.config.update(overrides)
     app.json.ensure_ascii = False
+    from .. import _auto_secure_cookie
+
+    _auto_secure_cookie(app)
     _routes(app)
     _cli(app)
     return app

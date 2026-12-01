@@ -49,7 +49,10 @@ class TestConfig(Config):
 
 
 class ProdConfig(Config):
-    SESSION_COOKIE_SECURE = True
+    # "auto": Secure khi vào bằng HTTPS (qua nginx), không Secure khi vào thẳng http://<IP nội bộ>
+    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "auto")
+    if SESSION_COOKIE_SECURE in ("1", "true", "True"):
+        SESSION_COOKIE_SECURE = True
 
 
 CONFIGS = {"dev": DevConfig, "test": TestConfig, "prod": ProdConfig}

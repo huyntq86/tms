@@ -16,6 +16,7 @@ def create_app(env: str | None = None, overrides: dict | None = None) -> Flask:
     if overrides:
         app.config.update(overrides)
     app.json.ensure_ascii = False
+    _auto_secure_cookie(app)
     if env == "prod":
         from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -67,3 +68,20 @@ def create_app(env: str | None = None, overrides: dict | None = None) -> Flask:
         return redirect(url_for("admin.dashboard"))
 
     return app
+
+
+def _auto_secure_cookie(app: Flask) -> None:
+    """SESSION_COOKIE_SECURE="auto": cookie phiên chỉ đặt cờ Secure khi trình duyệt vào bằng HTTPS.
+
+    Vào bằng http://<IP nội bộ> thì trình duyệt mới lưu được cookie (nếu không sẽ lỗi CSRF khi đăng nhập)."""
+    from flask import request
+    from flask.sessions import SecureCookieSessionInterface
+
+    class AutoSecure(SecureCookieSessionInterface):
+        def get_cookie_secure(self, app_):
+            v = app_.config.get("SESSION_COOKIE_SECURE")
+            if v == "auto":
+                return request.is_secure
+            return bool(v)
+
+    app.session_interface = AutoSecure()
