@@ -9,7 +9,7 @@
   <form class="card" method="post">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <h1>DAPMS</h1>
-    {% if TENANT_CODE %}<p class="sub"><strong>{{ TENANT_NAME }}</strong><br>MST {{ TENANT_CODE }} · <a href="/">Đổi công ty</a></p>
+    {% if TENANT_CODE %}<p class="sub"><strong>{{ TENANT_NAME }}</strong><br>MST {{ TENANT_CODE }}{% if not TENANT_VIA_DOMAIN %} · <a href="/">Đổi công ty</a>{% endif %}</p>
     {% else %}<p class="sub">Hệ thống chấm công & tiền công tài xế container</p>{% endif %}
     {% with msgs = get_flashed_messages(with_categories=true) %}
       {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}

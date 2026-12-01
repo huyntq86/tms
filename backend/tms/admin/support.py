@@ -216,6 +216,7 @@ def register_template_helpers(app_or_bp):
             "unread": _unread(getattr(g, "user", None)),
             "TENANT_CODE": current_app.config.get("TENANT_CODE"),
             "TENANT_NAME": current_app.config.get("TENANT_NAME"),
+            "TENANT_VIA_DOMAIN": current_app.config.get("TENANT_VIA_DOMAIN"),
         }
 
     app_or_bp.add_app_template_filter(vnd, "vnd")

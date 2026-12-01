@@ -149,7 +149,9 @@ def _routes(app: Flask):
 
     @app.context_processor
     def _ctx():
-        return {"csrf_token": _csrf, "TS": TenantStatus, "cuser": getattr(g, "cuser", None)}
+        main = store.normalize_domain(os.getenv("SERVER_NAME", ""))
+        return {"csrf_token": _csrf, "TS": TenantStatus, "cuser": getattr(g, "cuser", None),
+                "main_base": f"https://{main}" if main else ""}
 
     @app.get("/health")
     def health():
@@ -257,6 +259,14 @@ def _routes(app: Flask):
         if request.method == "POST":
             f = request.form
             try:
+                dom = (f.get("domain") or "").strip()
+                if dom:
+                    nd = store.normalize_domain(dom)
+                    if not nd:
+                        raise registry.ProvisionError("Tên miền không hợp lệ (ví dụ đúng: tms.congtya.vn)")
+                    with store.session() as s:
+                        if s.scalar(select(Tenant.id).where(Tenant.domain == nd)):
+                            raise registry.ProvisionError(f"Tên miền {nd} đã gán cho công ty khác")
                 t, pw = registry.provision(
                     f.get("tax_code", ""), f.get("name", ""), admin_username=(f.get("admin_username") or "admin").strip(),
                     admin_password=f.get("admin_password") or None,
@@ -264,6 +274,8 @@ def _routes(app: Flask):
                     short_name=f.get("short_name"), address=f.get("address"), contact_name=f.get("contact_name"),
                     contact_phone=f.get("contact_phone"), contact_email=f.get("contact_email"), note=f.get("note"),
                     max_users=int(f["max_users"]) if (f.get("max_users") or "").isdigit() else None)
+                if dom:
+                    t = registry.set_domain(t.tax_code, dom, g.cuser.username)
             except registry.ProvisionError as exc:
                 flash(str(exc), "error")
                 return render_template("console/new.html", f=f), 422
@@ -294,6 +306,8 @@ def _routes(app: Flask):
                         s.commit()
                     store.invalidate(code)
                     store.audit(actor, "tenant.update", code)
+                    if "domain" in request.form:
+                        registry.set_domain(code, request.form.get("domain"), actor)
                     flash("Đã lưu thông tin công ty", "success")
                 elif act in ("suspend", "activate"):
                     registry.set_status(code, TenantStatus.SUSPENDED if act == "suspend" else TenantStatus.ACTIVE,

@@ -159,3 +159,34 @@ def test_console_private_only(mt):
                            headers={"X-Forwarded-For": "10.0.0.1"}).status_code == 404
     r = client.only.get("/", environ_base={"REMOTE_ADDR": "10.1.2.3"})
     assert r.status_code == 302 and r.headers["Location"].endswith("/console")
+
+
+def test_custom_domain(mt):
+    client, registry, store = mt
+    registry.set_domain(B, "https://TMS.CongTyA.vn/admin", "test")
+    try:
+        assert store.lookup(B)["domain"] == "tms.congtya.vn"
+        with pytest.raises(registry.ProvisionError):
+            registry.set_domain(A, "tms.congtya.vn", "test")
+        with pytest.raises(registry.ProvisionError):
+            registry.set_domain(A, "không hợp lệ", "test")
+        h = {"Host": "tms.congtya.vn"}
+        r = client.get("/admin/login", headers=h)
+        page = r.get_data(as_text=True)
+        assert r.status_code == 200 and "Công ty B" in page and "Đổi công ty" not in page
+        assert 'action' not in page or '/t/' not in page
+        token = re.search(r'name="_csrf" value="([^"]+)"', page).group(1)
+        assert "Path=/;" in r.headers.get("Set-Cookie", "") or "Path=/" in r.headers.get("Set-Cookie", "")
+        r = client.post("/admin/login", headers=h, data={"_csrf": token, "username": "admin", "password": "Admin@123"})
+        assert r.status_code == 302 and r.headers["Location"].startswith("/admin") and "/t/" not in r.headers["Location"]
+        assert client.post("/api/v1/auth/login", headers=h,
+                           json={"username": "admin", "password": "Admin@123"}).status_code == 200
+        # tên miền riêng không mở được console / công ty khác
+        assert client.get("/console/login", headers=h).status_code == 404
+        # đường dẫn cũ trên tên miền chung: web chuyển sang tên miền riêng, API vẫn chạy cho app tài xế
+        r = client.get(f"/t/{B}/admin/login?x=1")
+        assert r.status_code == 302 and r.headers["Location"] == "http://tms.congtya.vn/admin/login?x=1"
+        assert _login(client, B).status_code == 200
+    finally:
+        registry.set_domain(B, "", "test")
+    assert client.get(f"/t/{B}/admin/login").status_code == 200

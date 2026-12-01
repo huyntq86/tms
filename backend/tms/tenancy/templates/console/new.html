@@ -11,6 +11,7 @@
 <label>Người liên hệ<input name="contact_name" value="{{ f.contact_name or '' }}"></label>
 <label>Điện thoại<input name="contact_phone" value="{{ f.contact_phone or '' }}"></label>
 <label>Email<input name="contact_email" type="email" value="{{ f.contact_email or '' }}"></label>
+<label class="wide">Tên miền riêng (tùy chọn)<input name="domain" value="{{ f.domain or '' }}" placeholder="tms.congtya.vn – để trống nếu chưa có"><small class="muted">Sau khi tạo: trỏ DNS tên miền về IP máy chủ rồi chạy script add-domain.sh (xem trang công ty).</small></label>
 <label>Giới hạn tài khoản<input name="max_users" value="{{ f.max_users or '' }}" placeholder="không giới hạn" inputmode="numeric"></label>
 <h2 class="wide">Tài khoản quản trị đầu tiên của công ty</h2>
 <label>Tên đăng nhập<input name="admin_username" value="{{ f.admin_username or 'admin' }}"></label>

@@ -3,14 +3,15 @@
 {% block content %}
 <div class="head"><div><h1>{{ t.name }} <small class="muted mono">{{ t.tax_code }}</small></h1>
 <p class="sub"><a href="{{ url_for('console_home') }}">‹ Công ty</a> · <span class="badge b-{{ t.status }}">{{ TS.LABELS[t.status] }}</span>{% if t.is_legacy %} · <span class="badge">dữ liệu gốc (trước khi tách tenant)</span>{% endif %}</p></div>
-{% if t.status == 'ACTIVE' %}<a class="btn" href="/t/{{ t.tax_code }}/admin/login" target="_blank">Mở trang công ty ↗</a>{% endif %}</div>
+{% if t.status == 'ACTIVE' %}<a class="btn" href="{{ ('https://' ~ t.domain) if t.domain else main_base ~ '/t/' ~ t.tax_code }}/admin/login" target="_blank">Mở trang công ty ↗</a>{% endif %}</div>
 {% if newpw %}<div class="flash success">Tài khoản quản trị: <strong>{{ newpw.username }}</strong> · mật khẩu tạm: <span class="pw mono">{{ newpw.password }}</span><br>Chỉ hiển thị một lần – gửi cho khách hàng qua kênh an toàn. Người dùng phải đổi mật khẩu khi đăng nhập lần đầu.</div>{% endif %}
 {% if t.last_error %}<div class="flash error">Lỗi khởi tạo: {{ t.last_error }}</div>{% endif %}
 <div class="grid g2">
 <div class="card"><h2>Truy cập</h2><table class="kv">
-<tr><th>Web quản trị</th><td class="mono">/t/{{ t.tax_code }}/admin</td></tr>
-<tr><th>API (app tài xế)</th><td class="mono">/t/{{ t.tax_code }}/api/v1</td></tr>
-<tr><th>Đăng nhập</th><td>Trang chủ → nhập MST {{ t.tax_code }} → tài khoản của công ty</td></tr>
+{% if t.domain %}<tr><th>Web quản trị</th><td class="mono"><a href="https://{{ t.domain }}/admin" target="_blank">https://{{ t.domain }}/admin</a></td></tr>
+<tr><th>Tên miền riêng</th><td>Trỏ bản ghi A của <span class="mono">{{ t.domain }}</span> về IP công khai máy chủ, rồi trên máy chủ chạy:<br><span class="mono">sudo /opt/dapms/deploy/scripts/add-domain.sh {{ t.domain }}</span><br><small class="muted">Đường dẫn cũ /t/{{ t.tax_code }}/admin tự chuyển sang tên miền này.</small></td></tr>
+{% else %}<tr><th>Web quản trị</th><td class="mono">{{ main_base or "https://<tên miền chung>" }}/t/{{ t.tax_code }}/admin</td></tr>{% endif %}
+<tr><th>App tài xế</th><td>App TMS, nhập MST <span class="mono">{{ t.tax_code }}</span> (API <span class="mono">/t/{{ t.tax_code }}/api/v1</span>)</td></tr>
 <tr><th>Database</th><td class="mono">{{ t.db_name }}<br><small class="muted">{{ db_url }}</small></td></tr>
 <tr><th>Thư mục ảnh chứng từ</th><td class="mono">{{ upload_dir }}</td></tr>
 <tr><th>Phiên bản dữ liệu</th><td class="mono">{{ st.rev or t.schema_rev or '—' }}</td></tr>
@@ -22,7 +23,8 @@
 <label class="wide">Tên công ty<input name="name" value="{{ t.name }}" required></label><label>Tên viết tắt<input name="short_name" value="{{ t.short_name or '' }}"></label>
 <label class="wide">Địa chỉ<input name="address" value="{{ t.address or '' }}"></label><label>Người liên hệ<input name="contact_name" value="{{ t.contact_name or '' }}"></label>
 <label>Điện thoại<input name="contact_phone" value="{{ t.contact_phone or '' }}"></label><label>Email<input name="contact_email" value="{{ t.contact_email or '' }}"></label>
-<label>Giới hạn tài khoản<input name="max_users" value="{{ t.max_users or '' }}"></label><label class="wide">Ghi chú<textarea name="note" rows="2">{{ t.note or '' }}</textarea></label>
+<label>Giới hạn tài khoản<input name="max_users" value="{{ t.max_users or '' }}"></label>
+<label class="wide">Tên miền riêng<input name="domain" value="{{ t.domain or '' }}" placeholder="tms.congtya.vn – để trống = dùng tên miền chung"></label><label class="wide">Ghi chú<textarea name="note" rows="2">{{ t.note or '' }}</textarea></label>
 <div class="actions"><button class="btn">Lưu</button></div></form>
 </div>
 <div class="card"><h2>Thao tác</h2><div class="actions">

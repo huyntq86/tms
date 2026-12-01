@@ -9,7 +9,7 @@ import threading
 import time
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, Integer, String, Text, create_engine, select
+from sqlalchemy import JSON, DateTime, Integer, String, Text, create_engine, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
@@ -43,6 +43,7 @@ class Tenant(Base):
     db_name: Mapped[str] = mapped_column(String(63), unique=True)
     db_url: Mapped[str | None] = mapped_column(Text)  # trống = máy chủ DB mặc định + db_name
     upload_dir: Mapped[str | None] = mapped_column(String(255))  # trống = UPLOAD_DIR/<MST>
+    domain: Mapped[str | None] = mapped_column(String(253), unique=True)  # tên miền riêng, vd tms.congtya.vn
     status: Mapped[str] = mapped_column(String(14), default=TenantStatus.PROVISIONING)
     is_legacy: Mapped[bool] = mapped_column(default=False)  # dữ liệu cũ trước khi tách tenant
     max_users: Mapped[int | None] = mapped_column(Integer)
@@ -130,6 +131,7 @@ def reset_engine():
         _engine.dispose()
     _engine, _Session = None, None
     _cache.clear()
+    _domain_cache.clear()
 
 
 def maintenance_engine(url: str | None = None):
@@ -140,7 +142,6 @@ def maintenance_engine(url: str | None = None):
 
 def ensure_console_db():
     """Tạo database console nếu chưa có, rồi tạo bảng."""
-    from sqlalchemy import text
 
     url = make_url(console_database_url())
     eng = maintenance_engine(console_database_url())
@@ -152,6 +153,10 @@ def ensure_console_db():
     finally:
         eng.dispose()
     Base.metadata.create_all(engine())
+    # Nâng cấp bảng đã có từ bản trước (create_all không thêm cột mới)
+    with engine().begin() as c:
+        c.execute(text("ALTER TABLE tenants ADD COLUMN IF NOT EXISTS domain VARCHAR(253)"))
+        c.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_tenants_domain ON tenants (domain)"))
 
 
 # ------------------------------------------------------------------ tra cứu tenant (có cache ngắn)
@@ -171,13 +176,41 @@ def lookup(code: str) -> dict | None:
         val = None if t is None else {
             "id": t.id, "tax_code": t.tax_code, "name": t.name, "label": t.label, "status": t.status,
             "db_name": t.db_name, "db_url": t.db_url, "upload_dir": t.upload_dir, "is_legacy": t.is_legacy, "max_users": t.max_users,
+            "domain": t.domain,
             "updated": t.updated_at.isoformat() if t.updated_at else "",
         }
     _cache[code] = (now, val)
     return val
 
 
+_domain_cache: dict[str, tuple[float, str | None]] = {}
+DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+
+def normalize_domain(raw: str | None) -> str | None:
+    """'https://TMS.CongTyA.vn/admin' -> 'tms.congtya.vn'; không hợp lệ -> None."""
+    v = (raw or "").strip().lower()
+    v = re.sub(r"^[a-z]+://", "", v).split("/")[0].split(":")[0].rstrip(".")
+    return v if DOMAIN_RE.match(v) else None
+
+
+def lookup_domain(host: str) -> str | None:
+    """Tên miền -> MST của công ty dùng tên miền đó (cache 15 giây; không có -> None)."""
+    host = (host or "").split(":")[0].strip().lower().rstrip(".")
+    if not host:
+        return None
+    now = time.monotonic()
+    hit = _domain_cache.get(host)
+    if hit and now - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    with session() as s:
+        code = s.scalar(select(Tenant.tax_code).where(Tenant.domain == host))
+    _domain_cache[host] = (now, code)
+    return code
+
+
 def invalidate(code: str | None = None):
+    _domain_cache.clear()
     if code:
         _cache.pop(code, None)
     else:

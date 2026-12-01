@@ -1,5 +1,7 @@
 """WSGI định tuyến theo tenant.
 
+  Host = tên miền riêng của một công ty (khai trong console) -> app của công ty đó, trang ở gốc "/" (/admin, /api/v1)
+
   /t/<MST>/...      -> app của công ty có MST đó (SCRIPT_NAME = /t/<MST>, nên url_for tự sinh đúng đường dẫn)
   /api/v1/... , /admin/...  (không tiền tố) -> công ty mặc định LEGACY_TENANT nếu có (giữ tương thích app cũ)
   còn lại           -> console (cổng đăng nhập chọn công ty, trang quản trị console, tra cứu MST)
@@ -13,6 +15,7 @@ import re
 from . import registry, store
 from .store import TenantStatus
 
+_IP = re.compile(r"^[0-9.]+$|^\[?[0-9a-f:]+\]?$")
 _PREFIX = re.compile(r"^/t/([0-9]{10}(?:-[0-9]{3})?)(/.*)?$")
 
 
@@ -38,9 +41,33 @@ class TenantDispatcher:
 
     def __call__(self, environ, start_response):
         path = environ.get("PATH_INFO", "") or "/"
+        host = (environ.get("HTTP_HOST") or environ.get("SERVER_NAME") or "").split(":")[0].lower()
+        dom_code = None
+        if host and not _IP.match(host) and host not in ("localhost",):
+            try:
+                dom_code = store.lookup_domain(host)
+            except Exception:  # noqa: BLE001 – console DB lỗi: coi như tên miền chung
+                dom_code = None
+        if dom_code:
+            m = _PREFIX.match(path)
+            if m and m.group(1) == dom_code:
+                path = m.group(2) or "/"  # /t/<MST>/... trên tên miền riêng -> bỏ tiền tố
+            return self._tenant(dom_code, path, "", environ, start_response, via_domain=True)
         m = _PREFIX.match(path)
         if m:
             code, rest = m.group(1), m.group(2) or "/"
+            # Công ty đã có tên miền riêng: trang web chuyển sang tên miền đó (API giữ nguyên cho app tài xế)
+            if not rest.startswith("/api/"):
+                try:
+                    info = store.lookup(code)
+                except Exception:  # noqa: BLE001
+                    info = None
+                if info and info.get("domain") and info["status"] == TenantStatus.ACTIVE:
+                    scheme = "https" if os.getenv("APP_ENV") == "prod" else environ.get("wsgi.url_scheme", "http")
+                    qs = environ.get("QUERY_STRING")
+                    loc = f"{scheme}://{info['domain']}{rest}" + (f"?{qs}" if qs else "")
+                    start_response("302 Found", [("Location", loc), ("Content-Length", "0")])
+                    return [b""]
             return self._tenant(code, rest, "/t/" + code, environ, start_response)
         if self.legacy and (path.startswith("/api/v1/") and not path.startswith("/api/v1/tenants")):
             return self._tenant(self.legacy, path, "", environ, start_response)
@@ -52,7 +79,7 @@ class TenantDispatcher:
             return [b""]
         return self.console(environ, start_response)
 
-    def _tenant(self, code, rest, script, environ, start_response):
+    def _tenant(self, code, rest, script, environ, start_response, via_domain=False):
         json_api = rest.startswith("/api/")
         try:
             info = store.lookup(code)
@@ -68,7 +95,7 @@ class TenantDispatcher:
         if info["status"] != TenantStatus.ACTIVE:
             return _page(start_response, "503 Service Unavailable", "Công ty đang khởi tạo",
                          "Dữ liệu công ty chưa sẵn sàng.", json_api)
-        app = registry.get_app(info)
+        app = registry.get_app(info, via_domain)
         environ = dict(environ)
         environ["SCRIPT_NAME"] = environ.get("SCRIPT_NAME", "") + script
         environ["PATH_INFO"] = rest
