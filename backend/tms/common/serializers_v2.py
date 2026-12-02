@@ -158,7 +158,7 @@ def settlement_request_out(r: SettlementRequest, photos: list[Attachment] | None
            "no_invoice_total": money(sum((e.total for e in r.expenses if not e.has_invoice
                                           and e.status != "REJECTED"), 0)),
            "status": r.status, "status_label": ReqStatus.LABELS.get(r.status), "note": r.note,
-           "review_note": r.review_note, "created_at": r.created_at.isoformat() if r.created_at else None,
+           "review_note": r.review_note, "created_at": to_local_iso(r.created_at),
            "settlement_code": r.settlement.code if r.settlement else None,
            "photos": [attachment_out(p) for p in photos or []], "expense_count": len(r.expenses)}
     if with_expenses:

@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 
 from ..common.errors import Forbidden, Unprocessable
 from ..common.rbac import P, data_scope, has_perm
-from ..common.timeutil import BUSINESS_TZ, utcnow
+from ..common.timeutil import BUSINESS_TZ, to_local_iso, utcnow
 from ..extensions import db
 from ..models import (
     Advance,
@@ -72,7 +72,7 @@ def dispatch_dashboard(user: User) -> dict:
     return {"trips_by_status": dict(by_status), "drivers_on_shift": on_shift or 0, "drivers_busy": busy or 0,
             "drivers_free": max((on_shift or 0) - (busy or 0), 0), "shifts_to_review": review or 0,
             "advances_waiting": adv_wait or 0,
-            "cutoff_soon": [{"id": o.id, "ref_no": o.ref_no, "cutoff_cy": o.cutoff_cy.isoformat(),
+            "cutoff_soon": [{"id": o.id, "ref_no": o.ref_no, "cutoff_cy": to_local_iso(o.cutoff_cy),
                              "late": o.cutoff_cy < now} for o in soon]}
 
 

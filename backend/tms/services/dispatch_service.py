@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from ..common.audit import audit
 from ..common.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ..common.rbac import P, current_driver, data_scope, has_perm, require_perm
-from ..common.timeutil import business_date, utcnow
+from ..common.timeutil import BUSINESS_TZ, business_date, utcnow
 from ..extensions import db
 from ..models import (
     Container,
@@ -582,8 +582,8 @@ def _effective_time(client_at: datetime | None) -> tuple[datetime, bool, datetim
     now = utcnow()
     if client_at is None:
         return now, False, None
-    if client_at.tzinfo is None:
-        raise Unprocessable("client_at phải có múi giờ")
+    if client_at.tzinfo is None:  # app gửi giờ máy không kèm múi giờ: coi là giờ Việt Nam
+        client_at = client_at.replace(tzinfo=BUSINESS_TZ)
     if client_at > now + timedelta(minutes=2) or client_at < now - timedelta(hours=24):
         return now, False, client_at
     late = (now - client_at) > timedelta(minutes=int(cfg.get("trip.late_sync_minutes")))

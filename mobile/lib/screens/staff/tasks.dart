@@ -66,7 +66,7 @@ class _TasksTabState extends State<TasksTab> {
     if (ok != true || title.text.trim().isEmpty || !mounted) return;
     final s = AppScope.read(context);
     final done = await runAction(context,
-        () => s.api.post('/api/v1/tasks', body: {'title': title.text.trim(), 'due_at': due.toIso8601String()}), 'Đã thêm việc');
+        () => s.api.post('/api/v1/tasks', body: {'title': title.text.trim(), 'due_at': due.toUtc().toIso8601String()}), 'Đã thêm việc');
     if (done) _key.currentState?.reload();
   }
 

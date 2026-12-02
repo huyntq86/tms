@@ -79,7 +79,7 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
       try {
         await AppScope.read(context).api.post('/api/v1/me/locations', body: {
           'points': [
-            {...fix.toJson(), 'at': DateTime.now().toIso8601String()}
+            {...fix.toJson(), 'at': DateTime.now().toUtc().toIso8601String()}
           ]
         });
       } catch (_) {}

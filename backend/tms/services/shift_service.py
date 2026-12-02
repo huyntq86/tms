@@ -8,7 +8,7 @@ from sqlalchemy import and_, func, or_, select
 from ..common.audit import audit
 from ..common.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ..common.rbac import P, current_driver, data_scope, has_perm, require_perm
-from ..common.timeutil import business_date, utcnow
+from ..common.timeutil import BUSINESS_TZ, business_date, utcnow
 from ..extensions import db
 from ..models import (
     Driver,
@@ -214,7 +214,9 @@ def ping(user: User, points: list[dict]) -> int:
     for p in points[:200]:
         try:
             at = datetime.fromisoformat(p["at"]) if p.get("at") else now
-            if at.tzinfo is None or at > now + timedelta(minutes=2) or at < shift.checkin_at - timedelta(minutes=5):
+            if at.tzinfo is None:  # giờ máy không kèm múi giờ: coi là giờ Việt Nam
+                at = at.replace(tzinfo=BUSINESS_TZ)
+            if at > now + timedelta(minutes=2) or at < shift.checkin_at - timedelta(minutes=5):
                 continue
             db.session.add(LocationPing(driver_id=driver.id, shift_id=shift.id, trip_id=active, at=at,
                                         lat=float(p["lat"]), lng=float(p["lng"]), accuracy_m=p.get("accuracy_m"),

@@ -7,6 +7,7 @@ from ...common.errors import NotFound
 from ...common.http import paginate
 from ...common.rbac import P, api_auth, current_user
 from ...common.serializers import money
+from ...common.timeutil import to_local_iso
 from ...extensions import db
 from ...models import Employee, HrPayslip, Task
 from ...services import hr_service, plan_service
@@ -40,11 +41,11 @@ def payslip_out(ps: HrPayslip, lines: bool = False) -> dict:
 
 def task_out(t: Task) -> dict:
     return {"id": t.id, "title": t.title, "description": t.description, "category": t.category,
-            "priority": t.priority, "status": t.status, "due_at": t.due_at.isoformat(),
-            "start_at": t.start_at.isoformat() if t.start_at else None, "remind_minutes": t.remind_minutes,
+            "priority": t.priority, "status": t.status, "due_at": to_local_iso(t.due_at),
+            "start_at": to_local_iso(t.start_at), "remind_minutes": t.remind_minutes,
             "repeat": t.repeat, "assignee_id": t.assignee_id,
             "assignee_name": t.assignee.full_name if t.assignee else None, "created_by": t.created_by,
-            "done_at": t.done_at.isoformat() if t.done_at else None, "result_note": t.result_note}
+            "done_at": to_local_iso(t.done_at), "result_note": t.result_note}
 
 
 # ------------------------------------------------------------------ nhân sự
