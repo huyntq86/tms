@@ -3,6 +3,7 @@
 Kế toán / Admin chỉnh trên Web Admin (menu Cấu hình), không cần sửa code.
 """
 
+import re
 from decimal import Decimal
 
 from ..common.audit import audit
@@ -123,6 +124,19 @@ SPEC: dict[str, tuple] = {
                               None),
     "advance.max_outstanding": ("0", "decimal", "Tạm ứng", "Dư nợ tạm ứng tối đa / tài xế (0 = không giới hạn)", None),
     "advance.settle_days": (7, "int", "Tạm ứng", "Số ngày phải giải trừ sau khi chi", None),
+    # ---- Giao diện & thông báo hệ thống (trang riêng: Hệ thống → Giao diện & thông báo) ----
+    "brand.name": ("", "str", "Giao diện", "Tên hiển thị trên web / app (trống = tên công ty)", None),
+    "brand.slogan": ("", "str", "Giao diện", "Dòng giới thiệu trên trang đăng nhập", None),
+    "brand.primary": ("#0f5c4c", "color", "Giao diện", "Màu chủ đạo", None),
+    "brand.accent": ("#d97a17", "color", "Giao diện", "Màu nhấn (nút cảnh báo, điểm nhấn)", None),
+    "brand.sidebar": ("dark", "choice", "Giao diện", "Kiểu thanh menu", ["dark", "brand", "light"]),
+    "brand.logo_ver": (0, "int", "Giao diện", "Phiên bản logo (tự tăng khi tải logo mới)", None),
+    "notice.enabled": (False, "bool", "Thông báo hệ thống", "Hiện thanh thông báo", None),
+    "notice.text": ("", "str", "Thông báo hệ thống", "Nội dung thông báo", None),
+    "notice.level": ("info", "choice", "Thông báo hệ thống", "Mức độ", ["info", "success", "warning", "danger"]),
+    "notice.audience": ("all", "choice", "Thông báo hệ thống", "Hiện cho",
+                        ["all", "web", "app", "drivers", "staff"]),
+    "notice.until": ("", "str", "Thông báo hệ thống", "Hiện đến (trống = đến khi tắt)", None),
     # ---- Chi phí (Q28) ----
     "expense.require_photo": (True, "bool", "Chi phí", "Chi phí tài xế báo phải có ảnh", None),
 }
@@ -139,6 +153,13 @@ def _coerce(key: str, value):
             return int(value)
         if kind == "decimal":
             return str(Decimal(str(value)))
+        if kind == "color":
+            v = str(value).strip().lower()
+            if not re.fullmatch(r"#[0-9a-f]{6}", v):
+                raise ValueError
+            return v
+        if kind == "str":
+            return str(value or "").strip()[:500]
         if kind == "choice":
             if value not in SPEC[key][4]:
                 raise ValueError
@@ -185,6 +206,9 @@ def set_value(key: str, value, actor_id: int | None = None):
     row.updated_by = actor_id
     audit("setting.update", "setting", key, before={"value": before}, after={"value": value}, actor_id=actor_id)
     return value
+
+
+UI_GROUPS = ("Giao diện", "Thông báo hệ thống")  # chỉnh ở trang riêng, ẩn khỏi trang Cấu hình chung
 
 
 def all_settings() -> list[dict]:

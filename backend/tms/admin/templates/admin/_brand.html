@@ -1,0 +1,6 @@
+{# Biến màu theo thương hiệu công ty (Hệ thống → Giao diện & thông báo) #}
+<style>:root{ {%- for k, v in BRAND.css.items() %}--{{ k }}:{{ v }};{% endfor -%} }</style>
+{%- macro logo(cls='mark') -%}
+{%- if BRAND.logo_ver %}<img class="{{ cls }} logo" src="{{ url_for('admin.brand_logo', v=BRAND.logo_ver) }}" alt="{{ BRAND.name }}">
+{%- else %}<span class="{{ cls }}">{{ BRAND.initials }}</span>{% endif -%}
+{%- endmacro %}

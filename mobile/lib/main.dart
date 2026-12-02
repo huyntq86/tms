@@ -18,18 +18,30 @@ class DapmsApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const brand = Color(0xFF0F5C4C);
+    // Màu theo công ty (web: Hệ thống → Giao diện & thông báo); đổi màu thì app đổi theo ngay
     return AppScope(
       session: session,
-      child: MaterialApp(
-        title: 'TMS',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: brand, primary: brand, secondary: const Color(0xFFD97A17)),
-          useMaterial3: true,
-          inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-        ),
-        home: const _Gate(),
+      child: ListenableBuilder(
+        listenable: session,
+        builder: (context, _) {
+          final brand = session.brandPrimary;
+          return MaterialApp(
+            title: session.brandName,
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(seedColor: brand, primary: brand, secondary: session.brandAccent),
+              useMaterial3: true,
+              appBarTheme: const AppBarTheme(centerTitle: false),
+              inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
+              cardTheme: CardThemeData(
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12), side: BorderSide(color: brand.withValues(alpha: .12))),
+              ),
+            ),
+            home: const _Gate(),
+          );
+        },
       ),
     );
   }

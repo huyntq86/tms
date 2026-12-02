@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/session.dart';
+import '../../widgets/common.dart';
 import '../v2/notifications_screen.dart';
 import 'approvals.dart';
 import 'dispatch.dart';
@@ -67,9 +68,17 @@ class _StaffHomeState extends State<StaffHome> {
     if (_tab >= tabs.length) _tab = 0;
     return Scaffold(
       appBar: AppBar(
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tabs[_tab].title),
-          if (s.companyName.isNotEmpty) Text(s.companyName, style: Theme.of(context).textTheme.bodySmall),
+        titleSpacing: 12,
+        title: Row(children: [
+          const BrandLogo(size: 32),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tabs[_tab].title, overflow: TextOverflow.ellipsis),
+              Text(s.brandName != 'TMS' ? s.brandName : s.companyName,
+                  style: Theme.of(context).textTheme.bodySmall, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
         ]),
         actions: [
           IconButton(
@@ -85,7 +94,10 @@ class _StaffHomeState extends State<StaffHome> {
           ),
         ],
       ),
-      body: IndexedStack(index: _tab, children: [for (final t in tabs) t.page]),
+      body: Column(children: [
+        const SystemNoticeBar(),
+        Expanded(child: IndexedStack(index: _tab, children: [for (final t in tabs) t.page])),
+      ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),

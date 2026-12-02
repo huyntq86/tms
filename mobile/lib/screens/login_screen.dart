@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/session.dart';
+import '../widgets/common.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -109,15 +110,10 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: Image.asset('assets/icon/icon.png', width: 88, height: 88),
-                    ),
-                  ),
+                  const Center(child: BrandLogo(size: 88, fallbackAsset: true)),
                   const SizedBox(height: 12),
-                  Text('TMS', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
-                  Text('Điều độ · tài xế · tiền · nhân sự',
+                  Text(s.brandName, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
+                  Text(s.brandSlogan.isNotEmpty ? s.brandSlogan : 'Điều độ · tài xế · tiền · nhân sự',
                       textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
                   const SizedBox(height: 28),
                   if (s.notice != null && _error == null)

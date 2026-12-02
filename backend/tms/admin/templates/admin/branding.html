@@ -1,0 +1,72 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf with context %}
+{% from "admin/_brand.html" import logo with context %}
+{% block title %}Giao diện & thông báo{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Giao diện & thông báo</h1>
+<p class="sub">Tên, logo, màu sắc và thanh thông báo hệ thống của công ty. Áp dụng ngay cho trang web và ứng dụng TMS (app tải lại khi mở).</p></div></div>
+<div class="grid g2">
+<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="brand">
+  <h2 class="wide">Thương hiệu</h2>
+  <label class="wide">Tên hiển thị<input name="brand.name" value="{{ get('brand.name') }}" placeholder="{{ TENANT_NAME or 'TMS' }}" maxlength="80"></label>
+  <label class="wide">Dòng giới thiệu (trang đăng nhập)<input name="brand.slogan" value="{{ get('brand.slogan') }}" placeholder="Hệ thống quản lý vận tải container" maxlength="120"></label>
+  <label>Màu chủ đạo<input type="color" name="brand.primary" id="c1" value="{{ get('brand.primary') }}" style="height:38px;padding:3px"></label>
+  <label>Màu nhấn<input type="color" name="brand.accent" id="c2" value="{{ get('brand.accent') }}" style="height:38px;padding:3px"></label>
+  <div class="wide"><span class="muted" style="font-size:12px;font-weight:600">Màu gợi ý</span>
+    <div class="actions" style="margin-top:6px">{% for c, n in presets %}<button type="button" class="swatch" title="{{ n }}" data-c="{{ c }}" style="background:{{ c }}"></button>{% endfor %}</div></div>
+  <label class="wide">Kiểu thanh menu<select name="brand.sidebar">
+    <option value="dark" {{ 'selected' if get('brand.sidebar') == 'dark' }}>Tối (mặc định)</option>
+    <option value="brand" {{ 'selected' if get('brand.sidebar') == 'brand' }}>Theo màu chủ đạo</option>
+    <option value="light" {{ 'selected' if get('brand.sidebar') == 'light' }}>Sáng</option></select></label>
+  <div class="wide actions"><button class="btn">Lưu giao diện</button>
+    <button class="btn ghost" name="action" value="reset" onclick="return confirm('Trả màu và kiểu menu về mặc định?')">Màu mặc định</button></div>
+</form>
+
+<div>
+<div class="card"><h2>Logo</h2>
+  <div class="actions" style="gap:16px;margin-bottom:12px">{{ logo('mark big') }}<div class="muted">PNG, JPG hoặc WEBP, tối đa 512 KB. Nên dùng ảnh vuông, nền trong suốt, từ 256 × 256 px. Logo hiện trên thanh menu, trang đăng nhập, biểu tượng tab trình duyệt và app.</div></div>
+  <form method="post" enctype="multipart/form-data" class="actions">{{ csrf() }}<input type="hidden" name="action" value="logo">
+    <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required style="max-width:280px"><button class="btn">Tải logo lên</button></form>
+  {% if BRAND.logo_ver %}<form method="post" style="margin-top:8px">{{ csrf() }}<button class="btn danger sm" name="action" value="logo_remove">Gỡ logo</button></form>{% endif %}
+</div>
+<div class="card"><h2>Xem trước</h2>
+  <div class="preview" id="pv"><div class="pv-side"><span class="pv-mark"></span><i></i><i class="on"></i><i></i><i></i></div>
+  <div class="pv-main"><div class="pv-top"></div><div class="pv-btns"><span class="pv-btn"></span><span class="pv-btn2"></span></div><div class="pv-row"></div><div class="pv-row"></div></div></div>
+</div>
+</div>
+</div>
+
+<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="notice">
+  <h2 class="wide">Thanh thông báo hệ thống</h2>
+  <p class="wide muted" style="margin:0">Dòng thông báo hiện trên cùng mọi trang web và ứng dụng: lịch bảo trì, nhắc chốt chấm công, thay đổi quy định…</p>
+  <label class="wide" style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)"><input type="checkbox" name="notice.enabled" style="width:auto" {{ 'checked' if get('notice.enabled') }}> Bật thanh thông báo</label>
+  <label class="wide">Nội dung<input name="notice.text" value="{{ get('notice.text') }}" maxlength="300" placeholder="VD: Hệ thống bảo trì 22:00–23:00 tối thứ Bảy"></label>
+  <label>Mức độ<select name="notice.level">{% for v, l in [('info', 'Thông tin (xanh dương)'), ('success', 'Tích cực (xanh lá)'), ('warning', 'Lưu ý (vàng)'), ('danger', 'Khẩn (đỏ)')] %}<option value="{{ v }}" {{ 'selected' if get('notice.level') == v }}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Hiện cho<select name="notice.audience">{% for v, l in [('all', 'Tất cả (web + app)'), ('web', 'Chỉ trang web'), ('app', 'Chỉ ứng dụng'), ('drivers', 'Chỉ tài xế (app)'), ('staff', 'Chỉ nhân viên văn phòng')] %}<option value="{{ v }}" {{ 'selected' if get('notice.audience') == v }}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Hiện đến (để trống = đến khi tắt)<input type="datetime-local" name="notice.until" value="{{ get('notice.until') }}"></label>
+  <div class="wide"><button class="btn">Lưu thông báo</button></div>
+</form>
+<style>
+.swatch { width: 28px; height: 28px; border-radius: 8px; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+.mark.big { width: 64px; height: 64px; flex-basis: 64px; font-size: 22px; border-radius: 14px; }
+.preview { display: grid; grid-template-columns: 70px 1fr; height: 150px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.pv-side { background: var(--pv-side, var(--side-bg)); padding: 10px 8px; display: grid; gap: 6px; align-content: start; }
+.pv-side i { height: 9px; border-radius: 4px; background: rgba(255,255,255,.18); }
+.pv-side i.on { background: var(--pv-brand, var(--brand)); }
+.pv-mark { width: 22px; height: 22px; border-radius: 6px; background: var(--pv-accent, var(--accent)); margin-bottom: 6px; }
+.pv-main { background: var(--bg); padding: 10px; display: grid; gap: 8px; align-content: start; }
+.pv-top { height: 16px; background: #fff; border-radius: 4px; }
+.pv-btns { display: flex; gap: 6px; }
+.pv-btn { width: 56px; height: 16px; border-radius: 4px; background: var(--pv-brand, var(--brand)); }
+.pv-btn2 { width: 40px; height: 16px; border-radius: 4px; background: var(--pv-accent, var(--accent)); }
+.pv-row { height: 22px; background: #fff; border-radius: 4px; border: 1px solid var(--line); }
+</style>
+<script>
+(function () {
+  var c1 = document.getElementById('c1'), c2 = document.getElementById('c2'), pv = document.getElementById('pv');
+  function sync() { pv.style.setProperty('--pv-brand', c1.value); pv.style.setProperty('--pv-accent', c2.value); }
+  document.querySelectorAll('.swatch').forEach(function (b) { b.addEventListener('click', function () { c1.value = b.dataset.c; sync(); }); });
+  c1.addEventListener('input', sync); c2.addEventListener('input', sync);
+})();
+</script>
+{% endblock %}

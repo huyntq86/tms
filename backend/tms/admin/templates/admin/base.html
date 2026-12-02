@@ -3,38 +3,116 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}DAPMS{% endblock %} · Chấm công tài xế</title>
+  <title>{% block title %}{{ BRAND.name }}{% endblock %} · {{ BRAND.name }}</title>
   <link rel="stylesheet" href="{{ url_for('admin.static', filename='admin.css') }}">
+  {% if BRAND.logo_ver %}<link rel="icon" href="{{ url_for('admin.brand_logo', v=BRAND.logo_ver) }}">{% endif %}
+  {% include "admin/_brand.html" %}
   {% block head %}{% endblock %}
 </head>
-<body class="{{ 'app' if session.get('app') }}">
-<div class="shell">
-  <aside class="side">
-    <div class="brand"><span class="mark">D</span> DAPMS</div>
+{% from "admin/_icons.html" import icon %}
+{% from "admin/_brand.html" import logo with context %}
+<body class="{{ 'app' if session.get('app') }} side-{{ BRAND.sidebar }}">
+<div class="shell" id="shell">
+  <aside class="side" id="side" aria-label="Menu chức năng">
+    <a class="brand" href="{{ url_for('admin.dashboard') }}" title="{{ BRAND.name }}">{{ logo() }}<span class="bname">{{ BRAND.name }}</span></a>
     {% if TENANT_CODE %}<div class="tenant" title="Mã số thuế {{ TENANT_CODE }}">{{ TENANT_NAME }}<small>MST {{ TENANT_CODE }}</small></div>{% endif %}
-    <nav>
-      {% for label, ep in menu %}
-        {% if ep %}<a href="{{ url_for(ep) }}" class="{{ 'active' if request.endpoint == ep or (request.endpoint or '').startswith(ep ~ '_') }}">{{ label }}</a>
-        {% else %}<div class="navsec">{{ label[2:] }}</div>{% endif %}
+    <label class="navsearch">{{ icon('search', 15) }}<input id="navq" type="search" placeholder="Tìm chức năng…" autocomplete="off"></label>
+    <nav id="nav">
+      {% for sec in menu_sections %}
+      <details class="navgrp" data-sec="{{ sec.title }}" {{ 'open' if loop.first or current_menu[0] == sec.title }}>
+        <summary>{{ icon(sec.icon, 16) }}<span>{{ sec.title }}</span>{{ icon('chev', 14) }}</summary>
+        {% for label, ep in sec['items'] %}
+        <a href="{{ url_for(ep) }}" class="{{ 'active' if current_menu[1] == label }}">{{ label }}{% if ep == 'admin.notifications' and unread %}<b class="cnt">{{ unread }}</b>{% endif %}</a>
+        {% endfor %}
+      </details>
       {% endfor %}
+      <p class="navnone" id="navnone" hidden>Không có chức năng phù hợp</p>
     </nav>
-    {% if g.user %}
-    <div class="me">
-      <div><strong>{{ g.user.full_name }}</strong> <a class="bell" href="{{ url_for('admin.notifications') }}" title="Thông báo">🔔{% if unread %}<span>{{ unread }}</span>{% endif %}</a></div>
-      <div class="role">{{ Role.LABELS[g.user.role] }}</div>
-      <div style="margin-top:8px">
-        <a href="{{ url_for('admin.my_payslips') }}" style="color:#9fd0c2">Phiếu lương</a> · <a href="{{ url_for('admin.password') }}" style="color:#9fd0c2">Đổi mật khẩu</a> ·
-        <form method="post" action="{{ url_for('admin.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button>Đăng xuất</button></form>
-      </div>
-    </div>
-    {% endif %}
+    <button class="sidecollapse" type="button" id="sidecollapse" title="Thu gọn menu">{{ icon('collapse', 16) }}<span>Thu gọn</span></button>
   </aside>
-  <main>
-    {% with msgs = get_flashed_messages(with_categories=true) %}
-      {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
-    {% endwith %}
-    {% block content %}{% endblock %}
-  </main>
+  <div class="mainwrap">
+    {% if g.user %}
+    <header class="topbar">
+      <button class="iconbtn hamb" type="button" id="hamb" aria-label="Mở menu">{{ icon('menu') }}</button>
+      <div class="crumb">{% if current_menu[0] %}<span>{{ current_menu[0] }}</span>{{ icon('chev', 12) }}<strong>{{ current_menu[1] }}</strong>{% endif %}</div>
+      <div class="tb-right">
+        <a class="iconbtn bell" href="{{ url_for('admin.notifications') }}" title="Thông báo">{{ icon('bell') }}{% if unread %}<b>{{ unread if unread < 100 else '99+' }}</b>{% endif %}</a>
+        <details class="usermenu">
+          <summary><span class="avatar">{{ (g.user.full_name or g.user.username)[:1] }}</span><span class="uname">{{ g.user.full_name }}<small>{{ Role.LABELS[g.user.role] }}</small></span></summary>
+          <div class="dropdown">
+            <div class="ddhead"><strong>{{ g.user.full_name }}</strong><small>{{ g.user.username }} · {{ Role.LABELS[g.user.role] }}</small></div>
+            <a href="{{ url_for('admin.my_payslips') }}">{{ icon('doc', 16) }} Phiếu lương của tôi</a>
+            <a href="{{ url_for('admin.password') }}">{{ icon('key', 16) }} Đổi mật khẩu</a>
+            {% if has_perm(P.SETTINGS) %}<a href="{{ url_for('admin.branding') }}">{{ icon('settings', 16) }} Giao diện & thông báo</a>{% endif %}
+            <form method="post" action="{{ url_for('admin.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button>{{ icon('logout', 16) }} Đăng xuất</button></form>
+          </div>
+        </details>
+      </div>
+    </header>
+    {% endif %}
+    {% if NOTICE %}<div class="notice n-{{ NOTICE.level }}" role="status">{{ icon('warning' if NOTICE.level in ('warning', 'danger') else 'info', 18) }}<span>{{ NOTICE.text }}</span></div>{% endif %}
+    <main>
+      {% with msgs = get_flashed_messages(with_categories=true) %}
+        {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <div class="scrim" id="scrim"></div>
 </div>
+<script>
+(function () {
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var shell = document.getElementById('shell');
+  // Thu gọn thanh menu (máy tính) – nhớ lựa chọn
+  if (store.get('tms.side') === 'mini') shell.classList.add('mini');
+  document.getElementById('sidecollapse').addEventListener('click', function () {
+    shell.classList.toggle('mini');
+    store.set('tms.side', shell.classList.contains('mini') ? 'mini' : '');
+  });
+  // Mở / đóng menu trên điện thoại
+  var hamb = document.getElementById('hamb');
+  if (hamb) hamb.addEventListener('click', function () { shell.classList.add('open'); });
+  document.getElementById('scrim').addEventListener('click', function () { shell.classList.remove('open'); });
+  // Nhớ nhóm menu đang mở / đóng
+  var groups = document.querySelectorAll('.navgrp');
+  var saved = {};
+  try { saved = JSON.parse(store.get('tms.groups') || '{}'); } catch (e) {}
+  groups.forEach(function (d) {
+    var k = d.dataset.sec;
+    if (k in saved && !d.querySelector('a.active')) d.open = saved[k];
+    d.addEventListener('toggle', function () { saved[k] = d.open; store.set('tms.groups', JSON.stringify(saved)); });
+  });
+  // Tìm chức năng (gõ không dấu cũng được)
+  function plain(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
+  var q = document.getElementById('navq');
+  q.addEventListener('input', function () {
+    var v = plain(q.value.trim()), any = false;
+    groups.forEach(function (d) {
+      var hit = false;
+      d.querySelectorAll('a').forEach(function (a) {
+        var ok = !v || plain(a.textContent + ' ' + d.dataset.sec).indexOf(v) >= 0;
+        a.hidden = !ok; hit = hit || ok;
+      });
+      d.hidden = !hit; if (v && hit) d.open = true;
+      any = any || hit;
+    });
+    document.getElementById('navnone').hidden = any;
+  });
+  q.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { var a = document.querySelector('#nav a:not([hidden])'); if (a) location.href = a.href; }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') { e.preventDefault(); q.focus(); }
+  });
+  // Đóng menu người dùng khi bấm ra ngoài
+  document.addEventListener('click', function (e) {
+    document.querySelectorAll('details.usermenu[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+  });
+})();
+</script>
 </body>
 </html>

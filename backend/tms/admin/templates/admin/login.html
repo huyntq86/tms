@@ -2,15 +2,19 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Đăng nhập · DAPMS</title>
+  <title>Đăng nhập · {{ BRAND.name }}</title>
   <link rel="stylesheet" href="{{ url_for('admin.static', filename='admin.css') }}">
+  {% if BRAND.logo_ver %}<link rel="icon" href="{{ url_for('admin.brand_logo', v=BRAND.logo_ver) }}">{% endif %}
+  {% include "admin/_brand.html" %}
 </head>
+{% from "admin/_brand.html" import logo with context %}
 <body class="login">
   <form class="card" method="post">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <h1>DAPMS</h1>
-    {% if TENANT_CODE %}<p class="sub"><strong>{{ TENANT_NAME }}</strong><br>MST {{ TENANT_CODE }}{% if not TENANT_VIA_DOMAIN %} · <a href="/">Đổi công ty</a>{% endif %}</p>
-    {% else %}<p class="sub">Hệ thống chấm công & tiền công tài xế container</p>{% endif %}
+    <div class="lhead">{{ logo() }}<div><h1>{{ BRAND.name }}</h1>
+      <div class="slogan">{{ BRAND.slogan or 'Hệ thống quản lý vận tải container' }}</div></div></div>
+    {% if TENANT_CODE %}<p class="sub">MST {{ TENANT_CODE }}{% if not TENANT_VIA_DOMAIN %} · <a href="/">Đổi công ty</a>{% endif %}</p>{% endif %}
+    {% if NOTICE %}<div class="flash {{ 'error' if NOTICE.level == 'danger' else ('success' if NOTICE.level == 'success' else 'info') }}">{{ NOTICE.text }}</div>{% endif %}
     {% with msgs = get_flashed_messages(with_categories=true) %}
       {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
     {% endwith %}

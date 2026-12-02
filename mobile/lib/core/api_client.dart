@@ -137,6 +137,25 @@ class ApiClient {
 
   // ---------------- auth ----------------
 
+  static const _kBranding = 'branding';
+
+  /// Giao diện công ty (công khai): tên, màu, logo, thông báo hệ thống. Lưu lại để màn đăng nhập dùng khi mất mạng.
+  Future<Map<String, dynamic>?> fetchBranding() async {
+    try {
+      final res = await _send('GET', '/api/v1/branding', auth: false, retryNetwork: false);
+      await _storage.write(key: _kBranding, value: jsonEncode(res));
+      return res;
+    } catch (_) {
+      final raw = await _storage.read(key: _kBranding);
+      if (raw == null) return null;
+      try {
+        return (jsonDecode(raw) as Map).cast<String, dynamic>();
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+
   Future<Map<String, dynamic>> login(String username, String password) async {
     // Gửi kèm MST: máy chủ từ chối nếu tài khoản không thuộc đúng công ty (không đăng nhập chéo công ty)
     final res = await _send('POST', '/api/v1/auth/login',

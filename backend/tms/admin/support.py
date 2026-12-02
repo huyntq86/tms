@@ -14,48 +14,66 @@ from ..common.timeutil import to_local_iso
 from ..extensions import db
 from ..models import AttStatus, AuthSession, PeriodStatus, Role, User
 
-MENU = [
-    ("Tổng quan", "admin.dashboard", None),
-    ("Kế hoạch & mốc thời gian", "admin.plan", None),
-    ("Công việc của tôi", "admin.tasks", None),
-    ("— Điều độ", None, (P.DISPATCH, P.TRIP_APPROVE, P.TRACK_VIEW, P.SHIFT_REVIEW)),
-    ("Lệnh điều độ mới", "admin.dispatch_new", (P.DISPATCH,)),
-    ("Đơn hàng & container", "admin.orders", (P.DISPATCH,)),
-    ("Bảng điều độ / chuyến", "admin.trips", (P.DISPATCH, P.TRIP_APPROVE, P.TRACK_VIEW)),
-    ("Ca tài xế (check-in)", "admin.shifts", (P.SHIFT_REVIEW, P.TRACK_VIEW)),
-    ("Bản đồ theo dõi", "admin.tracking", (P.TRACK_VIEW,)),
-    ("Ca trực điều độ", "admin.duty", (P.DUTY,)),
-    ("Nghỉ phép", "admin.leaves", (P.LEAVE_APPROVE,)),
-    ("— Tiền", None, (P.ADV_APPROVE, P.CASH, P.EXPENSE_VIEW, P.SETTLEMENT, P.PAYITEM_CREATE, P.PAYITEM_APPROVE)),
-    ("Tạm ứng", "admin.advances", (P.ADV_APPROVE, P.CASH, P.SETTLEMENT)),
-    ("Chi phí chuyến", "admin.expenses", (P.EXPENSE_VIEW, P.EXPENSE_REVIEW, P.EXPENSE_MGR)),
-    ("Đề nghị giải trừ", "admin.settlement_requests", (P.SETTLEMENT, P.EXPENSE_VIEW, P.EXPENSE_MGR)),
-    ("Công nợ & giải trừ", "admin.ledger", (P.SETTLEMENT, P.CASH)),
-    ("Thưởng / phạt", "admin.pay_items", (P.PAYITEM_CREATE, P.PAYITEM_APPROVE)),
-    ("— Nhân sự", None, (P.HR_VIEW, P.HR_PAYROLL)),
-    ("Tổng quan nhân sự", "admin.hr_home", (P.HR_VIEW,)),
-    ("Hồ sơ nhân viên", "admin.hr_employees", (P.HR_VIEW,)),
-    ("Bảng công nhân viên", "admin.hr_timesheet", (P.HR_VIEW,)),
-    ("Thưởng / phạt nhân viên", "admin.hr_pay_items", (P.HR_VIEW, P.HR_PAYROLL, P.PAYITEM_APPROVE)),
-    ("Lương nhân viên", "admin.hr_payroll", (P.HR_PAYROLL, P.HR_VIEW)),
-    ("Bảo hiểm & thuế TNCN", "admin.hr_insurance", (P.HR_PAYROLL, P.HR_VIEW)),
-    ("— Lương & báo cáo", None, (P.ATT_VIEW, P.PERIOD_VIEW, P.REPORT_VIEW)),
-    ("Chấm công & duyệt", "admin.attendances", (P.ATT_REVIEW, P.ATT_VIEW)),
-    ("Kỳ lương", "admin.periods", (P.PERIOD_VIEW,)),
-    ("Báo cáo", "admin.reports", (P.REPORT_VIEW,)),
-    ("Lãi lỗ chuyến", "admin.profit", (P.PROFIT_VIEW,)),
-    ("Báo cáo vận hành", "admin.reports2", (P.REPORT_VIEW,)),
-    ("— Khai báo", None, (P.CATALOG_VIEW, P.MASTER_MANAGE, P.USER_MANAGE)),
-    ("Danh mục vận hành & giá", "admin.res_index", (P.CATALOG_VIEW,)),
-    ("Cấu hình", "admin.settings", (P.SETTINGS, P.PAYRULES)),
-    ("Tài xế", "admin.drivers", (P.MASTER_MANAGE, P.ATT_REVIEW)),
-    ("Xe & phân bổ", "admin.vehicles", (P.MASTER_MANAGE,)),
-    ("Loại công & khu vực", "admin.catalog", (P.CATALOG_MANAGE,)),
-    ("Bảng giá", "admin.pricing", (P.CATALOG_VIEW,)),
-    ("Nhập Excel", "admin.imports", (P.IMPORT,)),
-    ("Tài khoản", "admin.users", (P.USER_MANAGE,)),
-    ("Nhật ký", "admin.audit", (P.AUDIT_VIEW,)),
+# Menu theo nhóm nghiệp vụ: (tên nhóm, biểu tượng, [(tên chức năng, endpoint, quyền | None)]).
+# Nhóm tự ẩn khi người dùng không có chức năng nào trong nhóm. App di động dùng chung menu này (/api/v1/me/menu).
+MENU_GROUPS = [
+    ("Chung", "home", [
+        ("Tổng quan", "admin.dashboard", None),
+        ("Thông báo", "admin.notifications", None),
+        ("Kế hoạch & mốc thời gian", "admin.plan", None),
+        ("Công việc của tôi", "admin.tasks", None),
+    ]),
+    ("Điều độ", "route", [
+        ("Lệnh điều độ mới", "admin.dispatch_new", (P.DISPATCH,)),
+        ("Bảng điều độ / chuyến", "admin.trips", (P.DISPATCH, P.TRIP_APPROVE, P.TRACK_VIEW)),
+        ("Đơn hàng & container", "admin.orders", (P.DISPATCH,)),
+        ("Ca trực điều độ", "admin.duty", (P.DUTY,)),
+    ]),
+    ("Tài xế & đội xe", "truck", [
+        ("Ca tài xế (check-in)", "admin.shifts", (P.SHIFT_REVIEW, P.TRACK_VIEW)),
+        ("Bản đồ theo dõi", "admin.tracking", (P.TRACK_VIEW,)),
+        ("Chấm công ngày & duyệt", "admin.attendances", (P.ATT_REVIEW, P.ATT_VIEW)),
+        ("Nghỉ phép", "admin.leaves", (P.LEAVE_APPROVE,)),
+        ("Hồ sơ tài xế", "admin.drivers", (P.MASTER_MANAGE, P.ATT_REVIEW)),
+        ("Xe & phân bổ", "admin.vehicles", (P.MASTER_MANAGE,)),
+    ]),
+    ("Tiền & chi phí", "wallet", [
+        ("Tạm ứng", "admin.advances", (P.ADV_APPROVE, P.CASH, P.SETTLEMENT)),
+        ("Chi phí chuyến", "admin.expenses", (P.EXPENSE_VIEW, P.EXPENSE_REVIEW, P.EXPENSE_MGR)),
+        ("Đề nghị giải trừ", "admin.settlement_requests", (P.SETTLEMENT, P.EXPENSE_VIEW, P.EXPENSE_MGR)),
+        ("Công nợ & giải trừ", "admin.ledger", (P.SETTLEMENT, P.CASH)),
+        ("Thưởng / phạt tài xế", "admin.pay_items", (P.PAYITEM_CREATE, P.PAYITEM_APPROVE)),
+    ]),
+    ("Lương & báo cáo", "chart", [
+        ("Lãi lỗ chuyến", "admin.profit", (P.PROFIT_VIEW,)),
+        ("Báo cáo vận hành", "admin.reports2", (P.REPORT_VIEW,)),
+        ("Kỳ lương tài xế", "admin.periods", (P.PERIOD_VIEW,)),
+        ("Báo cáo lương & chấm công", "admin.reports", (P.REPORT_VIEW,)),
+    ]),
+    ("Nhân sự", "users", [
+        ("Tổng quan nhân sự", "admin.hr_home", (P.HR_VIEW,)),
+        ("Hồ sơ nhân viên", "admin.hr_employees", (P.HR_VIEW,)),
+        ("Bảng công nhân viên", "admin.hr_timesheet", (P.HR_VIEW,)),
+        ("Thưởng / phạt nhân viên", "admin.hr_pay_items", (P.HR_VIEW, P.HR_PAYROLL, P.PAYITEM_APPROVE)),
+        ("Lương nhân viên", "admin.hr_payroll", (P.HR_PAYROLL, P.HR_VIEW)),
+        ("Bảo hiểm & thuế TNCN", "admin.hr_insurance", (P.HR_PAYROLL, P.HR_VIEW)),
+    ]),
+    ("Danh mục & bảng giá", "list", [
+        ("Danh mục & giá chuyến", "admin.res_index", (P.CATALOG_VIEW,)),
+        ("Bảng giá chấm công", "admin.pricing", (P.CATALOG_VIEW,)),
+        ("Loại công & khu vực", "admin.catalog", (P.CATALOG_MANAGE,)),
+        ("Nhập Excel", "admin.imports", (P.IMPORT,)),
+    ]),
+    ("Hệ thống", "settings", [
+        ("Giao diện & thông báo", "admin.branding", (P.SETTINGS,)),
+        ("Cấu hình", "admin.settings", (P.SETTINGS, P.PAYRULES)),
+        ("Tài khoản", "admin.users", (P.USER_MANAGE,)),
+        ("Nhật ký", "admin.audit", (P.AUDIT_VIEW,)),
+    ]),
 ]
+
+# Dạng phẳng cũ (nhóm = dòng có endpoint None) cho mã còn dùng
+MENU = [row for title, _icon, items in MENU_GROUPS for row in [("— " + title, None, None), *items]]
 
 
 def load_web_user():
@@ -116,10 +134,30 @@ def page(*perms):
     return deco
 
 
-def menu_for(user):
+def menu_sections(user) -> list[dict]:
+    """Menu của người dùng: chỉ chức năng có quyền, nhóm rỗng tự ẩn."""
     if not user:
         return []
-    return [(label, ep) for label, ep, perms in MENU if perms is None or any(has_perm(user, p) for p in perms)]
+    out = []
+    for title, icon, items in MENU_GROUPS:
+        rows = [(label, ep) for label, ep, perms in items if perms is None or any(has_perm(user, p) for p in perms)]
+        if rows:
+            out.append({"title": title, "icon": icon, "items": rows})
+    return out
+
+
+def menu_for(user):
+    return [row for sec in menu_sections(user) for row in [("— " + sec["title"], None), *sec["items"]]]
+
+
+def current_menu(sections: list[dict], endpoint: str | None) -> tuple[str | None, str | None]:
+    """(nhóm, chức năng) của trang đang mở, để hiện đường dẫn trên thanh trên cùng."""
+    best = (None, None, 0)
+    for sec in sections:
+        for label, ep in sec["items"]:
+            if endpoint and (endpoint == ep or endpoint.startswith(ep + "_")) and len(ep) > best[2]:
+                best = (sec["title"], label, len(ep))
+    return best[0], best[1]
 
 
 # ---------- form helpers ----------
@@ -212,8 +250,19 @@ def _unread(user):
 def register_template_helpers(app_or_bp):
     @app_or_bp.app_context_processor
     def _ctx():
+        from ..services import branding_service
+
+        user = getattr(g, "user", None)
+        sections = menu_sections(user)
+        try:
+            brand = branding_service.branding()
+        except Exception:  # CSDL chưa sẵn sàng (trang lỗi): dùng mặc định
+            brand = {"name": "TMS", "slogan": "", "initials": "T", "logo_ver": 0, "sidebar": "dark",
+                     "css": branding_service.palette("#0f5c4c", "#d97a17", "dark")}
         return {
-            "csrf_token": csrf_token, "menu": menu_for(getattr(g, "user", None)), "P": P,
+            "csrf_token": csrf_token, "menu_sections": sections, "P": P,
+            "current_menu": current_menu(sections, request.endpoint),
+            "BRAND": brand, "NOTICE": branding_service.notice("web") if user else None,
             "has_perm": lambda p: has_perm(getattr(g, "user", None), p),
             "AttStatus": AttStatus, "PeriodStatus": PeriodStatus, "Role": Role,
             "unread": _unread(getattr(g, "user", None)),

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/session.dart';
 import '../../widgets/common.dart';
+import '../v2/notifications_screen.dart';
 import 'catalog.dart';
+import 'dispatch.dart';
 import 'web_page.dart';
 
 /// Toàn bộ chức năng của trang quản trị web, đúng menu và quyền của tài khoản (máy chủ trả về).
@@ -14,8 +16,25 @@ class MenuTab extends StatefulWidget {
   State<MenuTab> createState() => _MenuTabState();
 }
 
+/// Biểu tượng nhóm menu (máy chủ trả tên biểu tượng theo nhóm).
+const _sectionIcons = <String, IconData>{
+  'home': Icons.home_outlined,
+  'route': Icons.alt_route,
+  'truck': Icons.local_shipping_outlined,
+  'wallet': Icons.account_balance_wallet_outlined,
+  'chart': Icons.bar_chart,
+  'users': Icons.groups_outlined,
+  'list': Icons.list_alt,
+  'settings': Icons.settings_outlined,
+};
+
 const _icons = <String, IconData>{
   'dashboard': Icons.dashboard_outlined,
+  'notifications': Icons.notifications_outlined,
+  'dispatch_new': Icons.add_road,
+  'settlement_requests': Icons.fact_check_outlined,
+  'profit': Icons.trending_up,
+  'branding': Icons.palette_outlined,
   'plan': Icons.event_note,
   'tasks': Icons.task_alt,
   'orders': Icons.inventory_2_outlined,
@@ -56,7 +75,10 @@ void openMenuItem(BuildContext context, Map<String, dynamic> it) {
   final key = it['key'] as String;
   final label = it['label'] as String;
   final path = it['path'] as String;
-  if (key == 'res_index') {
+  if (key == 'notifications') {
+    Navigator.push(context,
+        MaterialPageRoute(builder: (_) => NotificationsScreen(tripPage: (id) => StaffTripScreen(tripId: id))));
+  } else if (key == 'res_index') {
     Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogIndexScreen()));
   } else if (_browserOnly.contains(key)) {
     openInBrowser(context, path);
@@ -128,22 +150,42 @@ class _MenuTabState extends State<MenuTab> {
         ),
       ),
     ];
-    String? section;
+    final groups = <String, List<Map<String, dynamic>>>{};
     for (final it in shown) {
-      if (it['section'] != section) {
-        section = it['section'] as String;
-        children.add(Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(section.toUpperCase(),
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.primary)),
-        ));
-      }
-      children.add(ListTile(
-        leading: Icon(_icons[it['key']] ?? Icons.chevron_right),
-        title: Text(it['label'] as String),
-        trailing: _browserOnly.contains(it['key']) ? const Icon(Icons.open_in_new, size: 18) : null,
-        onTap: () => openMenuItem(context, it),
+      groups.putIfAbsent(it['section'] as String, () => []).add(it);
+    }
+    final theme = Theme.of(context);
+    var first = true;
+    for (final e in groups.entries) {
+      final icon = _sectionIcons[e.value.first['icon']] ?? Icons.folder_outlined;
+      children.add(Card(
+        margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          key: PageStorageKey('menu-${e.key}-${q.isEmpty}'),
+          initiallyExpanded: q.isNotEmpty || first,
+          leading: CircleAvatar(
+            radius: 18,
+            backgroundColor: theme.colorScheme.primaryContainer,
+            child: Icon(icon, size: 20, color: theme.colorScheme.onPrimaryContainer),
+          ),
+          title: Text(e.key, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text('${e.value.length} chức năng'),
+          shape: const Border(),
+          children: [
+            for (final it in e.value)
+              ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.only(left: 28, right: 16),
+                leading: Icon(_icons[it['key']] ?? Icons.chevron_right, size: 20),
+                title: Text(it['label'] as String),
+                trailing: _browserOnly.contains(it['key']) ? const Icon(Icons.open_in_new, size: 18) : null,
+                onTap: () => openMenuItem(context, it),
+              ),
+          ],
+        ),
       ));
+      first = false;
     }
     if (shown.isEmpty) {
       children.add(const Padding(padding: EdgeInsets.all(32), child: Center(child: Text('Không có chức năng phù hợp'))));

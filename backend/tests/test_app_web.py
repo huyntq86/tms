@@ -18,7 +18,7 @@ def test_web_ticket_opens_logged_in_page(api, client):
     r = client.get(url)
     assert r.status_code == 302 and r.headers["Location"].endswith("/admin/orders")
     page = client.get("/admin/orders")
-    assert page.status_code == 200 and 'class="app"' in page.get_data(as_text=True)
+    assert page.status_code == 200 and 'class="app side-' in page.get_data(as_text=True)
     # vé sai chữ ký bị từ chối; vé của tài xế không được cấp
     assert client.get("/admin/sso?t=xyz").status_code == 400
     assert api.post("taixe1", "/api/v1/auth/web-ticket", json={}).status_code == 403

@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../models.dart';
 import 'api_client.dart';
@@ -19,6 +19,10 @@ class AppSession extends ChangeNotifier {
   Map<String, dynamic>? driver;
   String? notice;
 
+  /// Giao diện công ty (Hệ thống → Giao diện & thông báo trên web).
+  Map<String, dynamic>? branding;
+  String? _dismissedNotice;
+
   List<Option> workTypes = [];
   List<Option> areas = [];
   List<Vehicle> vehicles = [];
@@ -27,9 +31,47 @@ class AppSession extends ChangeNotifier {
   String? get defaultPlate => (driver?['default_vehicle'] as Map<String, dynamic>?)?['license_plate'] as String?;
   int? get defaultVehicleId => (driver?['default_vehicle'] as Map<String, dynamic>?)?['id'] as int?;
 
+  Future<void> loadBranding() async {
+    final b = await api.fetchBranding();
+    if (b != null) {
+      branding = b;
+      notifyListeners();
+    }
+  }
+
+  static Color? _color(Object? hex) {
+    final h = (hex as String?)?.replaceFirst('#', '');
+    if (h == null || h.length != 6) return null;
+    final v = int.tryParse(h, radix: 16);
+    return v == null ? null : Color(0xFF000000 | v);
+  }
+
+  Color get brandPrimary => _color(branding?['primary']) ?? const Color(0xFF0F5C4C);
+  Color get brandAccent => _color(branding?['accent']) ?? const Color(0xFFD97A17);
+  String get brandName => (branding?['name'] as String?)?.trim().isNotEmpty == true ? branding!['name'] as String : 'TMS';
+  String get brandSlogan => (branding?['slogan'] as String?) ?? '';
+  String get brandInitials => (branding?['initials'] as String?) ?? 'T';
+  String? get logoUrl {
+    final u = branding?['logo_url'] as String?;
+    return u == null ? null : api.absoluteUrl(u);
+  }
+
+  /// Thông báo hệ thống cho vai trò hiện tại (tài xế / nhân viên), trừ khi người dùng đã ẩn đúng nội dung đó.
+  Map<String, dynamic>? get systemNotice {
+    final n = (branding?['notice'] as Map?)?[isDriver ? 'drivers' : 'staff'] as Map?;
+    if (n == null || n['text'] == _dismissedNotice) return null;
+    return n.cast<String, dynamic>();
+  }
+
+  void dismissNotice() {
+    _dismissedNotice = systemNotice?['text'] as String?;
+    notifyListeners();
+  }
+
   Future<void> bootstrap() async {
     try {
       final ok = await api.restoreSession();
+      loadBranding();
       if (ok) {
         await _loadProfile();
         state = SessionState.signedIn;
@@ -47,6 +89,7 @@ class AppSession extends ChangeNotifier {
   Future<void> login(String username, String password, {required String taxCode}) async {
     await api.selectTenant(taxCode.trim());
     final res = await api.login(username.trim(), password);
+    loadBranding();
     user = res['user'] as Map<String, dynamic>?;
     await _loadProfile();
     notice = null;

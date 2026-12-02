@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/session.dart';
+import '../widgets/common.dart';
 import 'history_screen.dart';
 import 'payroll_screen.dart';
 import 'today_screen.dart';
@@ -90,7 +91,17 @@ class _HomeScreenState extends State<HomeScreen> {
     const titles = ['Ca làm việc', 'Lệnh vận chuyển', 'Chấm công', 'Tạm ứng & chi phí', 'Tiền lương'];
     return Scaffold(
       appBar: AppBar(
-        title: Text(titles[_tab]),
+        titleSpacing: 12,
+        title: Row(children: [
+          const BrandLogo(size: 32),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(titles[_tab], overflow: TextOverflow.ellipsis),
+              Text(s.brandName, style: Theme.of(context).textTheme.bodySmall, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+        ]),
         actions: [
           IconButton(
             tooltip: 'Thông báo',
@@ -119,10 +130,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: IndexedStack(
+      body: Column(children: [
+        const SystemNoticeBar(),
+        Expanded(child: IndexedStack(
         index: _tab,
         children: const [ShiftScreen(), TripsScreen(), TodayScreen(), MoneyScreen(), PayrollScreen()],
-      ),
+      )),
+      ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),

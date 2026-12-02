@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/session.dart';
 
 String errorText(Object e) {
   if (e is ApiException) return e.fullMessage;
@@ -102,6 +103,76 @@ class KeyValue extends StatelessWidget {
         Expanded(child: Text(label, style: TextStyle(color: Colors.grey.shade700))),
         Text(value, style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
       ]),
+    );
+  }
+}
+
+/// Logo công ty (tải lên ở web: Hệ thống → Giao diện & thông báo); chưa có logo thì hiện chữ viết tắt.
+class BrandLogo extends StatelessWidget {
+  const BrandLogo({super.key, this.size = 36, this.fallbackAsset = false});
+  final double size;
+  final bool fallbackAsset;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final radius = BorderRadius.circular(size * .26);
+    Widget initials() => Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: s.brandAccent, borderRadius: radius),
+          child: Text(s.brandInitials,
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * .38)),
+        );
+    final url = s.logoUrl;
+    if (url == null) {
+      return fallbackAsset && s.branding == null
+          ? ClipRRect(borderRadius: radius, child: Image.asset('assets/icon/icon.png', width: size, height: size))
+          : initials();
+    }
+    return ClipRRect(
+      borderRadius: radius,
+      child: Container(
+        color: Colors.white,
+        width: size,
+        height: size,
+        child: Image.network(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => initials()),
+      ),
+    );
+  }
+}
+
+/// Thanh thông báo hệ thống (bảo trì, nhắc chốt công...) do quản trị bật trên web; người dùng ẩn được.
+class SystemNoticeBar extends StatelessWidget {
+  const SystemNoticeBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final n = s.systemNotice;
+    if (n == null) return const SizedBox.shrink();
+    final (bg, fg, ic) = switch (n['level']) {
+      'danger' => (const Color(0xFFFBECEB), const Color(0xFFB4322A), Icons.error_outline),
+      'warning' => (const Color(0xFFFFF6E6), const Color(0xFF7A4D00), Icons.warning_amber),
+      'success' => (const Color(0xFFE8F5ED), const Color(0xFF1F7A46), Icons.check_circle_outline),
+      _ => (const Color(0xFFEAF1FA), const Color(0xFF2A5D9F), Icons.info_outline),
+    };
+    return Material(
+      color: bg,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+        child: Row(children: [
+          Icon(ic, color: fg, size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Text('${n['text']}', style: TextStyle(color: fg, fontWeight: FontWeight.w500))),
+          IconButton(
+              tooltip: 'Ẩn',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.close, size: 18, color: fg),
+              onPressed: s.dismissNotice),
+        ]),
+      ),
     );
   }
 }

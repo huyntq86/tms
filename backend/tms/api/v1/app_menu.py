@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from ...common.errors import Forbidden
 from ...common.http import parse_body
-from ...common.rbac import api_auth, current_user, has_perm
+from ...common.rbac import api_auth, current_user
 from ...models import Role
 from . import bp
 
@@ -22,20 +22,13 @@ def ticket_serializer() -> URLSafeTimedSerializer:
 @api_auth()
 def my_menu():
     """Đúng menu trang web của người dùng (cùng thứ tự, cùng quyền), kèm đường dẫn trang web."""
-    from ...admin.support import MENU
+    from ...admin.support import menu_sections
 
     user = current_user()
     if user.role == Role.DRIVER:
         return jsonify({"items": []})
-    items, section = [], ""
-    for label, ep, perms in MENU:
-        if perms is not None and not any(has_perm(user, p) for p in perms):
-            continue
-        if ep is None:
-            section = label.lstrip("— ").strip()
-            continue
-        items.append({"key": ep.split(".", 1)[1], "label": label, "section": section or "Chung",
-                      "path": url_for(ep)})
+    items = [{"key": ep.split(".", 1)[1], "label": label, "section": sec["title"], "icon": sec["icon"],
+              "path": url_for(ep)} for sec in menu_sections(user) for label, ep in sec["items"]]
     return jsonify({"items": items})
 
 
@@ -64,3 +57,16 @@ def web_ticket():
     t = ticket_serializer().dumps({"uid": user.id, "sid": g.session_sid})
     extra = {"browser": 1} if body.browser else {}
     return jsonify({"url": url_for("admin.sso", t=t, next=nxt, **extra), "expires_in": TICKET_MAX_AGE})
+
+
+@bp.get("/branding")
+def public_branding():
+    """Giao diện công ty cho app (công khai, dùng cả ở màn đăng nhập): tên, màu, logo, thông báo hệ thống."""
+    from ...services import branding_service
+
+    b = branding_service.branding()
+    return jsonify({"name": b["name"], "slogan": b["slogan"], "initials": b["initials"], "primary": b["primary"],
+                    "accent": b["accent"], "logo_url": url_for("admin.brand_logo", v=b["logo_ver"])
+                    if b["logo_ver"] else None,
+                    "notice": {"drivers": branding_service.notice("app-drivers"),
+                               "staff": branding_service.notice("app-staff")}})

@@ -586,7 +586,7 @@ def leaves():
 @bp.route("/settings", methods=["GET", "POST"])
 @page(P.SETTINGS, P.PAYRULES)
 def settings():
-    items = settings_service.all_settings()
+    items = [i for i in settings_service.all_settings() if i["group"] not in settings_service.UI_GROUPS]
     if request.method == "POST":
         if not has_perm(g.user, P.SETTINGS):
             abort(403)
@@ -622,6 +622,54 @@ def settings():
     for it in items:
         groups.setdefault(it["group"], []).append(it)
     return render_template("admin/settings.html", groups=groups)
+
+
+@bp.route("/branding", methods=["GET", "POST"])
+@page(P.SETTINGS)
+def branding():
+    """Giao diện & thông báo: tên, logo, màu, kiểu thanh menu, thanh thông báo hệ thống (web + app)."""
+    from ..services import branding_service
+
+    if request.method == "POST":
+        act = request.form.get("action")
+        if act == "logo":
+            f = request.files.get("logo")
+            branding_service.save_logo(f.read() if f else b"", g.user.id)
+            flash("Đã cập nhật logo", "success")
+        elif act == "logo_remove":
+            branding_service.remove_logo(g.user.id)
+            flash("Đã gỡ logo", "success")
+        elif act == "reset":
+            for k in ("brand.primary", "brand.accent", "brand.sidebar"):
+                settings_service.set_value(k, settings_service.SPEC[k][0], g.user.id)
+            flash("Đã trả màu về mặc định", "success")
+        else:
+            keys = ["brand.name", "brand.slogan", "brand.primary", "brand.accent", "brand.sidebar"] if act == "brand" \
+                else ["notice.enabled", "notice.text", "notice.level", "notice.audience", "notice.until"]
+            for k in keys:
+                v = ("on" in request.form.getlist(k)) if k == "notice.enabled" else (request.form.get(k) or "")
+                settings_service.set_value(k, v, g.user.id)
+            flash("Đã lưu", "success")
+        db.session.commit()
+        return redirect(url_for("admin.branding"))
+    get = settings_service.get
+    return render_template("admin/branding.html", get=get, SPEC=settings_service.SPEC,
+                           presets=[("#0f5c4c", "Xanh rêu"), ("#1d4ed8", "Xanh dương"), ("#0e7490", "Xanh biển"),
+                                    ("#7c3aed", "Tím"), ("#b91c1c", "Đỏ"), ("#c2410c", "Cam"),
+                                    ("#334155", "Xám than"), ("#15803d", "Xanh lá")])
+
+
+@bp.route("/brand/logo")
+def brand_logo():
+    """Logo công ty (công khai: dùng cho trang đăng nhập và app)."""
+    from ..services import branding_service
+
+    p = branding_service.logo_path()
+    if not p:
+        abort(404)
+    resp = send_file(p, max_age=86400)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
 
 
 @bp.route("/notifications", methods=["GET", "POST"])
