@@ -146,6 +146,84 @@ def trip_margin(user: User, date_from: date, date_to: date) -> list[dict]:
     return out
 
 
+def _trip_day(t: Trip) -> date:
+    when = t.completed_at or t.planned_start or t.created_at
+    return when.astimezone(BUSINESS_TZ).date()
+
+
+def trip_profit(user: User, date_from: date, date_to: date, customer_id: int | None = None) -> dict:
+    """Doanh thu / chi phí / lãi lỗ từng chuyến và theo ngày (ngày hoàn thành, chưa xong thì ngày dự kiến / tạo).
+
+    Doanh thu và tiền chuyến tài xế: chuyến đã duyệt lấy số đã chốt; chưa duyệt thì tạm tính theo bảng giá.
+    Chi phí: khoản đã duyệt + khoản chờ duyệt (tách riêng); "chi hộ khách hàng" không tính vào chi phí.
+    """
+    from . import pay_engine
+
+    if not has_perm(user, P.PROFIT_VIEW):
+        raise Forbidden("Không có quyền xem lãi lỗ")
+    start, end = _dt(date_from - timedelta(days=1)), _dt(date_to + timedelta(days=2))
+    when = func.coalesce(Trip.completed_at, Trip.planned_start, Trip.created_at)
+    stmt = select(Trip).where(Trip.status != TripStatus.CANCELLED, when >= start, when < end)
+    if customer_id:
+        stmt = stmt.join(Order).where(Order.customer_id == customer_id)
+    rows, days = [], defaultdict(lambda: defaultdict(Decimal))
+    total = defaultdict(Decimal)
+    for t in db.session.scalars(scope_trips(user, stmt).order_by(when)):
+        day = _trip_day(t)
+        if not (date_from <= day <= date_to):
+            continue
+        settled = t.status in (TripStatus.APPROVED, TripStatus.LOCKED)
+        preview = None if settled and t.revenue_amount is not None else pay_engine.compute(t, revenue=True)
+        rev = Decimal(t.revenue_amount) if t.revenue_amount is not None else (preview.revenue if preview else None)
+        if settled or t.partner_id:
+            pay = sum((Decimal(pl.amount) for pl in t.pay_lines), ZERO)
+        else:
+            pay = (preview or pay_engine.compute(t, revenue=False)).total
+        partner = Decimal(t.partner_cost or 0)
+        exp_ok, exp_wait, rebill = ZERO, ZERO, ZERO
+        for e in db.session.scalars(select(Expense).where(Expense.trip_id == t.id,
+                                                          Expense.status != ExpStatus.REJECTED)):
+            if e.category.report_group == "REBILL":
+                rebill += Decimal(e.total)
+            elif e.status in (ExpStatus.APPROVED, ExpStatus.SETTLED):
+                exp_ok += Decimal(e.total)
+            else:
+                exp_wait += Decimal(e.total)
+        cost = pay + partner + exp_ok + exp_wait
+        profit = (rev - cost) if rev is not None else None
+        km = t.distance_km if t.distance_km is not None else (preview.km if preview else None)
+        row = {"id": t.id, "trip": t.code, "day": day.isoformat(), "status": t.status,
+               "status_label": TripStatus.LABELS.get(t.status, t.status), "kind": t.order.kind,
+               "order": t.order.ref_no, "customer": t.order.customer.name,
+               "containers": ", ".join(c.container_no or c.size_type for c in t.containers),
+               "driver": t.driver.full_name if t.driver else (t.partner.name if t.partner else None),
+               "vehicle": t.vehicle.license_plate if t.vehicle else None, "km": km,
+               "revenue": str(rev) if rev is not None else None, "revenue_estimated": not (settled and
+                                                                                           t.revenue_amount is not None),
+               "driver_pay": str(pay), "partner_cost": str(partner), "expenses": str(exp_ok),
+               "expenses_pending": str(exp_wait), "rebill": str(rebill), "cost": str(cost),
+               "profit": str(profit) if profit is not None else None,
+               "margin_pct": round(float(profit / rev * 100), 1) if profit is not None and rev else None}
+        rows.append(row)
+        d = days[day.isoformat()]
+        d["trips"] += 1
+        for k, v in (("revenue", rev or ZERO), ("driver_pay", pay), ("partner_cost", partner),
+                     ("expenses", exp_ok + exp_wait), ("cost", cost), ("profit", profit or ZERO)):
+            d[k] += v
+            total[k] += v
+        if rev is None:
+            d["no_price"] += 1
+            total["no_price"] += 1
+        total["trips"] += 1
+    by_day = [{"day": k, **{kk: str(vv) for kk, vv in v.items()}} for k, v in sorted(days.items())]
+    return {"rows": rows, "by_day": by_day, "total": {k: str(v) for k, v in total.items()}}
+
+
+def scope_trips(user: User, stmt):
+    scope = data_scope(user)
+    return stmt if scope.all else scope.apply(stmt, Trip.driver_id)
+
+
 def driver_performance(user: User, date_from: date, date_to: date) -> list[dict]:
     if not has_perm(user, P.REPORT_VIEW):
         raise Forbidden("Không có quyền")

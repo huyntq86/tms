@@ -304,6 +304,62 @@ def create_trips_for_order(user: User, order_id: int, per_container: bool = True
     return trips
 
 
+def quick_dispatch(user: User, kind: str, ref_no: str, customer_id: int, containers: list[dict],
+                   shipping_line_id: int | None = None, vessel: str | None = None,
+                   cutoff_cy: datetime | None = None, empty_return_deadline: date | None = None,
+                   storage_deadline: date | None = None, loc_a_id: int | None = None, loc_b_id: int | None = None,
+                   loc_c_id: int | None = None, planned_start: datetime | None = None, per_container: bool = True,
+                   driver_id: int | None = None, vehicle_id: int | None = None, trailer_id: int | None = None,
+                   force: bool = False, distance_km: float | None = None, note: str | None = None) -> dict:
+    """Lệnh điều độ một bước: booking / bill xuất nhập + container + điểm lấy / đóng-rút / hạ-trả + giao tài xế.
+
+    containers: [{size_type, qty?, container_no?, seal_no?, weight_kg?}] (qty > 1 khi chưa biết số cont).
+    Không giao được tài xế (chưa check-in, giấy tờ hết hạn...) thì đơn và chuyến vẫn được tạo, trả về lý do.
+    """
+    require_perm(user, P.DISPATCH)
+    rows = []
+    for c in containers or []:
+        qty = int(c.get("qty") or 1)
+        if qty < 1 or qty > 50:
+            raise Unprocessable("Số lượng cont 1 – 50", field_errors={"containers": ["Không hợp lệ"]})
+        if c.get("container_no") and qty > 1:
+            raise Unprocessable("Đã nhập số cont thì số lượng là 1", field_errors={"containers": ["Không hợp lệ"]})
+        rows += [c] * qty
+    if kind != OrderKind.DOMESTIC and not rows:
+        raise Unprocessable("Nhập ít nhất một container", field_errors={"containers": ["Bắt buộc"]})
+    if driver_id:  # kiểm tra trước để không tạo đơn rồi mới báo sai tài xế
+        d = _get(Driver, driver_id, "tài xế")
+        if not data_scope(user).allows_driver(d):
+            raise NotFound("Không tìm thấy tài xế")
+    order = create_order(user, kind, ref_no, customer_id, shipping_line_id, vessel, cutoff_cy=cutoff_cy,
+                         storage_deadline=storage_deadline, empty_return_deadline=empty_return_deadline, note=note)
+    try:
+        conts = [add_container(user, order.id, c["size_type"], c.get("container_no"), c.get("seal_no"),
+                               c.get("weight_kg"), loc_a_id, loc_b_id, loc_c_id, commit=False) for c in rows]
+        groups = [[c] for c in conts] if per_container else ([conts] if conts else [[]])
+        trips = [create_trip(user, order.id, [c.id for c in g], planned_start=planned_start,
+                             distance_km=distance_km, commit=False) for g in groups]
+        _event(trips[0], "QUICK", user.id, note="Lệnh điều độ nhanh")
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        db.session.delete(db.session.get(Order, order.id))  # đơn vừa tạo: bỏ luôn để nhập lại
+        db.session.commit()
+        raise
+    problems: list[str] = []
+    assigned: list[int] = []
+    if driver_id:
+        for t in trips:
+            try:
+                assign(user, t.id, driver_id, vehicle_id, trailer_id, force=force)
+                assigned.append(t.id)
+            except Conflict as exc:
+                db.session.rollback()
+                problems.append(f"{t.code}: {exc.message}")
+    return {"order": db.session.get(Order, order.id), "trips": [db.session.get(Trip, t.id) for t in trips],
+            "assigned": assigned, "problems": problems}
+
+
 def update_trip(user: User, trip_id: int, version: int | None = None, legs: list[dict] | None = None,
                 **fields) -> Trip:
     require_perm(user, P.DISPATCH)

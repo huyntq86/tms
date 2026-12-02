@@ -1,0 +1,56 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf with context %}
+{% block title %}Lệnh điều độ mới{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Lệnh điều độ mới</h1>
+<p class="sub">Một bước: booking xuất / bill nhập, container, các điểm và giao tài xế. Tài xế nhận lệnh trên app, báo từng chặng: <b>xuất</b> lấy rỗng → đóng hàng → hạ bãi; <b>nhập</b> lấy hàng → rút hàng → trả rỗng.</p></div></div>
+<form class="card form" method="post" id="qd">{{ csrf() }}
+<h2 class="wide">1. Booking / bill</h2>
+<label>Loại lệnh<select name="kind" id="kind" required>
+  <option value="EXPORT">Xuất (booking)</option><option value="IMPORT">Nhập (bill / D.O)</option><option value="DOMESTIC">Nội địa</option></select></label>
+<label><span id="ref_label">Số booking</span><input name="ref_no" required></label>
+<label>Khách hàng<select name="customer_id" required><option value="">— chọn —</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+<label>Hãng tàu<select name="shipping_line_id"><option value="">—</option>{% for l in lines %}<option value="{{ l.id }}">{{ l.code }} · {{ l.name }}</option>{% endfor %}</select></label>
+<label>Tàu / chuyến<input name="vessel"></label>
+<label id="cut_lbl">Cắt máng (cut-off CY)<input type="datetime-local" name="cutoff_cy"></label>
+<label>Hạn lưu cont<input type="date" name="storage_deadline"></label>
+<label>Hạn trả rỗng<input type="date" name="empty_return_deadline"></label>
+
+<h2 class="wide">2. Container</h2>
+<div class="wide"><table><thead><tr><th>Loại cont</th><th>Số lượng</th><th>Số cont (nếu đã có)</th><th>Trọng lượng hàng (kg)</th></tr></thead>
+{% for i in range(4) %}<tr><td><select name="c_size"><option value="">{{ '—' if i else '' }}</option>{% for s in sizes %}<option value="{{ s }}" {{ 'selected' if i == 0 and s == '40HC' }}>{{ s }}</option>{% endfor %}</select></td>
+<td><input name="c_qty" type="number" min="1" max="50" value="1" style="width:80px"></td><td><input name="c_no" placeholder="MSKU1234565" style="text-transform:uppercase"></td><td><input name="c_weight" type="number" min="0"></td></tr>{% endfor %}
+</table>
+<label style="display:inline-flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" name="per_container" value="0" style="width:auto"> Ghép tất cả cont vào một chuyến (VD 2×20' một xe)</label></div>
+
+<h2 class="wide">3. Các điểm</h2>
+{% for key, ex, im in [('loc_a_id', 'Lấy rỗng (depot / cảng)', 'Lấy hàng (cảng)'), ('loc_b_id', 'Đóng hàng (kho khách)', 'Rút hàng (kho khách)'), ('loc_c_id', 'Hạ bãi / cảng', 'Trả rỗng (depot)')] %}
+<label><span class="lbl" data-ex="{{ ex }}" data-im="{{ im }}">{{ ex }}</span><select name="{{ key }}"><option value="">—</option>{% for l in locations %}<option value="{{ l.id }}">{{ l.name }}{% if l.address %} · {{ l.address }}{% endif %}</option>{% endfor %}</select></label>
+{% endfor %}
+<label>Giờ bắt đầu dự kiến<input type="datetime-local" name="planned_start"></label>
+<label>Quãng đường (km, để trống = tự ước tính)<input name="distance_km" type="number" step="0.1" min="0"></label>
+
+<h2 class="wide">4. Giao tài xế (có thể để sau)</h2>
+<label>Tài xế<select name="driver_id"><option value="">— giao sau —</option>{% for d in drivers %}<option value="{{ d.id }}">{{ '🟢 ' if d.id in on_shift else '' }}{{ d.driver_code }} · {{ d.full_name }}{% if d.id in on_shift and on_shift[d.id].vehicle %} · {{ on_shift[d.id].vehicle.license_plate }}{% endif %}</option>{% endfor %}</select></label>
+<label>Xe (để trống = xe đang nhận ca)<select name="vehicle_id"><option value="">—</option>{% for v in vehicles %}<option value="{{ v.id }}">{{ v.license_plate }}</option>{% endfor %}</select></label>
+<label>Romooc<select name="trailer_id"><option value="">—</option>{% for t in trailers %}<option value="{{ t.id }}">{{ t.plate }}</option>{% endfor %}</select></label>
+{% if has_perm(P.TRIP_APPROVE) %}<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="force" value="1" style="width:auto"> Vẫn giao khi tài xế chưa check-in ca / có cảnh báo</label>{% endif %}
+<label class="wide">Ghi chú cho tài xế<input name="note"></label>
+<div class="wide"><button class="btn">Tạo lệnh điều độ</button> <span class="muted">🟢 = tài xế đang trong ca</span></div>
+</form>
+<script>
+(function () {
+  var kind = document.getElementById('kind');
+  function sync() {
+    var k = kind.value;
+    document.getElementById('ref_label').textContent = k === 'IMPORT' ? 'Số bill / D.O' : (k === 'EXPORT' ? 'Số booking' : 'Mã việc');
+    document.querySelectorAll('.lbl').forEach(function (el) {
+      el.textContent = k === 'IMPORT' ? el.dataset.im : el.dataset.ex;
+    });
+    document.getElementById('cut_lbl').style.display = k === 'EXPORT' ? '' : 'none';
+  }
+  kind.addEventListener('change', sync);
+  sync();
+})();
+</script>
+{% endblock %}

@@ -21,6 +21,10 @@ SPEC: dict[str, tuple] = {
                           "Chuyến đổi tài xế giữa đường: chia tiền theo số chặng mỗi người làm", None),
     "pay.surcharge_enabled": (True, "bool", "Tiền chuyến", "Tự tính phụ phí (chờ, đêm, cont nặng, CN)", None),
     "revenue.enabled": (False, "bool", "Doanh thu", "Tính giá bán cho khách theo bảng giá REVENUE", None),
+    "route.auto_distance": (True, "bool", "Tiền chuyến",
+                            "Chuyến chưa nhập km: tự ước tính quãng đường từ tọa độ các điểm (đường chim bay × hệ số)",
+                            None),
+    "route.road_factor": ("1.3", "decimal", "Tiền chuyến", "Hệ số quy đổi đường chim bay ra đường bộ (1.2 – 1.5)", None),
     # ---- Điều độ ----
     "dispatch.require_open_shift": (True, "bool", "Điều độ", "Chỉ giao chuyến cho tài xế đang trong ca", False),
     "dispatch.accept_timeout_min": (15, "int", "Điều độ", "Phút chờ tài xế nhận lệnh trước khi báo điều độ", None),

@@ -630,6 +630,15 @@ def rep_margin():
     return jsonify({"items": report_v2.trip_margin(current_user(), *_range())})
 
 
+@bp.get("/reports/profit")
+@api_auth(P.PROFIT_VIEW)
+def report_profit():
+    """Doanh thu / chi phí / lãi lỗ từng chuyến, theo ngày và tổng (mặc định hôm nay)."""
+    today = business_date()
+    return jsonify(report_v2.trip_profit(current_user(), _d("date_from") or today, _d("date_to") or today,
+                                         _i("customer_id")))
+
+
 @bp.get("/reports/driver-performance")
 @api_auth(P.REPORT_VIEW)
 def rep_perf():

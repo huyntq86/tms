@@ -111,6 +111,11 @@ def _rate_hook(obj: TripRate, is_update: bool, changed: set[str]):
         raise Unprocessable("Giá theo km phải dùng đơn vị /km và ngược lại", field_errors={"unit": ["Không khớp"]})
     if obj.valid_to and obj.valid_to <= obj.valid_from:
         raise Unprocessable("Ngày kết thúc phải sau ngày bắt đầu")
+    for lo, hi, name in ((obj.km_from, obj.km_to, "km_to"), (obj.weight_from_kg, obj.weight_to_kg, "weight_to_kg")):
+        if lo is not None and hi is not None and hi <= lo:
+            raise Unprocessable("Bậc \"đến\" phải lớn hơn \"từ\"", field_errors={name: ["Không hợp lệ"]})
+        if (lo is not None and lo < 0) or (hi is not None and hi < 0):
+            raise Unprocessable("Bậc không được âm", field_errors={name: ["Không hợp lệ"]})
     if is_update and obj.id:
         used = db.session.scalar(select(func.count()).where(TripPayLine.rate_id == obj.id))
         if used and changed - {"valid_to", "active", "note"}:
@@ -125,6 +130,8 @@ def _rate_hook(obj: TripRate, is_update: bool, changed: set[str]):
         (TripRate.from_location_id == obj.from_location_id) if obj.from_location_id else TripRate.from_location_id.is_(None),
         (TripRate.to_location_id == obj.to_location_id) if obj.to_location_id else TripRate.to_location_id.is_(None),
         (TripRate.area_id == obj.area_id) if obj.area_id else TripRate.area_id.is_(None),
+        *[(getattr(TripRate, k) == getattr(obj, k)) if getattr(obj, k) is not None else getattr(TripRate, k).is_(None)
+          for k in ("km_from", "km_to", "weight_from_kg", "weight_to_kg")],
         or_(TripRate.valid_to.is_(None), TripRate.valid_to > obj.valid_from),
     )
     if obj.valid_to:
@@ -248,6 +255,9 @@ RESOURCES: dict[str, Resource] = {r.name: r for r in [
         F("from_location_id", "Điểm đi", "fk", **LOC_FK), F("to_location_id", "Điểm đến", "fk", **LOC_FK),
         F("area_id", "Vùng", "fk", fk_model=WorkingArea), F("customer_id", "Khách hàng", "fk", fk_model=Customer),
         F("unit", "Đơn vị", "choice", required=True, choices=RateUnit.LABELS, default="PER_TRIP"),
+        F("km_from", "Từ km", "float", list=False), F("km_to", "Đến km (không gồm)", "float", list=False),
+        F("weight_from_kg", "Từ tải trọng (kg)", "int", list=False),
+        F("weight_to_kg", "Đến tải trọng (kg, không gồm)", "int", list=False),
         F("price", "Đơn giá", "decimal", required=True), F("valid_from", "Hiệu lực từ", "date", required=True),
         F("valid_to", "Đến (không gồm)", "date"), F("note", "Ghi chú", list=False),
         F("active", "Đang dùng", "bool", default=True),

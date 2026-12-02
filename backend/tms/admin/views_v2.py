@@ -53,7 +53,7 @@ from .support import a_int, f_date, f_decimal, f_int, f_str, page, paged
 EVENT_LABELS = {
     "CREATE": "Tạo chuyến", "ASSIGN": "Giao lệnh", "UNASSIGN": "Rút lệnh", "ACCEPT": "Tài xế nhận lệnh",
     "REJECT": "Tài xế từ chối", "ARRIVE": "Đến nơi", "DONE": "Hoàn thành chặng", "SKIP": "Bỏ chặng",
-    "INCIDENT": "Sự cố", "CONTAINER": "Cập nhật số cont", "REASSIGN": "Đổi tài xế", "OUTSOURCE": "Thuê xe ngoài", "CANCEL": "Hủy chuyến",
+    "INCIDENT": "Sự cố", "CONTAINER": "Cập nhật số cont", "QUICK": "Lệnh điều độ nhanh", "REASSIGN": "Đổi tài xế", "OUTSOURCE": "Thuê xe ngoài", "CANCEL": "Hủy chuyến",
     "COMPLETE": "Hoàn thành chuyến", "APPROVE": "Duyệt chuyến", "REVOKE": "Thu hồi duyệt", "OVERRIDE": "Đặt tiền tay",
     "PAY_MANUAL": "Thêm khoản tiền", "UPDATE": "Sửa chuyến", "LOCK": "Khóa theo kỳ lương",
 }
@@ -187,6 +187,53 @@ def orders():
                            customers=db.session.scalars(select(Customer).where(Customer.active.is_(True))
                                                         .order_by(Customer.name)).all(),
                            lines=db.session.scalars(select(ShippingLine).order_by(ShippingLine.code)).all())
+
+
+@bp.route("/dispatch/new", methods=["GET", "POST"])
+@page(P.DISPATCH)
+def dispatch_new():
+    """Lệnh điều độ một bước: booking xuất / bill nhập + container + điểm + giao tài xế."""
+    if request.method == "POST":
+        conts = []
+        sizes = request.form.getlist("c_size")
+        for i, size in enumerate(sizes):
+            if not size:
+                continue
+            def pick(name, i=i):
+                vals = request.form.getlist(name)
+                return (vals[i].strip() if i < len(vals) else "") or None
+            qty, no, w = pick("c_qty"), pick("c_no"), pick("c_weight")
+            conts.append({"size_type": size, "qty": int(qty) if qty else 1, "container_no": no,
+                          "weight_kg": int(w) if w else None})
+        km = f_str("distance_km")
+        r = dispatch_service.quick_dispatch(
+            g.user, f_str("kind", True), f_str("ref_no", True), f_int("customer_id", True), conts,
+            shipping_line_id=f_int("shipping_line_id"), vessel=f_str("vessel"), cutoff_cy=_dt("cutoff_cy"),
+            empty_return_deadline=f_date("empty_return_deadline"), storage_deadline=f_date("storage_deadline"),
+            loc_a_id=f_int("loc_a_id"), loc_b_id=f_int("loc_b_id"), loc_c_id=f_int("loc_c_id"),
+            planned_start=_dt("planned_start"), per_container=request.form.get("per_container") != "0",
+            driver_id=f_int("driver_id"), vehicle_id=f_int("vehicle_id"), trailer_id=f_int("trailer_id"),
+            force=request.form.get("force") == "1", distance_km=float(km) if km else None, note=f_str("note"))
+        o = r["order"]
+        msg = f"Đã tạo lệnh {o.ref_no}: {len(r['trips'])} chuyến"
+        if r["assigned"]:
+            msg += f", đã giao {len(r['assigned'])} chuyến cho tài xế (tài xế nhận thông báo trên app)"
+        flash(msg, "success")
+        for p_ in r["problems"]:
+            flash("Chưa giao được " + p_, "error")
+        return redirect(url_for("admin.order_detail", order_id=o.id))
+    on_shift = {sh.driver_id: sh for sh in db.session.scalars(select(DriverShift).where(
+        DriverShift.status == ShiftStatus.OPEN))}
+    return render_template(
+        "admin/dispatch_new.html", OrderKind=OrderKind, drivers=_drivers(), on_shift=on_shift,
+        customers=db.session.scalars(select(Customer).where(Customer.active.is_(True)).order_by(Customer.name)).all(),
+        lines=db.session.scalars(select(ShippingLine).order_by(ShippingLine.code)).all(),
+        locations=db.session.scalars(select(Location).where(Location.active.is_(True))
+                                     .order_by(Location.kind, Location.name)).all(),
+        vehicles=db.session.scalars(select(Vehicle).where(Vehicle.status == "ACTIVE")
+                                    .order_by(Vehicle.license_plate)).all(),
+        trailers=db.session.scalars(select(Trailer).where(Trailer.status == "ACTIVE").order_by(Trailer.plate)).all(),
+        sizes=["20DC", "40DC", "40HC", "45HC", "20RF", "40RF", "20OT", "40OT", "20FR", "40FR"])
 
 
 @bp.route("/orders/<int:order_id>", methods=["GET", "POST"])
@@ -609,6 +656,30 @@ REPORTS = {
     "ledger": ("Công nợ tạm ứng", [("code", "Mã TX"), ("driver", "Tài xế"), ("balance", "Dư nợ"),
                                    ("last_entry", "Phát sinh cuối"), ("oldest_advance_days", "Tuổi nợ (ngày)")]),
 }
+
+
+PROFIT_COLS = [("day", "Ngày"), ("trip", "Chuyến"), ("kind", "Loại"), ("order", "Booking / bill"),
+               ("customer", "Khách hàng"), ("containers", "Container"), ("driver", "Tài xế / đối tác"),
+               ("vehicle", "Xe"), ("km", "Km"), ("status_label", "Trạng thái"), ("revenue", "Doanh thu"),
+               ("driver_pay", "Tiền chuyến TX"), ("partner_cost", "Thuê ngoài"), ("expenses", "Chi phí đã duyệt"),
+               ("expenses_pending", "Chi phí chờ duyệt"), ("cost", "Tổng chi phí"), ("profit", "Lãi / lỗ"),
+               ("margin_pct", "Tỷ suất %"), ("rebill", "Chi hộ (thu lại khách)")]
+
+
+@bp.route("/profit")
+@page(P.PROFIT_VIEW)
+def profit():
+    """Doanh thu – chi phí – lãi lỗ từng chuyến, theo ngày và tổng."""
+    today = business_date()
+    d_from, d_to = _a_date("date_from", today), _a_date("date_to", today)
+    data = report_v2.trip_profit(g.user, d_from, d_to, a_int("customer_id"))
+    if request.args.get("export") == "xlsx":
+        return Response(report_v2.to_xlsx(data["rows"], PROFIT_COLS, f"Lãi lỗ chuyến {d_from} – {d_to}"),
+                        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="lai_lo_{d_from}_{d_to}.xlsx"'})
+    return render_template("admin/profit.html", data=data, d_from=d_from, d_to=d_to, today=today,
+                           revenue_on=settings_service.get("revenue.enabled"),
+                           customers=db.session.scalars(select(Customer).order_by(Customer.name)).all())
 
 
 @bp.route("/reports2")

@@ -35,8 +35,9 @@ class RateUnit:
     PER_TRIP = "PER_TRIP"
     PER_CONTAINER = "PER_CONTAINER"
     PER_KM = "PER_KM"
-    ALL = (PER_TRIP, PER_CONTAINER, PER_KM)
-    LABELS = {PER_TRIP: "/ chuyến (chặng)", PER_CONTAINER: "/ container", PER_KM: "/ km"}
+    PER_TON = "PER_TON"
+    ALL = (PER_TRIP, PER_CONTAINER, PER_KM, PER_TON)
+    LABELS = {PER_TRIP: "/ chuyến (chặng)", PER_CONTAINER: "/ container", PER_KM: "/ km", PER_TON: "/ tấn hàng"}
 
 
 class TripRate(TimestampMixin, Model):
@@ -68,6 +69,11 @@ class TripRate(TimestampMixin, Model):
     price: Mapped[Decimal] = mapped_column(MONEY)
     valid_from: Mapped[date] = mapped_column(Date)
     valid_to: Mapped[date | None] = mapped_column(Date)
+    # Bậc quãng đường / tải trọng (để trống = không giới hạn): khớp khi từ <= giá trị < đến
+    km_from: Mapped[float | None] = mapped_column(Float)
+    km_to: Mapped[float | None] = mapped_column(Float)
+    weight_from_kg: Mapped[int | None] = mapped_column(Integer)
+    weight_to_kg: Mapped[int | None] = mapped_column(Integer)
     note: Mapped[str | None] = mapped_column(String(255))
     active: Mapped[bool] = mapped_column(default=True)
 

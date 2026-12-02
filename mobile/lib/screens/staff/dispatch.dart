@@ -4,6 +4,7 @@ import '../../core/format.dart';
 import '../../core/session.dart';
 import '../../widgets/common.dart';
 import 'common.dart';
+import 'web_page.dart';
 
 const _tripFilters = [
   ('PLANNED', 'Chờ giao'),
@@ -33,12 +34,37 @@ class DispatchTab extends StatefulWidget {
 
 class _DispatchTabState extends State<DispatchTab> {
   String _status = 'PLANNED';
+  int _gen = 0;
 
   Future<List<Map<String, dynamic>>> _load(AppSession s) async =>
       itemsOf(await s.api.get('/api/v1/trips', query: {'status': _status, 'limit': '100'}));
 
   @override
   Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    return Stack(children: [
+      _list(),
+      if (s.can('dispatch.manage'))
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: FloatingActionButton.extended(
+            heroTag: 'new-dispatch',
+            icon: const Icon(Icons.add_road),
+            label: const Text('Lệnh mới'),
+            onPressed: () async {
+              await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const WebPageScreen(title: 'Lệnh điều độ mới', path: '/admin/dispatch/new')));
+              setState(() => _gen++); // tải lại danh sách
+            },
+          ),
+        ),
+    ]);
+  }
+
+  Widget _list() {
     return Column(children: [
       SizedBox(
         height: 52,
@@ -56,7 +82,7 @@ class _DispatchTabState extends State<DispatchTab> {
       ),
       Expanded(
         child: ApiList(
-          key: ValueKey(_status),
+          key: ValueKey('$_status-$_gen'),
           load: _load,
           empty: 'Không có chuyến',
           itemBuilder: (ctx, t, reload) => Card(

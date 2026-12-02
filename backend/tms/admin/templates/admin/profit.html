@@ -1,0 +1,29 @@
+{% extends "admin/base.html" %}
+{% block title %}Lãi lỗ chuyến{% endblock %}
+{% block content %}
+{% set t = data.total %}
+<div class="head"><div><h1>Doanh thu – chi phí – lãi lỗ chuyến</h1>
+<p class="sub">Chuyến đã duyệt dùng số đã chốt; chuyến chưa duyệt <b>tạm tính</b> theo bảng giá (*). Chi phí gồm tiền chuyến tài xế, thuê xe ngoài, chi phí tài xế kê (đã duyệt + chờ duyệt). "Chi hộ khách hàng" không tính vào chi phí.</p></div>
+<form method="get" class="actions"><label>Từ<input type="date" name="date_from" value="{{ d_from.isoformat() }}"></label><label>Đến<input type="date" name="date_to" value="{{ d_to.isoformat() }}"></label>
+<label>Khách hàng<select name="customer_id"><option value="">Tất cả</option>{% for c in customers %}<option value="{{ c.id }}" {{ 'selected' if request.args.customer_id == c.id|string }}>{{ c.name }}</option>{% endfor %}</select></label>
+<button class="btn ghost">Xem</button><a class="btn ghost" href="{{ url_for('admin.profit', date_from=d_from.isoformat(), date_to=d_to.isoformat(), customer_id=request.args.customer_id or '', export='xlsx') }}">Tải Excel</a></form></div>
+{% if not revenue_on %}<div class="flash info">Chưa bật tính doanh thu chính thức (Cấu hình → Doanh thu). Doanh thu dưới đây là tạm tính theo bảng giá <b>Bán cho khách</b>; chuyến chưa có giá bán hiện "—".</div>{% endif %}
+<div class="grid g4">
+<div class="card stat"><div class="k">Số chuyến</div><div class="v">{{ t.trips or 0 }}</div>{% if t.no_price %}<div class="neg">{{ t.no_price }} chuyến chưa có giá bán</div>{% endif %}</div>
+<div class="card stat"><div class="k">Doanh thu</div><div class="v">{{ (t.revenue or 0) | vnd }}</div></div>
+<div class="card stat"><div class="k">Tổng chi phí</div><div class="v">{{ (t.cost or 0) | vnd }}</div><div class="muted">TX {{ (t.driver_pay or 0) | vnd }} · thuê ngoài {{ (t.partner_cost or 0) | vnd }} · kê {{ (t.expenses or 0) | vnd }}</div></div>
+<div class="card stat"><div class="k">Lãi / lỗ</div><div class="v {{ 'neg' if (t.profit or '0')|float < 0 }}">{{ (t.profit or 0) | vnd }}</div></div>
+</div>
+{% if data.by_day | length > 1 %}<div class="card"><h2>Theo ngày</h2><table><thead><tr><th>Ngày</th><th class="num">Chuyến</th><th class="num">Doanh thu</th><th class="num">Tiền chuyến TX</th><th class="num">Thuê ngoài</th><th class="num">Chi phí kê</th><th class="num">Lãi / lỗ</th></tr></thead>
+{% for d in data.by_day %}<tr><td>{{ d.day | dmy }}</td><td class="num">{{ d.trips | float | int }}</td><td class="num">{{ d.revenue | vnd }}</td><td class="num">{{ d.driver_pay | vnd }}</td><td class="num">{{ d.partner_cost | vnd }}</td><td class="num">{{ d.expenses | vnd }}</td><td class="num {{ 'neg' if d.profit|float < 0 }}"><strong>{{ d.profit | vnd }}</strong></td></tr>{% endfor %}</table></div>{% endif %}
+<div class="card"><h2>Từng chuyến</h2><table><thead><tr><th>Ngày</th><th>Chuyến</th><th>Booking / bill · khách</th><th>Cont</th><th>Tài xế · xe</th><th class="num">Km</th><th class="num">Doanh thu</th><th class="num">Tiền chuyến TX</th><th class="num">Thuê ngoài</th><th class="num">Chi phí kê</th><th class="num">Lãi / lỗ</th><th class="num">%</th></tr></thead>
+{% for r in data.rows %}<tr>
+<td>{{ r.day | dmy }}</td><td><a class="mono" href="{{ url_for('admin.trip_detail', trip_id=r.id) }}">{{ r.trip }}</a><br><span class="muted">{{ r.status_label }}</span></td>
+<td>{{ 'XUẤT' if r.kind == 'EXPORT' else ('NHẬP' if r.kind == 'IMPORT' else 'NĐ') }} {{ r.order }}<br><span class="muted">{{ r.customer }}</span></td><td class="mono">{{ r.containers }}</td>
+<td>{{ r.driver or '—' }}<br><span class="muted">{{ r.vehicle or '' }}</span></td><td class="num">{{ r.km if r.km is not none else '' }}</td>
+<td class="num">{% if r.revenue is not none %}{{ r.revenue | vnd }}{{ '*' if r.revenue_estimated }}{% else %}<span class="neg">—</span>{% endif %}</td>
+<td class="num">{{ r.driver_pay | vnd }}</td><td class="num">{{ r.partner_cost | vnd }}</td>
+<td class="num">{{ r.expenses | vnd }}{% if r.expenses_pending|float %}<br><span class="muted">+{{ r.expenses_pending | vnd }} chờ duyệt</span>{% endif %}{% if r.rebill|float %}<br><span class="muted">chi hộ {{ r.rebill | vnd }}</span>{% endif %}</td>
+<td class="num {{ 'neg' if r.profit is not none and r.profit|float < 0 }}"><strong>{{ r.profit | vnd if r.profit is not none else '—' }}</strong></td><td class="num">{{ r.margin_pct if r.margin_pct is not none else '' }}</td></tr>
+{% else %}<tr><td colspan="12" class="empty">Không có chuyến trong khoảng ngày này</td></tr>{% endfor %}</table></div>
+{% endblock %}

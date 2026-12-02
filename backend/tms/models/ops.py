@@ -101,7 +101,7 @@ class LegType:
     ALL = (PICKUP_EMPTY, STUFFING, DROP_FULL, PICKUP_FULL, DELIVERY, RETURN_EMPTY, PICKUP, DROP, CUSTOM)
     LABELS = {
         PICKUP_EMPTY: "Lấy rỗng", STUFFING: "Đóng hàng", DROP_FULL: "Hạ bãi/cảng", PICKUP_FULL: "Lấy hàng",
-        DELIVERY: "Giao hàng", RETURN_EMPTY: "Trả rỗng", PICKUP: "Nhận hàng", DROP: "Giao hàng", CUSTOM: "Khác",
+        DELIVERY: "Rút hàng / giao hàng", RETURN_EMPTY: "Trả rỗng", PICKUP: "Nhận hàng", DROP: "Giao hàng", CUSTOM: "Khác",
     }
     TEMPLATE = {
         "EXPORT": [(PICKUP_EMPTY, "loc_a"), (STUFFING, "loc_b"), (DROP_FULL, "loc_c")],

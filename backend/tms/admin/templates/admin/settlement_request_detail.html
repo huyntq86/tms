@@ -7,10 +7,10 @@
 <div class="actions"><a class="btn ghost" href="{{ url_for('admin.settlement_requests') }}">‹ Danh sách</a><a class="btn ghost" target="_blank" href="{{ url_for('admin.settlement_request_print', req_id=r.id) }}">In phiếu</a></div></div>
 
 <div class="grid g4">
-<div class="card stat"><div class="muted">Tài xế đề nghị</div><div class="big">{{ r.requested_total | vnd }}</div></div>
-<div class="card stat"><div class="muted">Tổng kê khai (trừ khoản bị loại)</div><div class="big {{ 'neg' if r.requested_total != r.declared_total }}">{{ r.declared_total | vnd }}</div>{% if r.requested_total != r.declared_total %}<div class="neg">Chênh {{ (r.requested_total - r.declared_total) | vnd }} so với đề nghị</div>{% endif %}</div>
-<div class="card stat"><div class="muted">Kế toán xác nhận hợp lệ</div><div class="big">{{ r.approved_total | vnd }}</div></div>
-<div class="card stat"><div class="muted">Công nợ tạm ứng hiện tại</div><div class="big">{{ balance | vnd }}</div></div>
+<div class="card stat"><div class="k">Tài xế đề nghị</div><div class="v">{{ r.requested_total | vnd }}</div></div>
+<div class="card stat"><div class="k">Tổng kê khai (trừ khoản bị loại)</div><div class="v {{ 'neg' if r.requested_total != r.declared_total }}">{{ r.declared_total | vnd }}</div>{% if r.requested_total != r.declared_total %}<div class="neg">Chênh {{ (r.requested_total - r.declared_total) | vnd }} so với đề nghị</div>{% endif %}</div>
+<div class="card stat"><div class="k">Kế toán xác nhận hợp lệ</div><div class="v">{{ r.approved_total | vnd }}</div></div>
+<div class="card stat"><div class="k">Công nợ tạm ứng hiện tại</div><div class="v">{{ balance | vnd }}</div></div>
 </div>
 
 <div class="card"><table class="kv">

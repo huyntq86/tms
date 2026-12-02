@@ -122,3 +122,11 @@ def on_day(monkeypatch):
 CONT20, CONT40 = 1, 2
 CATLAI, BINHDUONG, DONGNAI = 1, 2, 3
 SPARE_VEHICLE = 3
+
+
+@pytest.fixture(autouse=True)
+def _no_night_surcharge(monkeypatch):
+    """Phụ phí chạy đêm (22h – 5h) tính theo giờ thật: tắt trong test để kết quả không phụ thuộc giờ chạy test."""
+    from tms.services import pay_engine
+
+    monkeypatch.setattr(pay_engine, "_in_window", lambda *a, **k: False)

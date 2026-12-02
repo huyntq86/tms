@@ -182,8 +182,14 @@ def dashboard():
         stats["approved_amount"] = sum((r[3] or Decimal(0) for r in by_type), Decimal(0))
         stats["pending"] = by_status.get(AttStatus.SUBMITTED, 0)
     max_daily = max([r[1] for r in daily] or [1])
+    profit_today = None
+    if has_perm(g.user, P.PROFIT_VIEW):
+        from ..services import report_v2
+
+        profit_today = report_v2.trip_profit(g.user, business_date(), business_date())["total"]
     return render_template("admin/dashboard.html", periods=periods, period=period, stats=stats,
-                           by_status=by_status, by_type=by_type, daily=daily, max_daily=max_daily)
+                           by_status=by_status, by_type=by_type, daily=daily, max_daily=max_daily,
+                           profit_today=profit_today)
 
 
 # ---------------- Attendances ----------------

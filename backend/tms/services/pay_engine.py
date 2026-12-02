@@ -51,6 +51,8 @@ class Result:
     missing: list[str] = field(default_factory=list)
     revenue: Decimal | None = None
     revenue_missing: bool = False
+    km: float | None = None
+    km_estimated: bool = False
 
     @property
     def total(self) -> Decimal:
@@ -59,7 +61,7 @@ class Result:
 
 def match_rate(rate_kind: str, scope: str, job_type: str, size_group: str | None, from_id: int | None,
                to_id: int | None, area_id: int | None, customer_id: int | None, day: date,
-               has_km: bool) -> TripRate | None:
+               has_km: bool, km: float | None = None, weight_kg: int | None = None) -> TripRate | None:
     stmt = select(TripRate).where(
         TripRate.rate_kind == rate_kind, TripRate.scope == scope, TripRate.active.is_(True),
         TripRate.job_type.in_([job_type, "ANY"]), TripRate.valid_from <= day,
@@ -75,22 +77,70 @@ def match_rate(rate_kind: str, scope: str, job_type: str, size_group: str | None
             continue
         if r.basis == RateBasis.KM and not has_km:
             continue
+        # bậc quãng đường / tải trọng
+        if not _in_band(km, r.km_from, r.km_to) or not _in_band(weight_kg, r.weight_from_kg, r.weight_to_kg):
+            continue
+        if r.unit == RateUnit.PER_TON and not weight_kg:
+            continue
+        banded = (r.km_from is not None or r.km_to is not None) + (r.weight_from_kg is not None
+                                                                   or r.weight_to_kg is not None)
         score = BASIS_SCORE[r.basis] + (100 if r.customer_id else 0) + (5 if r.size_group else 0) + (
-            3 if r.job_type != "ANY" else 0)
+            3 if r.job_type != "ANY" else 0) + 2 * banded
         key = (score, r.valid_from, r.id)
         if best_key is None or key > best_key:
             best, best_key = r, key
     return best
 
 
-def _amount(rate: TripRate, n_containers: int, km: float | None) -> tuple[Decimal, float]:
+def _in_band(value, lo, hi) -> bool:
+    if lo is None and hi is None:
+        return True
+    if value is None:
+        return False
+    return (lo is None or value >= lo) and (hi is None or value < hi)
+
+
+def _amount(rate: TripRate, n_containers: int, km: float | None, weight_kg: int | None = None) -> tuple[Decimal, float]:
     if rate.unit == RateUnit.PER_CONTAINER:
         qty = float(max(n_containers, 1))
     elif rate.unit == RateUnit.PER_KM:
         qty = float(km or 0)
+    elif rate.unit == RateUnit.PER_TON:
+        qty = round((weight_kg or 0) / 1000, 3)
     else:
         qty = 1.0
     return (Decimal(rate.price) * Decimal(str(qty))).quantize(Q2), qty
+
+
+def _haversine_km(a, b) -> float:
+    lat1, lng1, lat2, lng2 = map(math.radians, (a.lat, a.lng, b.lat, b.lng))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2
+    return 2 * 6371.0 * math.asin(math.sqrt(h))
+
+
+def estimate_km(trip: Trip) -> float | None:
+    """Ước tính quãng đường chuyến: cộng khoảng cách giữa các điểm liên tiếp có tọa độ × hệ số đường bộ."""
+    pts = [lg.location for lg in _active_legs(trip) if lg.location and lg.location.lat is not None
+           and lg.location.lng is not None]
+    if len(pts) < 2:
+        return None
+    straight = sum(_haversine_km(a, b) for a, b in zip(pts, pts[1:], strict=False))
+    return round(straight * float(cfg.get("route.road_factor") or 1.3), 1)
+
+
+def trip_km(trip: Trip) -> tuple[float | None, bool]:
+    """(km, có phải ước tính): km nhập tay ưu tiên; không có thì ước tính từ tọa độ nếu bật cấu hình."""
+    if trip.distance_km is not None:
+        return trip.distance_km, False
+    if cfg.get("route.auto_distance"):
+        km = estimate_km(trip)
+        return km, km is not None
+    return None, False
+
+
+def trip_weight_kg(trip: Trip) -> int | None:
+    w = [c.weight_kg for c in trip.containers if c.weight_kg]
+    return sum(w) if w else None
 
 
 def _area(loc_id: int | None) -> int | None:
@@ -139,21 +189,24 @@ def _split(trip: Trip, amount: Decimal) -> dict[int, Decimal]:
     return out
 
 
-def compute(trip: Trip) -> Result:
+def compute(trip: Trip, revenue: bool | None = None) -> Result:
     res = Result()
     day = pay_day(trip)
     customer_id = trip.order.customer_id
     size = _size_group(trip)
     n = max(len(trip.trip_containers), 1)
-    km = trip.distance_km
+    km, res.km_estimated = trip_km(trip)
+    res.km = km
+    wt = trip_weight_kg(trip)
     scope = cfg.get("pay.scope")
 
     # Doanh thu (giá bán cho khách) – luôn theo cả chuyến
-    if cfg.get("revenue.enabled"):
+    if cfg.get("revenue.enabled") if revenue is None else revenue:
         f, t = _trip_route(trip)
-        r = match_rate("REVENUE", "TRIP", trip.order.kind, size, f, t, _area(t), customer_id, day, km is not None)
+        r = match_rate("REVENUE", "TRIP", trip.order.kind, size, f, t, _area(t), customer_id, day, km is not None,
+                       km, wt)
         if r:
-            res.revenue, _ = _amount(r, n, km)
+            res.revenue, _ = _amount(r, n, km, wt)
         else:
             res.revenue_missing = True
 
@@ -168,22 +221,23 @@ def compute(trip: Trip) -> Result:
         prev_loc = None
         for lg in _active_legs(trip):
             r = match_rate("PAY", "LEG", lg.leg_type, size, prev_loc, lg.location_id, _area(lg.location_id),
-                           customer_id, day, km is not None)
+                           customer_id, day, km is not None, km, wt)
             label = LegType.LABELS.get(lg.leg_type, lg.leg_type)
             if r is None:
                 res.missing.append(f"Chặng {lg.seq} ({label})")
             else:
-                amt, qty = _amount(r, n, km)
+                amt, qty = _amount(r, n, km, wt)
                 res.lines.append(Line(lg.driver_id or trip.driver_id, "BASE", f"Chặng {lg.seq}: {label}", amt, qty,
                                       Decimal(r.price), r.id, leg_id=lg.id))
             prev_loc = lg.location_id
     else:
         f, t = _trip_route(trip)
-        r = match_rate("PAY", "TRIP", trip.order.kind, size, f, t, _area(t), customer_id, day, km is not None)
+        r = match_rate("PAY", "TRIP", trip.order.kind, size, f, t, _area(t), customer_id, day, km is not None,
+                       km, wt)
         if r is None:
             res.missing.append("Cả chuyến")
         else:
-            amt, qty = _amount(r, n, km)
+            amt, qty = _amount(r, n, km, wt)
             for d, part in _split(trip, amt).items():
                 res.lines.append(Line(d, "BASE", f"Tiền chuyến {trip.code}", part, qty, Decimal(r.price), r.id))
 

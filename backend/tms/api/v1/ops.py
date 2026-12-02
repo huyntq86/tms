@@ -147,6 +147,48 @@ def create_order():
     return jsonify(order_out(dispatch_service.create_order(current_user(), **b.model_dump()))), 201
 
 
+class QuickContainerIn(BaseModel):
+    size_type: str
+    qty: int = Field(default=1, ge=1, le=50)
+    container_no: str | None = None
+    seal_no: str | None = None
+    weight_kg: int | None = Field(default=None, ge=0)
+
+
+class QuickDispatchIn(BaseModel):
+    kind: str
+    ref_no: str = Field(min_length=1, max_length=60)
+    customer_id: int
+    containers: list[QuickContainerIn] = []
+    shipping_line_id: int | None = None
+    vessel: str | None = None
+    cutoff_cy: datetime | None = None
+    empty_return_deadline: date | None = None
+    storage_deadline: date | None = None
+    loc_a_id: int | None = None
+    loc_b_id: int | None = None
+    loc_c_id: int | None = None
+    planned_start: datetime | None = None
+    per_container: bool = True
+    driver_id: int | None = None
+    vehicle_id: int | None = None
+    trailer_id: int | None = None
+    force: bool = False
+    distance_km: float | None = Field(default=None, ge=0)
+    note: str | None = None
+
+
+@bp.post("/dispatch/quick")
+@api_auth(P.DISPATCH)
+def quick_dispatch():
+    """Lệnh điều độ một bước: tạo booking / bill, container, chuyến và giao tài xế."""
+    b = parse_body(QuickDispatchIn)
+    data = b.model_dump()
+    r = dispatch_service.quick_dispatch(current_user(), **data)
+    return jsonify({"order": order_out(r["order"]), "trips": [trip_out(t) for t in r["trips"]],
+                    "assigned": r["assigned"], "problems": r["problems"]}), 201
+
+
 @bp.get("/orders/<int:order_id>")
 @api_auth(P.DISPATCH, P.REPORT_VIEW)
 def get_order(order_id):

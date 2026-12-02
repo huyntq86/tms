@@ -14,6 +14,12 @@
   </form>
 </div>
 
+{% if profit_today is not none %}<div class="grid g4">
+  <div class="card stat"><div class="k">Chuyến hôm nay</div><div class="v">{{ profit_today.trips or 0 }}</div></div>
+  <div class="card stat"><div class="k">Doanh thu hôm nay</div><div class="v">{{ (profit_today.revenue or 0) | vnd }}</div></div>
+  <div class="card stat"><div class="k">Chi phí hôm nay</div><div class="v">{{ (profit_today.cost or 0) | vnd }}</div></div>
+  <div class="card stat"><div class="k">Lãi / lỗ hôm nay</div><div class="v {{ 'neg' if (profit_today.profit or '0')|float < 0 }}">{{ (profit_today.profit or 0) | vnd }}</div><a href="{{ url_for('admin.profit') }}">Chi tiết từng chuyến ›</a></div>
+</div>{% endif %}
 <div class="grid g4">
   <div class="card stat"><div class="k">Tài xế đang hoạt động</div><div class="v">{{ stats.drivers }}</div></div>
   <div class="card stat"><div class="k">Công chờ duyệt</div><div class="v">{{ stats.pending or 0 }}</div>

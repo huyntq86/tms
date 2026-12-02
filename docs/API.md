@@ -209,3 +209,14 @@ Phiếu đề nghị giải trừ (tài xế lập):
 | GET | `/api/v1/me/trips/<id>/expenses` | Chi phí của chuyến, tổng theo loại, có HĐ / ngoài HĐ, khoản chưa lập phiếu, các phiếu đề nghị |
 
 Web: **Tiền → Đề nghị giải trừ** (danh sách, đối chiếu từng khoản, giải trừ / trả lại, in phiếu).
+
+## Điều độ một bước, lãi lỗ, bảng giá theo km / tải trọng (0.7)
+
+| Phương thức | Đường dẫn | Ghi chú |
+|---|---|---|
+| POST | `/api/v1/dispatch/quick` | `{kind, ref_no, customer_id, containers:[{size_type, qty, container_no, weight_kg}], shipping_line_id, vessel, cutoff_cy, empty_return_deadline, storage_deadline, loc_a_id, loc_b_id, loc_c_id, planned_start, per_container, driver_id, vehicle_id, trailer_id, force, distance_km, note}` → đơn + chuyến + giao tài xế; `problems` = lý do chưa giao được |
+| GET | `/api/v1/reports/profit?date_from&date_to&customer_id` | Doanh thu / tiền chuyến TX / thuê ngoài / chi phí (đã duyệt, chờ duyệt) / lãi lỗ từng chuyến, theo ngày, tổng. Quyền `report.profit` (Kế toán, Chốt kỳ, Quản lý) |
+
+Bảng giá chuyến (`/api/v1/res/trip-rates`) thêm `km_from`, `km_to`, `weight_from_kg`, `weight_to_kg` (bậc, "đến" không gồm) và đơn vị `PER_TON`. Chuyến không nhập km: tự ước tính từ tọa độ các điểm × `route.road_factor` (mặc định 1,3) nếu bật `route.auto_distance`.
+
+Web: **Điều độ → Lệnh điều độ mới** (`/admin/dispatch/new`), **Lương & báo cáo → Lãi lỗ chuyến** (`/admin/profit`, tải Excel), ô doanh thu / chi phí / lãi lỗ hôm nay trên Tổng quan.
