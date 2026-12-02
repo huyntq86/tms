@@ -22,6 +22,7 @@ from ..models import (
     LeaveRequest,
     LegType,
     Location,
+    MgrStatus,
     Notification,
     Order,
     OrderKind,
@@ -29,6 +30,7 @@ from ..models import (
     Partner,
     PayItem,
     PayrollPeriod,
+    ReqStatus,
     ShiftStatus,
     ShippingLine,
     Trailer,
@@ -386,10 +388,14 @@ def advances(adv_id=None):
 
 
 @bp.route("/expenses", methods=["GET", "POST"])
-@page(P.EXPENSE_VIEW, P.EXPENSE_REVIEW)
+@page(P.EXPENSE_VIEW, P.EXPENSE_REVIEW, P.EXPENSE_MGR)
 def expenses():
     if request.method == "POST":
         act = request.form.get("action")
+        if act in ("mgr_approve", "mgr_reject"):
+            cash_service.mgr_decide_expense(g.user, f_int("id", True), act == "mgr_approve", f_str("note"))
+            flash("Đã ghi nhận ý kiến quản lý", "success")
+            return _back("admin.expenses")
         if act == "create":
             cash_service.create_expense(
                 g.user, f_int("category_id", True), f_date("spent_on", True), total=f_decimal("total", True),
@@ -404,11 +410,61 @@ def expenses():
         return _back("admin.expenses")
     stmt = cash_service.expenses_stmt(g.user, request.args.get("status"), a_int("driver_id"), a_int("trip_id"),
                                       _a_date("date_from"), _a_date("date_to"))
+    if request.args.get("mgr"):
+        stmt = stmt.where(cash_service.Expense.mgr_status == request.args["mgr"])
+    if request.args.get("doc") in ("invoice", "no_invoice"):
+        stmt = stmt.where(cash_service.Expense.has_invoice.is_(request.args["doc"] == "invoice"))
     data = paged(stmt, 40)
     photos = {e.id: attachment_service.list_for("EXPENSE", e.id) for e in data["items"]}
     return render_template("admin/expenses.html", data=data, photos=photos, ExpStatus=ExpStatus, drivers=_drivers(),
+                           MgrStatus=MgrStatus,
                            cats=db.session.scalars(select(ExpenseCategory).where(ExpenseCategory.active.is_(True))
                                                    .order_by(ExpenseCategory.name)).all(), today=business_date())
+
+
+@bp.route("/settlement-requests")
+@page(P.SETTLEMENT, P.EXPENSE_VIEW, P.EXPENSE_MGR)
+def settlement_requests():
+    stmt = cash_service.requests_stmt(g.user, request.args.get("status", ReqStatus.SUBMITTED if
+                                                                has_perm(g.user, P.SETTLEMENT) else ""),
+                                      a_int("driver_id"))
+    return render_template("admin/settlement_requests.html", data=paged(stmt, 40), ReqStatus=ReqStatus,
+                           drivers=_drivers())
+
+
+@bp.route("/settlement-requests/<int:req_id>", methods=["GET", "POST"])
+@page(P.SETTLEMENT, P.EXPENSE_VIEW, P.EXPENSE_MGR)
+def settlement_request_detail(req_id):
+    r = cash_service.get_request(g.user, req_id)
+    if request.method == "POST":
+        act = request.form.get("action")
+        if act in ("approve", "reject"):
+            cash_service.review_expense(g.user, f_int("id", True), act == "approve", f_str("note"),
+                                        invoice_no=f_str("invoice_no"), supplier_tax_code=f_str("supplier_tax_code"))
+            flash("Đã kiểm tra khoản chi phí", "success")
+        elif act in ("mgr_approve", "mgr_reject"):
+            cash_service.mgr_decide_expense(g.user, f_int("id", True), act == "mgr_approve", f_str("note"))
+            flash("Đã ghi nhận ý kiến quản lý", "success")
+        elif act == "settle":
+            r = cash_service.settle_request(g.user, r.id, f_str("resolution") or "CARRY", f_str("note"))
+            flash(f"Đã giải trừ theo phiếu {r.code} ({r.settlement.code})", "success")
+        elif act == "return":
+            cash_service.return_request(g.user, r.id, f_str("note") or "")
+            flash("Đã trả lại phiếu cho tài xế", "success")
+        return redirect(url_for("admin.settlement_request_detail", req_id=req_id))
+    files = {e.id: attachment_service.list_for("EXPENSE", e.id) for e in r.expenses}
+    return render_template("admin/settlement_request_detail.html", r=r, files=files,
+                           req_files=attachment_service.list_for("SETTLEMENT_REQ", r.id), ExpStatus=ExpStatus,
+                           MgrStatus=MgrStatus, ReqStatus=ReqStatus,
+                           balance=cash_service.ledger_balance(r.driver_id))
+
+
+@bp.route("/settlement-requests/<int:req_id>/print")
+@page(P.SETTLEMENT, P.EXPENSE_VIEW, P.EXPENSE_MGR)
+def settlement_request_print(req_id):
+    r = cash_service.get_request(g.user, req_id)
+    return render_template("admin/settlement_request_print.html", r=r, ExpStatus=ExpStatus, MgrStatus=MgrStatus,
+                           now=business_date())
 
 
 @bp.route("/ledger")

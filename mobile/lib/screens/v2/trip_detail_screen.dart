@@ -7,6 +7,7 @@ import '../../core/pending_store.dart';
 import '../../core/session.dart';
 import '../../widgets/common.dart';
 import 'money_screen.dart';
+import 'settlement_screen.dart';
 import 'shift_screen.dart' show OrderKindBadge, TripStatusChip;
 
 /// Chi tiết lệnh: nhận / từ chối, báo mốc từng chặng (GPS + ảnh EIR/phiếu), số cont / seal, báo sự cố, kê chi phí.
@@ -62,6 +63,16 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           '/api/v1/me/trips/${widget.tripId}/containers/${c['id']}', input, PendingStore.newKey(), photos: photos);
       if (mounted) showOk(context, res == null ? 'Mất mạng: đã lưu, sẽ tự gửi khi có mạng' : 'Đã cập nhật số cont');
     });
+  }
+
+  Future<void> _newRequest() async {
+    final nos = _containers.map((c) => c['no']).whereType<String>().join(', ');
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => SettlementRequestFormScreen(
+                tripId: _t!['id'] as int, tripCode: _t!['code'] as String, containerNos: nos.isEmpty ? null : nos)));
+    _load();
   }
 
   Future<void> _addExpense() async {
@@ -260,8 +271,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 title: Text('${x['category']}${x['container_no'] != null ? ' · ${x['container_no']}' : ''}'),
                 subtitle: Text([
                   '${x['status_label'] ?? x['status']}',
+                  expenseDocText(x),
                   '${(x['photos'] as List).length} tệp',
-                  if (x['invoice_no'] != null) 'HĐ ${x['invoice_no']}',
+                  if (x['request_code'] != null) '${x['request_code']}',
                   if (x['review_note'] != null) 'KT: ${x['review_note']}',
                 ].join(' · ')),
                 trailing: Text(formatVnd(x['total'].toString()),
@@ -274,8 +286,44 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
                 child: Text('Chưa kê khoản nào. Lo-lo, kiểm hóa, cắt máng, lưu kho bãi... kê ngay khi trả tiền.')),
+          if (e != null && (e['invoice_total'] != null)) ...[
+            const Divider(),
+            Row(children: [
+              Expanded(child: Text('Có hóa đơn ${formatVnd('${e['invoice_total']}')}')),
+              Text('Ngoài HĐ ${formatVnd('${e['no_invoice_total']}')}'),
+            ]),
+          ],
+          for (final q in ((e?['requests'] as List?) ?? const []).cast<Map<String, dynamic>>())
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.fact_check_outlined, size: 20),
+              title: Text('${q['code']} · đề nghị ${formatVnd('${q['requested_total']}')}'),
+              subtitle: Text('${q['status_label']}'
+                  '${q['status'] == 'SETTLED' ? ' · giải trừ ${formatVnd('${q['approved_total']}')}' : ''}'),
+              onTap: () async {
+                await Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => SettlementRequestDetailScreen(id: q['id'] as int)));
+                _load();
+              },
+            ),
           const SizedBox(height: 4),
-          FilledButton.icon(onPressed: _busy ? null : _addExpense, icon: const Icon(Icons.add), label: const Text('Thêm chi phí')),
+          Row(children: [
+            Expanded(
+              child: FilledButton.icon(
+                  onPressed: _busy ? null : _addExpense, icon: const Icon(Icons.add), label: const Text('Thêm chi phí')),
+            ),
+            if (((e?['open_expense_ids'] as List?) ?? const []).isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _newRequest,
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: Text('Lập phiếu giải trừ (${(e!['open_expense_ids'] as List).length})'),
+                ),
+              ),
+            ],
+          ]),
         ]),
       ),
     );

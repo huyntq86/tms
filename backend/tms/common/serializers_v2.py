@@ -9,13 +9,16 @@ from ..models import (
     LedgerEntry,
     LegStatus,
     LegType,
+    MgrStatus,
     Notification,
     Order,
     OrderKind,
     OrderStatus,
     PayItem,
     PayrollLine,
+    ReqStatus,
     Settlement,
+    SettlementRequest,
     ShiftStatus,
     Trip,
     TripEvent,
@@ -137,7 +140,30 @@ def expense_out(e: Expense, photos: list[Attachment] | None = None) -> dict:
             "invoice_date": d(e.invoice_date), "supplier_name": e.supplier_name,
             "supplier_tax_code": e.supplier_tax_code, "payment_source": e.payment_source, "status": e.status,
             "status_label": ExpStatus.LABELS.get(e.status), "note": e.note, "review_note": e.review_note,
-            "settlement_id": e.settlement_id, "photos": [attachment_out(p) for p in photos or []]}
+            "settlement_id": e.settlement_id, "photos": [attachment_out(p) for p in photos or []],
+            "has_invoice": e.has_invoice, "doc_label": e.doc_label, "mgr_status": e.mgr_status,
+            "mgr_status_label": MgrStatus.LABELS.get(e.mgr_status) if e.mgr_status else None, "mgr_note": e.mgr_note,
+            "request_id": e.request_id, "request_code": e.request.code if e.request else None}
+
+
+def settlement_request_out(r: SettlementRequest, photos: list[Attachment] | None = None,
+                           with_expenses: bool = True) -> dict:
+    from ..services import attachment_service
+
+    out = {"id": r.id, "code": r.code, "driver_id": r.driver_id, "driver": r.driver.full_name,
+           "trip_id": r.trip_id, "trip_code": r.trip.code if r.trip else None, "container_nos": r.container_nos,
+           "requested_total": money(r.requested_total), "declared_total": money(r.declared_total),
+           "approved_total": money(r.approved_total), "difference": money(r.requested_total - r.declared_total),
+           "invoice_total": money(sum((e.total for e in r.expenses if e.has_invoice and e.status != "REJECTED"), 0)),
+           "no_invoice_total": money(sum((e.total for e in r.expenses if not e.has_invoice
+                                          and e.status != "REJECTED"), 0)),
+           "status": r.status, "status_label": ReqStatus.LABELS.get(r.status), "note": r.note,
+           "review_note": r.review_note, "created_at": r.created_at.isoformat() if r.created_at else None,
+           "settlement_code": r.settlement.code if r.settlement else None,
+           "photos": [attachment_out(p) for p in photos or []], "expense_count": len(r.expenses)}
+    if with_expenses:
+        out["expenses"] = [expense_out(e, attachment_service.list_for("EXPENSE", e.id)) for e in r.expenses]
+    return out
 
 
 def settlement_out(s: Settlement) -> dict:

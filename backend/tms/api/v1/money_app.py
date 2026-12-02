@@ -21,6 +21,7 @@ from ...common.serializers_v2 import (
     pay_item_out,
     payroll_line_out,
     settlement_out,
+    settlement_request_out,
     shift_out,
     trip_out,
 )
@@ -132,6 +133,7 @@ class ExpenseIn(BaseModel):
     note: str | None = None
     photo_ids: list[int] = []
     driver_id: int | None = None
+    has_invoice: bool | None = None  # False = ngoài hóa đơn (quản lý duyệt); không gửi = theo số hóa đơn
 
 
 class AdvanceIn(BaseModel):
@@ -254,7 +256,19 @@ def my_trip_expenses(trip_id):
         g["count"] += 1
         g["total"] += e.total
         total += e.total
+    from ...models import SettlementRequest
+
+    live = [e for e in rows if e.status != ExpStatus.REJECTED]
+    # khoản chưa nằm trong phiếu đề nghị nào: được đưa vào phiếu giải trừ mới
+    open_ids = [e.id for e in live if e.request_id is None and e.settlement_id is None
+                and e.payment_source != "COMPANY"]
+    reqs = db.session.scalars(select(SettlementRequest).where(SettlementRequest.trip_id == trip.id)
+                              .order_by(SettlementRequest.id.desc())).all()
     return jsonify({"items": [expense_out(e, attachment_service.list_for("EXPENSE", e.id)) for e in rows],
+                    "invoice_total": str(sum((e.total for e in live if e.has_invoice), Decimal(0))),
+                    "no_invoice_total": str(sum((e.total for e in live if not e.has_invoice), Decimal(0))),
+                    "open_expense_ids": open_ids,
+                    "requests": [settlement_request_out(r, with_expenses=False) for r in reqs],
                     "by_category": [{**g, "total": str(g["total"])} for g in groups.values()],
                     "total": str(total)})
 
@@ -398,9 +412,12 @@ def create_expense():
 
 
 @bp.post("/expenses/<int:exp_id>/<action>")
-@api_auth(P.EXPENSE_REVIEW)
+@api_auth()
 def expense_action(exp_id, action):
     b = request.get_json(silent=True) or {}
+    if action in ("mgr-approve", "mgr-reject"):  # quản lý duyệt chi phí ngoài hóa đơn
+        e = cash_service.mgr_decide_expense(current_user(), exp_id, action == "mgr-approve", b.get("note"))
+        return jsonify(expense_out(e))
     if action not in ("approve", "reject"):
         raise Unprocessable("Thao tác không hợp lệ")
     fix = {k: b.get(k) for k in ("invoice_no", "supplier_name", "supplier_tax_code")}
@@ -408,6 +425,58 @@ def expense_action(exp_id, action):
         fix["invoice_date"] = date.fromisoformat(b["invoice_date"])
     e = cash_service.review_expense(current_user(), exp_id, action == "approve", b.get("note"), **fix)
     return jsonify(expense_out(e))
+
+
+class SettlementRequestIn(BaseModel):
+    trip_id: int | None = None
+    expense_ids: list[int] = []
+    requested_total: Decimal | None = Field(default=None, max_digits=15, decimal_places=2)
+    container_nos: str | None = Field(default=None, max_length=300)
+    note: str | None = Field(default=None, max_length=500)
+    photo_ids: list[int] = []
+
+
+def _req_out(r):
+    return settlement_request_out(r, attachment_service.list_for("SETTLEMENT_REQ", r.id))
+
+
+@bp.post("/me/settlement-requests")
+@api_auth(P.ATT_OWN)
+@idempotent(required=False)
+def create_settlement_request():
+    """Tài xế lập phiếu đề nghị giải trừ chi phí (số tiền, số cont, các khoản chi phí, ảnh phiếu đã ký)."""
+    b = parse_body(SettlementRequestIn)
+    r = cash_service.create_request(current_user(), **b.model_dump())
+    return jsonify(_req_out(r)), 201
+
+
+@bp.get("/settlement-requests")
+@api_auth()
+def list_settlement_requests():
+    stmt = cash_service.requests_stmt(current_user(), request.args.get("status"), _i("driver_id"))
+    return jsonify(paginate(stmt, lambda r: settlement_request_out(r, with_expenses=False)))
+
+
+@bp.get("/settlement-requests/<int:req_id>")
+@api_auth()
+def get_settlement_request(req_id):
+    return jsonify(_req_out(cash_service.get_request(current_user(), req_id)))
+
+
+@bp.post("/settlement-requests/<int:req_id>/<action>")
+@api_auth()
+def settlement_request_action(req_id, action):
+    b = request.get_json(silent=True) or {}
+    user = current_user()
+    if action == "cancel":
+        r = cash_service.cancel_request(user, req_id)
+    elif action == "return":
+        r = cash_service.return_request(user, req_id, b.get("note") or "")
+    elif action == "settle":
+        r = cash_service.settle_request(user, req_id, b.get("resolution", "CARRY"), b.get("note"))
+    else:
+        raise Unprocessable("Thao tác không hợp lệ")
+    return jsonify(_req_out(r))
 
 
 @bp.get("/settlements")

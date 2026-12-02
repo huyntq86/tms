@@ -7,6 +7,7 @@ import '../../core/format.dart';
 import '../../core/pending_store.dart';
 import '../../core/session.dart';
 import '../../widgets/common.dart';
+import 'settlement_screen.dart';
 
 /// Tiền: dư tạm ứng, đề nghị tạm ứng, kê chi phí (ảnh hóa đơn), sổ công nợ, xin nghỉ.
 class MoneyScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
   Map<String, dynamic>? _ledger;
   List<Map<String, dynamic>> _advances = [];
   List<Map<String, dynamic>> _expenses = [];
+  List<Map<String, dynamic>> _requests = [];
   Object? _error;
   bool _loading = true;
 
@@ -40,8 +42,11 @@ class _MoneyScreenState extends State<MoneyScreen> {
         api.get('/api/v1/me/ledger', query: {'limit': '30'}),
         api.get('/api/v1/advances', query: {'limit': '20'}),
         api.get('/api/v1/expenses', query: {'limit': '30'}),
+        api.get('/api/v1/settlement-requests', query: {'limit': '20'}),
       ]);
+      if (!mounted) return;
       setState(() {
+        _requests = (r[3]['items'] as List).cast<Map<String, dynamic>>();
         _ledger = r[0];
         _advances = (r[1]['items'] as List).cast<Map<String, dynamic>>();
         _expenses = (r[2]['items'] as List).cast<Map<String, dynamic>>();
@@ -123,6 +128,15 @@ class _MoneyScreenState extends State<MoneyScreen> {
                   label: const Text('Kê chi phí'),
                 ),
                 OutlinedButton.icon(
+                  onPressed: () async {
+                    await Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => const SettlementRequestFormScreen()));
+                    _load();
+                  },
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: const Text('Lập phiếu giải trừ'),
+                ),
+                OutlinedButton.icon(
                   onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaveScreen())),
                   icon: const Icon(Icons.event_busy),
                   label: const Text('Xin nghỉ'),
@@ -141,13 +155,33 @@ class _MoneyScreenState extends State<MoneyScreen> {
             trailing: Text((a['status_label'] as String?) ?? ''),
           ),
         if (_advances.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Chưa có')),
+        _section('Phiếu đề nghị giải trừ'),
+        for (final q in _requests)
+          ListTile(
+            dense: true,
+            title: Text('${q['code']} · ${formatVnd('${q['requested_total']}')}'),
+            subtitle: Text([
+              if (q['trip_code'] != null) q['trip_code'],
+              if (q['container_nos'] != null) q['container_nos'],
+              '${q['expense_count']} khoản',
+              if (q['status'] == 'SETTLED') 'giải trừ ${formatVnd('${q['approved_total']}')}',
+            ].join(' · ')),
+            trailing: Text((q['status_label'] as String?) ?? ''),
+            onTap: () async {
+              await Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => SettlementRequestDetailScreen(id: q['id'] as int)));
+              _load();
+            },
+          ),
+        if (_requests.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Chưa có')),
         _section('Chi phí đã kê'),
         for (final e in _expenses)
           ListTile(
             dense: true,
             title: Text('${e['category']} · ${formatVnd(e['total'] as String?)}'),
             subtitle: Text('${formatDate(e['spent_on'] as String?)}${e['trip_code'] != null ? ' · ${e['trip_code']}' : ''}'
-                '${e['invoice_no'] != null ? ' · HĐ ${e['invoice_no']}' : ''}${e['review_note'] != null ? '\n${e['review_note']}' : ''}'),
+                ' · ${expenseDocText(e)}${e['request_code'] != null ? ' · ${e['request_code']}' : ''}'
+                '${e['review_note'] != null ? '\n${e['review_note']}' : ''}'),
             trailing: Text((e['status_label'] as String?) ?? ''),
           ),
         if (_expenses.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Chưa có')),
@@ -190,6 +224,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   final _supplier = TextEditingController();
   final _note = TextEditingController();
   String _source = 'ADVANCE';
+  bool _hasInvoice = true;
+  DateTime? _invDate;
   int? _containerId;
   final List<String> _photos = [];
   bool _busy = false;
@@ -218,6 +254,14 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       showError(context, Exception('Chọn loại chi phí và nhập số tiền'));
       return;
     }
+    if (_hasInvoice && (_inv.text.trim().isEmpty || _photos.isEmpty)) {
+      showError(context, Exception('Chi phí có hóa đơn: nhập số hóa đơn và chụp / đính kèm hóa đơn'));
+      return;
+    }
+    if (!_hasInvoice && _note.text.trim().isEmpty) {
+      showError(context, Exception('Chi phí ngoài hóa đơn: ghi rõ nội dung, lý do không có hóa đơn'));
+      return;
+    }
     setState(() => _busy = true);
     final today = DateTime.now();
     final body = {
@@ -228,8 +272,10 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       'payment_source': _source,
       if (widget.tripId != null) 'trip_id': widget.tripId,
       if (_containerId != null) 'container_id': _containerId,
-      if (_inv.text.trim().isNotEmpty) 'invoice_no': _inv.text.trim(),
-      if (_tax.text.trim().isNotEmpty) 'supplier_tax_code': _tax.text.trim(),
+      'has_invoice': _hasInvoice,
+      if (_hasInvoice && _inv.text.trim().isNotEmpty) 'invoice_no': _inv.text.trim(),
+      if (_hasInvoice && _invDate != null) 'invoice_date': _ymd(_invDate!),
+      if (_hasInvoice && _tax.text.trim().isNotEmpty) 'supplier_tax_code': _tax.text.trim(),
       if (_supplier.text.trim().isNotEmpty) 'supplier_name': _supplier.text.trim(),
       if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
     };
@@ -238,7 +284,13 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
           .outbox
           .send('Chi phí ${formatVnd(total.toString())}', '/api/v1/expenses', body, _key, photos: List.of(_photos));
       if (!mounted) return;
-      showOk(context, res == null ? 'Mất mạng: đã lưu, sẽ tự gửi khi có mạng' : 'Đã gửi chi phí chờ kế toán duyệt');
+      showOk(
+          context,
+          res == null
+              ? 'Mất mạng: đã lưu, sẽ tự gửi khi có mạng'
+              : _hasInvoice
+                  ? 'Đã gửi chi phí chờ kế toán đối chiếu hóa đơn'
+                  : 'Đã gửi chi phí ngoài hóa đơn chờ quản lý duyệt');
       Navigator.pop(context);
     } catch (e) {
       if (mounted) showError(context, e);
@@ -246,6 +298,9 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  String _ymd(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   /// Tên ngắn trên nút chọn: bỏ phần trong ngoặc ("Phí nâng cont (Lo-lo nâng)" → "Phí nâng cont").
   String _short(String name) => name.replaceAll(RegExp(r'\s*\(.*\)$'), '');
@@ -281,10 +336,28 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   Widget build(BuildContext context) {
     final cat = _cats.where((c) => c['id'] == _cat).toList();
     final needInv = cat.isNotEmpty && cat.first['requires_invoice'] == true;
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(widget.tripCode == null ? 'Kê chi phí' : 'Chi phí ${widget.tripCode}')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Loại chi phí', style: Theme.of(context).textTheme.titleSmall),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: true, icon: Icon(Icons.receipt), label: Text('Có hóa đơn')),
+            ButtonSegment(value: false, icon: Icon(Icons.receipt_long_outlined), label: Text('Ngoài hóa đơn')),
+          ],
+          selected: {_hasInvoice},
+          onSelectionChanged: (v) => setState(() => _hasInvoice = v.first),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _hasInvoice
+              ? 'Có hóa đơn để đối chiếu: nhập số hóa đơn và chụp / đính kèm hóa đơn.'
+              : 'Không có hóa đơn: ghi rõ nội dung, lý do; đính kèm chứng từ liên quan nếu có. '
+                  'Khoản này phải được quản lý duyệt trước khi giải trừ.',
+          style: theme.textTheme.bodySmall?.copyWith(color: _hasInvoice ? null : const Color(0xFFA86500)),
+        ),
+        const SizedBox(height: 12),
+        Text('Loại chi phí', style: theme.textTheme.titleSmall),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final c in _cats)
@@ -323,15 +396,47 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
           onChanged: (v) => setState(() => _source = v ?? 'ADVANCE'),
         ),
         const SizedBox(height: 10),
-        TextField(controller: _inv, decoration: InputDecoration(labelText: needInv ? 'Số hóa đơn (bắt buộc)' : 'Số hóa đơn')),
+        if (_hasInvoice) ...[
+          TextField(controller: _inv, decoration: const InputDecoration(labelText: 'Số hóa đơn *')),
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: () async {
+              final now = DateTime.now();
+              final d = await showDatePicker(
+                  context: context,
+                  initialDate: _invDate ?? now,
+                  firstDate: DateTime(now.year - 1),
+                  lastDate: now);
+              if (d != null) setState(() => _invDate = d);
+            },
+            child: InputDecorator(
+              decoration: const InputDecoration(labelText: 'Ngày hóa đơn', suffixIcon: Icon(Icons.calendar_today, size: 18)),
+              child: Text(_invDate == null ? 'Hôm nay' : formatDate(_ymd(_invDate!))),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(controller: _tax, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'MST người bán')),
+          const SizedBox(height: 10),
+        ] else if (needInv) ...[
+          Text('Loại phí này thường có hóa đơn; không có thì ghi rõ lý do để quản lý xem xét.',
+              style: theme.textTheme.bodySmall?.copyWith(color: const Color(0xFFA86500))),
+          const SizedBox(height: 10),
+        ],
+        TextField(controller: _supplier, decoration: const InputDecoration(labelText: 'Nơi chi (cảng, depot, trạm…)')),
         const SizedBox(height: 10),
-        TextField(controller: _tax, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'MST người bán')),
+        TextField(
+          controller: _note,
+          maxLines: _hasInvoice ? 1 : 3,
+          decoration: InputDecoration(
+              labelText: _hasInvoice ? 'Ghi chú' : 'Nội dung, lý do không có hóa đơn *',
+              hintText: _hasInvoice ? null : 'VD: phí cắt máng tại bãi, bãi không xuất hóa đơn'),
+        ),
         const SizedBox(height: 10),
-        TextField(controller: _supplier, decoration: const InputDecoration(labelText: 'Tên người bán (cảng, depot, trạm…)')),
-        const SizedBox(height: 10),
-        TextField(controller: _note, decoration: const InputDecoration(labelText: 'Ghi chú')),
-        const SizedBox(height: 10),
-        Text('Hồ sơ, hình ảnh (${_photos.length})', style: Theme.of(context).textTheme.titleSmall),
+        Text(
+            _hasInvoice
+                ? 'Hóa đơn chi phí * (${_photos.length})'
+                : 'Chứng từ liên quan – biên nhận, ảnh… nếu có (${_photos.length})',
+            style: theme.textTheme.titleSmall),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var i = 0; i < _photos.length; i++) _attachThumb(i),
@@ -344,7 +449,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
               if (p != null) setState(() => _photos.add(p));
             },
             icon: const Icon(Icons.photo_camera),
-            label: const Text('Chụp hóa đơn / biên lai'),
+            label: Text(_hasInvoice ? 'Chụp hóa đơn' : 'Chụp chứng từ'),
           ),
           OutlinedButton.icon(
             onPressed: () async {

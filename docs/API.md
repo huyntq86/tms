@@ -186,3 +186,26 @@ Thay đổi v0.3 ở luồng cũ: nhận lệnh cần đang trong ca (`NO_OPEN_S
 | GET | `/api/v1/res/<tên>/meta` | Thêm `options` cho trường liên kết, `list`, `default`, `can_edit`, `searchable` |
 
 Đăng xuất trên app thu hồi phiên, trang web mở trong app cũng hết hiệu lực theo.
+
+## Giải trừ chi phí tài xế (0.6)
+
+Chi phí có 2 loại chứng từ (`has_invoice`):
+
+- **Có hóa đơn** (`true`): tài xế bắt buộc nhập `invoice_no` và đính kèm ảnh / PDF hóa đơn (`photo_ids`). Kế toán đối chiếu rồi duyệt.
+- **Ngoài hóa đơn** (`false`): bắt buộc `note` (nội dung, lý do); chứng từ liên quan đính kèm nếu có. `mgr_status = PENDING` → quản lý (vai trò Quản lý, Chốt kỳ) duyệt: `POST /api/v1/expenses/<id>/mgr-approve | mgr-reject {note}`. Kế toán chỉ duyệt được sau khi quản lý duyệt.
+- App cũ không gửi `has_invoice`: có số hóa đơn = có hóa đơn, không có = ngoài hóa đơn.
+
+Phiếu đề nghị giải trừ (tài xế lập):
+
+| Phương thức | Đường dẫn | Ghi chú |
+|---|---|---|
+| POST | `/api/v1/me/settlement-requests` | `{trip_id?, expense_ids?, requested_total?, container_nos?, note?, photo_ids?}`; chỉ `trip_id` = gom mọi khoản chưa giải trừ của chuyến |
+| GET | `/api/v1/settlement-requests` | Tài xế: phiếu của mình; kế toán / quản lý: theo phạm vi |
+| GET | `/api/v1/settlement-requests/<id>` | Kèm các khoản, tổng đề nghị / kê khai / có HĐ / ngoài HĐ / hợp lệ, chênh lệch |
+| POST | `/api/v1/settlement-requests/<id>/cancel` | Tài xế hủy khi đang chờ |
+| POST | `/api/v1/settlement-requests/<id>/return` | Kế toán trả lại `{note}`: gỡ các khoản để lập lại |
+| POST | `/api/v1/settlement-requests/<id>/settle` | Kế toán giải trừ các khoản hợp lệ `{resolution: CARRY / CASH / PAYROLL, note}` |
+| POST | `/api/v1/me/trips/<id>/containers/<container_id>` | Tài xế cập nhật số cont / seal (quét camera) kèm ảnh |
+| GET | `/api/v1/me/trips/<id>/expenses` | Chi phí của chuyến, tổng theo loại, có HĐ / ngoài HĐ, khoản chưa lập phiếu, các phiếu đề nghị |
+
+Web: **Tiền → Đề nghị giải trừ** (danh sách, đối chiếu từng khoản, giải trừ / trả lại, in phiếu).

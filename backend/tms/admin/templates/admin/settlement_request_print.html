@@ -1,0 +1,29 @@
+{% extends "admin/base.html" %}
+{% block title %}Phiếu giải trừ {{ r.code }}{% endblock %}
+{% block head %}<style>@media print{.side,.noprint,.flash{display:none!important}main{padding:0!important}.card{box-shadow:none;border:none}} .sign td{height:90px;vertical-align:top;text-align:center;width:25%}</style>{% endblock %}
+{% block content %}
+<div class="noprint actions" style="margin-bottom:10px"><a href="{{ url_for('admin.settlement_request_detail', req_id=r.id) }}">‹ Quay lại</a><button class="btn" onclick="window.print()">In / lưu PDF</button></div>
+<div class="card" style="max-width:820px">
+<p><strong>{{ TENANT_NAME or '' }}</strong>{% if TENANT_CODE %}<br>MST: {{ TENANT_CODE }}{% endif %}</p>
+<h1 style="text-align:center;margin-bottom:2px">PHIẾU GIẢI TRỪ CHI PHÍ</h1>
+<p class="sub" style="text-align:center">Số: {{ r.code }} · Ngày lập: {{ r.created_at | dmy }}</p>
+<table class="kv">
+<tr><th>Tài xế</th><td>{{ r.driver.driver_code }} · {{ r.driver.full_name }}</td><th>Chuyến</th><td class="mono">{{ r.trip.code if r.trip else '—' }}</td></tr>
+<tr><th>Số container</th><td colspan="3" class="mono">{{ r.container_nos or '—' }}</td></tr>
+<tr><th>Số tiền đề nghị giải trừ</th><td colspan="3"><strong>{{ r.requested_total | vnd }} đ</strong></td></tr>
+</table>
+<table style="margin-top:10px"><thead><tr><th>#</th><th>Ngày</th><th>Nội dung chi phí</th><th>Cont</th><th>Chứng từ</th><th class="num">Số tiền</th><th>Kết quả</th></tr></thead>
+{% for e in r.expenses %}<tr><td>{{ loop.index }}</td><td>{{ e.spent_on | dmy }}</td><td>{{ e.category.name }}{% if e.note %} – {{ e.note }}{% endif %}</td><td class="mono">{{ e.container.container_no if e.container else '' }}</td>
+<td>{% if e.has_invoice %}HĐ {{ e.invoice_no or '' }}{% if e.invoice_date %} ngày {{ e.invoice_date | dmy }}{% endif %}{% else %}Ngoài hóa đơn{% if e.mgr_status == 'APPROVED' %} (QL đã duyệt){% endif %}{% endif %}</td>
+<td class="num">{{ e.total | vnd }}</td><td>{{ ExpStatus.LABELS.get(e.status) }}</td></tr>{% endfor %}
+<tfoot>
+<tr><th colspan="5">Cộng chi phí có hóa đơn</th><th class="num">{{ r.expenses | selectattr('has_invoice') | rejectattr('status', 'equalto', 'REJECTED') | sum(attribute='total') | vnd }}</th><th></th></tr>
+<tr><th colspan="5">Cộng chi phí ngoài hóa đơn</th><th class="num">{{ r.expenses | rejectattr('has_invoice') | rejectattr('status', 'equalto', 'REJECTED') | sum(attribute='total') | vnd }}</th><th></th></tr>
+<tr><th colspan="5">Tổng kê khai</th><th class="num">{{ r.declared_total | vnd }}</th><th></th></tr>
+<tr><th colspan="5">Số tiền được giải trừ</th><th class="num" style="font-size:1.1em">{{ r.approved_total | vnd if r.status == 'SETTLED' else '……………' }}</th><th></th></tr>
+</tfoot></table>
+<p class="muted">Kèm theo: hóa đơn chi phí và chứng từ của các khoản ngoài hóa đơn (bản chụp lưu trên hệ thống).</p>
+<table class="sign" style="margin-top:16px"><tr><th>Người đề nghị</th><th>Quản lý</th><th>Kế toán</th><th>Giám đốc</th></tr>
+<tr><td><br><br><br>{{ r.driver.full_name }}</td><td></td><td></td><td></td></tr></table>
+</div>
+{% endblock %}

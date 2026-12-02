@@ -51,6 +51,7 @@ class P:
     EXPENSE_REVIEW = "expense.review"
     EXPENSE_VIEW = "expense.view"
     SETTLEMENT = "settlement.manage"
+    EXPENSE_MGR = "expense.mgr_approve"  # quản lý duyệt chi phí ngoài hóa đơn
     SETTINGS = "settings.manage"
     # ---- v0.3 ----
     HR_VIEW = "hr.view"                   # xem hồ sơ nhân sự, hợp đồng
@@ -76,7 +77,7 @@ ROLE_PERMS: dict[str, set[str]] = {
     Role.MANAGER: {
         P.ATT_REVIEW, P.ATT_VIEW, P.CATALOG_VIEW, P.REPORT_VIEW, P.PERIOD_VIEW, P.TRACK_VIEW, P.TRIP_APPROVE,
         P.SHIFT_REVIEW, P.FLEET_MANAGE, P.ADV_APPROVE, P.PAYITEM_CREATE, P.PAYITEM_APPROVE, P.LEAVE_APPROVE,
-        P.EXPENSE_VIEW, P.DUTY, P.OPS_CATALOG, P.TASK_MANAGE,
+        P.EXPENSE_VIEW, P.DUTY, P.OPS_CATALOG, P.TASK_MANAGE, P.EXPENSE_MGR,
     },
     Role.ACCOUNTANT: {
         P.ATT_VIEW, P.ATT_REVOKE, P.CATALOG_VIEW, P.CATALOG_MANAGE, P.PRICING_MANAGE, P.PERIOD_VIEW,
@@ -88,7 +89,7 @@ ROLE_PERMS: dict[str, set[str]] = {
     Role.CLOSER: {
         P.ATT_VIEW, P.CATALOG_VIEW, P.PERIOD_VIEW, P.PERIOD_APPROVE, P.PERIOD_CLOSE, P.PAYROLL_VIEW,
         P.ADJ_APPROVE, P.REPORT_VIEW, P.REPORT_EXPORT, P.ADV_APPROVE, P.PAYITEM_APPROVE, P.EXPENSE_VIEW,
-        P.HR_VIEW,
+        P.HR_VIEW, P.EXPENSE_MGR,
     },
     # Admin: tài khoản, quyền, danh mục; không mặc nhiên sửa lương đã chốt
     Role.ADMIN: {

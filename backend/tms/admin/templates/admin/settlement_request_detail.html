@@ -1,0 +1,50 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge with context %}
+{% block title %}{{ r.code }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Phiếu đề nghị giải trừ {{ r.code }} {{ badge(r.status, ReqStatus.LABELS.get(r.status)) }}</h1>
+<p class="sub">{{ r.driver.full_name }} · lập {{ r.created_at | dmy }}{% if r.trip %} · chuyến <a class="mono" href="{{ url_for('admin.trip_detail', trip_id=r.trip.id) }}">{{ r.trip.code }}</a>{% endif %}{% if r.settlement %} · giải trừ {{ r.settlement.code }}{% endif %}</p></div>
+<div class="actions"><a class="btn ghost" href="{{ url_for('admin.settlement_requests') }}">‹ Danh sách</a><a class="btn ghost" target="_blank" href="{{ url_for('admin.settlement_request_print', req_id=r.id) }}">In phiếu</a></div></div>
+
+<div class="grid g4">
+<div class="card stat"><div class="muted">Tài xế đề nghị</div><div class="big">{{ r.requested_total | vnd }}</div></div>
+<div class="card stat"><div class="muted">Tổng kê khai (trừ khoản bị loại)</div><div class="big {{ 'neg' if r.requested_total != r.declared_total }}">{{ r.declared_total | vnd }}</div>{% if r.requested_total != r.declared_total %}<div class="neg">Chênh {{ (r.requested_total - r.declared_total) | vnd }} so với đề nghị</div>{% endif %}</div>
+<div class="card stat"><div class="muted">Kế toán xác nhận hợp lệ</div><div class="big">{{ r.approved_total | vnd }}</div></div>
+<div class="card stat"><div class="muted">Công nợ tạm ứng hiện tại</div><div class="big">{{ balance | vnd }}</div></div>
+</div>
+
+<div class="card"><table class="kv">
+<tr><th>Số cont</th><td class="mono">{{ r.container_nos or '—' }}</td></tr>
+<tr><th>Ghi chú tài xế</th><td>{{ r.note or '—' }}</td></tr>
+{% if r.review_note %}<tr><th>Ý kiến kế toán</th><td>{{ r.review_note }}</td></tr>{% endif %}
+<tr><th>Ảnh phiếu đã ký</th><td class="thumbs">{% for p in req_files %}<a target="_blank" href="{{ url_for('admin.attachment', att_id=p.id) }}">{% if p.mime.startswith('image') %}<img src="{{ url_for('admin.attachment', att_id=p.id) }}" style="width:64px;height:64px" alt="">{% else %}📄 {{ p.filename }}{% endif %}</a>{% else %}<span class="muted">Không có</span>{% endfor %}</td></tr>
+</table></div>
+
+<div class="card"><h2>Các khoản chi phí</h2>
+<table><thead><tr><th>#</th><th>Ngày</th><th>Loại phí</th><th>Cont</th><th>Chứng từ</th><th class="num">Số tiền</th><th>Hồ sơ</th><th>Trạng thái</th><th></th></tr></thead>
+{% for e in r.expenses %}<tr>
+<td>{{ loop.index }}</td><td>{{ e.spent_on | dmy }}</td><td>{{ e.category.name }}</td><td class="mono">{{ e.container.container_no if e.container else '' }}</td>
+<td>{% if e.has_invoice %}<span class="badge b-APPROVED">Có HĐ</span> {{ e.invoice_no or '' }}{% if e.invoice_date %} · {{ e.invoice_date | dmy }}{% endif %}{% if e.supplier_name or e.supplier_tax_code %}<br><span class="muted">{{ e.supplier_name or '' }} {{ e.supplier_tax_code or '' }}</span>{% endif %}
+{% else %}<span class="badge b-SUBMITTED">Ngoài HĐ</span>{% if e.mgr_status %} {{ badge(e.mgr_status, MgrStatus.LABELS.get(e.mgr_status)) }}{% endif %}{% if e.mgr_note %}<br><span class="muted">QL: {{ e.mgr_note }}</span>{% endif %}{% endif %}
+{% if e.note %}<br><span class="muted">{{ e.note }}</span>{% endif %}</td>
+<td class="num"><strong>{{ e.total | vnd }}</strong></td>
+<td class="thumbs">{% for p in files.get(e.id, []) %}<a target="_blank" href="{{ url_for('admin.attachment', att_id=p.id) }}">{% if p.mime.startswith('image') %}<img src="{{ url_for('admin.attachment', att_id=p.id) }}" style="width:48px;height:48px" alt="">{% else %}📄 PDF{% endif %}</a>{% else %}<span class="muted">—</span>{% endfor %}</td>
+<td>{{ badge(e.status, ExpStatus.LABELS.get(e.status)) }}{% if e.review_note %}<br><span class="muted">{{ e.review_note }}</span>{% endif %}</td>
+<td>{% if r.status == 'SUBMITTED' and e.status == 'SUBMITTED' %}
+{% if e.mgr_status == 'PENDING' %}{% if has_perm(P.EXPENSE_MGR) %}<form method="post" class="actions">{{ csrf() }}<input type="hidden" name="id" value="{{ e.id }}"><input name="note" placeholder="Ý kiến" style="width:100px"><button class="btn sm" name="action" value="mgr_approve">QL duyệt</button><button class="btn sm danger" name="action" value="mgr_reject">QL không duyệt</button></form>{% else %}<span class="muted">Chờ quản lý duyệt</span>{% endif %}
+{% elif has_perm(P.EXPENSE_REVIEW) %}<form method="post" class="actions">{{ csrf() }}<input type="hidden" name="id" value="{{ e.id }}">{% if e.has_invoice %}<input name="invoice_no" placeholder="Số HĐ" value="{{ e.invoice_no or '' }}" style="width:90px">{% endif %}<input name="note" placeholder="Ghi chú" style="width:100px"><button class="btn sm" name="action" value="approve">Hợp lệ</button><button class="btn sm danger" name="action" value="reject">Loại</button></form>{% endif %}
+{% endif %}</td></tr>{% endfor %}
+<tfoot><tr><th colspan="5">Cộng (có hóa đơn / ngoài hóa đơn)</th><th class="num">{{ r.declared_total | vnd }}</th><th colspan="3" class="muted">{{ r.expenses | selectattr('has_invoice') | rejectattr('status', 'equalto', 'REJECTED') | sum(attribute='total') | vnd }} / {{ r.expenses | rejectattr('has_invoice') | rejectattr('status', 'equalto', 'REJECTED') | sum(attribute='total') | vnd }}</th></tr></tfoot>
+</table></div>
+
+{% if r.status == 'SUBMITTED' and has_perm(P.SETTLEMENT) %}
+<div class="grid g2">
+<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="settle"><h2 class="wide">Giải trừ</h2>
+<p class="wide muted">Giải trừ {{ r.approved_total | vnd }} đ (các khoản hợp lệ) vào công nợ tạm ứng. Khoản bị loại không giải trừ.</p>
+<label>Xử lý chênh lệch<select name="resolution"><option value="CARRY">Treo công nợ</option><option value="CASH">Thu / chi tiền mặt</option><option value="PAYROLL">Trừ / cộng vào lương kỳ này</option></select></label>
+<label>Ghi chú<input name="note"></label><div><button class="btn">Giải trừ</button></div></form>
+<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="return"><h2 class="wide">Trả lại tài xế</h2>
+<p class="wide muted">Thiếu chứng từ, sai số tiền / số cont… Các khoản được gỡ khỏi phiếu để tài xế bổ sung và lập lại.</p>
+<label class="wide">Lý do<input name="note" required></label><div><button class="btn danger">Trả lại</button></div></form>
+</div>{% endif %}
+{% endblock %}

@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -243,11 +244,72 @@ class Expense(TimestampMixin, Model):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     settlement_id: Mapped[int | None] = mapped_column(ForeignKey("settlements.id"))
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    # Có hóa đơn (đối chiếu hóa đơn) / ngoài hóa đơn (phải được quản lý duyệt trước khi kế toán xét, giải trừ)
+    has_invoice: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    mgr_status: Mapped[str | None] = mapped_column(String(10))  # PENDING / APPROVED / REJECTED
+    mgr_note: Mapped[str | None] = mapped_column(String(255))
+    mgr_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    mgr_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    request_id: Mapped[int | None] = mapped_column(ForeignKey("settlement_requests.id"), index=True)
 
     category = relationship("ExpenseCategory")
     driver = relationship("Driver")
     trip = relationship("Trip")
     container = relationship("Container")
+    request = relationship("SettlementRequest", back_populates="expenses")
+
+    @property
+    def doc_label(self) -> str:
+        return "Có hóa đơn" if self.has_invoice else "Ngoài hóa đơn"
+
+
+class MgrStatus:
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    LABELS = {PENDING: "Chờ quản lý duyệt", APPROVED: "Quản lý đã duyệt", REJECTED: "Quản lý không duyệt"}
+
+
+class ReqStatus:
+    SUBMITTED = "SUBMITTED"
+    SETTLED = "SETTLED"
+    RETURNED = "RETURNED"
+    CANCELLED = "CANCELLED"
+    LABELS = {SUBMITTED: "Chờ kế toán đối chiếu", SETTLED: "Đã giải trừ", RETURNED: "Trả lại", CANCELLED: "Đã hủy"}
+
+
+class SettlementRequest(TimestampMixin, Model):
+    """Phiếu đề nghị giải trừ chi phí do tài xế lập: số tiền đề nghị, số cont, các khoản chi phí và chứng từ."""
+
+    __tablename__ = "settlement_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), unique=True)
+    driver_id: Mapped[int] = mapped_column(ForeignKey("drivers.id"), index=True)
+    trip_id: Mapped[int | None] = mapped_column(ForeignKey("trips.id"), index=True)
+    container_nos: Mapped[str | None] = mapped_column(String(300))
+    requested_total: Mapped[Decimal] = mapped_column(MONEY)
+    status: Mapped[str] = mapped_column(String(10), default=ReqStatus.SUBMITTED, index=True)
+    note: Mapped[str | None] = mapped_column(String(500))
+    review_note: Mapped[str | None] = mapped_column(String(255))
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    settlement_id: Mapped[int | None] = mapped_column(ForeignKey("settlements.id"))
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+
+    driver = relationship("Driver")
+    trip = relationship("Trip")
+    settlement = relationship("Settlement")
+    expenses = relationship("Expense", back_populates="request", order_by="Expense.id")
+
+    @property
+    def declared_total(self) -> Decimal:
+        """Tổng các khoản chi phí còn hiệu lực trong phiếu (không tính khoản bị loại)."""
+        return sum((e.total for e in self.expenses if e.status != ExpStatus.REJECTED), Decimal(0))
+
+    @property
+    def approved_total(self) -> Decimal:
+        return sum((e.total for e in self.expenses if e.status in (ExpStatus.APPROVED, ExpStatus.SETTLED)),
+                   Decimal(0))
 
 
 class Settlement(TimestampMixin, Model):

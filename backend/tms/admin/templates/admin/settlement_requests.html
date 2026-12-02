@@ -1,0 +1,18 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import badge, pager with context %}
+{% block title %}Đề nghị giải trừ{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Phiếu đề nghị giải trừ chi phí</h1>
+<p class="sub">Tài xế lập trên app: số tiền đề nghị, số cont, các khoản chi phí kèm hóa đơn / chứng từ. Kế toán đối chiếu từng khoản (khoản ngoài hóa đơn cần quản lý duyệt trước) rồi giải trừ hoặc trả lại.</p></div>
+<form method="get" class="actions"><label>Trạng thái<select name="status"><option value="">Tất cả</option>{% for k, l in ReqStatus.LABELS.items() %}<option value="{{ k }}" {{ 'selected' if (request.args.status if request.args.status is not none else ('SUBMITTED' if has_perm(P.SETTLEMENT) else '')) == k }}>{{ l }}</option>{% endfor %}</select></label>
+<label>Tài xế<select name="driver_id"><option value="">Tất cả</option>{% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if request.args.driver_id == d.id|string }}>{{ d.full_name }}</option>{% endfor %}</select></label><button class="btn ghost">Lọc</button></form></div>
+<div class="card"><table><thead><tr><th>Số phiếu</th><th>Ngày lập</th><th>Tài xế</th><th>Chuyến</th><th>Số cont</th><th class="num">Số khoản</th><th class="num">Đề nghị</th><th class="num">Kê khai</th><th class="num">Hợp lệ</th><th>Trạng thái</th></tr></thead>
+{% for r in data['items'] %}<tr>
+<td><a class="mono" href="{{ url_for('admin.settlement_request_detail', req_id=r.id) }}">{{ r.code }}</a></td>
+<td>{{ r.created_at | dmy }}</td><td>{{ r.driver.full_name }}</td>
+<td>{% if r.trip %}<a class="mono" href="{{ url_for('admin.trip_detail', trip_id=r.trip.id) }}">{{ r.trip.code }}</a>{% endif %}</td>
+<td class="mono">{{ r.container_nos or '' }}</td><td class="num">{{ r.expenses | length }}</td>
+<td class="num"><strong>{{ r.requested_total | vnd }}</strong></td><td class="num {{ 'neg' if r.requested_total != r.declared_total }}">{{ r.declared_total | vnd }}</td><td class="num">{{ r.approved_total | vnd }}</td>
+<td>{{ badge(r.status, ReqStatus.LABELS.get(r.status)) }}</td></tr>
+{% else %}<tr><td colspan="10" class="empty">Không có phiếu</td></tr>{% endfor %}</table>{{ pager(data, 'admin.settlement_requests') }}</div>
+{% endblock %}
