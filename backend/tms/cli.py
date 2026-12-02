@@ -52,6 +52,14 @@ def register_cli(app):
 
         click.echo(alerts_service.run_all())
 
+    @app.cli.command("demo-data")
+    def demo_data_cmd():
+        """Thêm dữ liệu demo để thử quy trình (giữ nguyên dữ liệu đang có; chạy lại được)."""
+        from .demo_data import create_demo
+
+        with app.test_request_context("/"):
+            create_demo(click.echo)
+
     @app.cli.command("seed-demo")
     def seed_demo():
         """Dữ liệu mẫu theo SRS mục 10 (chỉ dùng cho dev/staging)."""

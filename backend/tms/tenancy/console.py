@@ -531,6 +531,22 @@ def _cli(app: Flask):
         for code, res in registry.run_for_all(lambda app: alerts_service.run_all()).items():
             click.echo(f"{code}: {res}")
 
+    @grp.command("demo-data")
+    @click.option("--tax-code", required=True, help="Mã số thuế công ty cần thêm dữ liệu demo")
+    def demo_cmd(tax_code):
+        """Thêm dữ liệu demo vào một công ty (giữ nguyên dữ liệu đang có; chạy lại được)."""
+        from ..demo_data import create_demo
+
+        t = store.lookup(store.normalize_tax_code(tax_code) or "")
+        if t is None:
+            raise click.ClickException(f"Không có công ty {tax_code}")
+        tapp = registry.build_app(t)
+        try:
+            with tapp.app_context(), tapp.test_request_context("/"):
+                create_demo(click.echo)
+        finally:
+            registry._dispose(tapp)
+
     app.cli.add_command(grp)
 
     @app.cli.command("console-set-password")
