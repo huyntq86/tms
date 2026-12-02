@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -50,6 +51,26 @@ class Device {
   static final _picker = ImagePicker();
 
   /// Chụp ảnh (nén ~1600px) -> đường dẫn file, null nếu tài xế hủy.
+  /// Chọn nhiều ảnh trong thư viện.
+  static Future<List<String>> pickImages() async {
+    final xs = await _picker.pickMultiImage(imageQuality: 70, maxWidth: 1600);
+    return [for (final x in xs) if (File(x.path).existsSync()) x.path];
+  }
+
+  /// Chọn tệp hồ sơ (PDF, ảnh) trong máy; tối đa 10 MB (giới hạn máy chủ) mỗi tệp.
+  static Future<List<String>> pickFiles() async {
+    final r = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+    );
+    if (r == null) return const [];
+    return [
+      for (final f in r.files)
+        if (f.path != null && File(f.path!).existsSync() && File(f.path!).lengthSync() <= 10 * 1024 * 1024) f.path!
+    ];
+  }
+
   static Future<String?> takePhoto({bool gallery = false}) async {
     final x = await _picker.pickImage(
       source: gallery ? ImageSource.gallery : ImageSource.camera,

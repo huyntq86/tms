@@ -249,6 +249,8 @@ def create_expense(user: User, category_id: int, spent_on: date, total: Decimal 
         container_id = trip.trip_containers[0].container_id
     if container_id and not db.session.get(Container, container_id):
         raise Unprocessable("Container không hợp lệ")
+    if trip and container_id and container_id not in {tc.container_id for tc in trip.trip_containers}:
+        raise Unprocessable("Container không thuộc chuyến này", field_errors={"container_id": ["Không hợp lệ"]})
     if is_driver and cfg.get("expense.require_photo") and not photo_ids:
         raise Unprocessable("Chụp ảnh hóa đơn / biên lai", code="PHOTO_REQUIRED", field_errors={"photo_ids": ["Bắt buộc"]})
     if invoice_no and supplier_tax_code:

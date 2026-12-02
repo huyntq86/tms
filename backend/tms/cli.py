@@ -188,11 +188,12 @@ def seed_v2(db_, team, users, areas, start, drivers):
     s.add_all(locs)
     s.add_all([Trailer(plate="51R-001.11", plate_normalized="51R00111", trailer_type="Sàn 40'"),
                Trailer(plate="51R-002.22", plate_normalized="51R00222", trailer_type="Xương 40'")])
-    s.add_all([ExpenseCategory(code="NANG", name="Phí nâng cont", requires_invoice=True, report_group="LIFT_ON"),
-               ExpenseCategory(code="HA", name="Phí hạ cont", requires_invoice=True, report_group="LIFT_OFF"),
-               ExpenseCategory(code="CAUDUONG", name="Phí cầu đường (BOT)", report_group="TOLL"),
-               ExpenseCategory(code="DAU", name="Dầu", report_group="FUEL"),
-               ExpenseCategory(code="KHAC", name="Chi phí khác", report_group="OTHER")])
+    # Loại chi phí mặc định (migration 0004 cũng tạo cho CSDL thật): chỉ bổ sung loại còn thiếu
+    from .services.expense_defaults import DEFAULTS
+
+    have = set(s.scalars(select(ExpenseCategory.code)))
+    s.add_all([ExpenseCategory(code=code, name=name, requires_invoice=inv, report_group=grp)
+               for code, name, inv, grp in DEFAULTS if code not in have])
     for job, size, price in [("EXPORT", "20", 600000), ("EXPORT", "40", 800000), ("IMPORT", "20", 600000),
                              ("IMPORT", "40", 800000), ("ANY", None, 500000)]:
         s.add(TripRate(rate_kind="PAY", scope="TRIP", job_type=job, size_group=size, basis="FLAT", unit="PER_TRIP",

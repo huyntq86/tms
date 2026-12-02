@@ -250,7 +250,11 @@ class TripTile extends StatelessWidget {
     final conts = (trip['containers'] as List).map((c) => c['no'] ?? c['size']).join(', ');
     return Card(
       child: ListTile(
-        title: Text('${trip['code']} · ${trip['order_ref']}'),
+        title: Row(children: [
+          OrderKindBadge(trip['order_kind'] as String?),
+          const SizedBox(width: 6),
+          Expanded(child: Text('${trip['code']} · ${trip['order_ref']}', overflow: TextOverflow.ellipsis)),
+        ]),
         subtitle: Text([
           '${trip['customer'] ?? ''} · $conts',
           if (next.isNotEmpty) 'Tiếp: ${next.first['label']} – ${next.first['location'] ?? ''}',
@@ -262,6 +266,26 @@ class TripTile extends StatelessWidget {
           onChanged?.call();
         },
       ),
+    );
+  }
+}
+
+/// Nhãn đơn Nhập / Xuất / Nội địa, màu khác nhau để tài xế nhận ra ngay.
+class OrderKindBadge extends StatelessWidget {
+  const OrderKindBadge(this.kind, {super.key});
+  final String? kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, bg, fg) = switch (kind) {
+      'IMPORT' => ('NHẬP', const Color(0xFFE3ECF8), const Color(0xFF2A5D9F)),
+      'EXPORT' => ('XUẤT', const Color(0xFFFFF1DC), const Color(0xFFA86500)),
+      _ => ('NỘI ĐỊA', const Color(0xFFEDEDED), const Color(0xFF555555)),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      child: Text(label, style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 11, letterSpacing: .5)),
     );
   }
 }

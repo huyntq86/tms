@@ -537,7 +537,8 @@ def _effective_time(client_at: datetime | None) -> tuple[datetime, bool, datetim
 def milestone(user: User, trip_id: int, leg_id: int, action: str, lat: float | None = None,
               lng: float | None = None, accuracy_m: float | None = None, mock_location: bool = False,
               client_at: datetime | None = None, photo_ids: list[int] | None = None,
-              container_no: str | None = None, seal_no: str | None = None, note: str | None = None) -> Trip:
+              container_no: str | None = None, seal_no: str | None = None, note: str | None = None,
+              container_id: int | None = None) -> Trip:
     """Tài xế (hoặc điều độ thay cho chuyến đối tác) báo mốc ARRIVE / DONE của một chặng."""
     if action not in ("ARRIVE", "DONE"):
         raise Unprocessable("action phải là ARRIVE hoặc DONE")
@@ -577,9 +578,15 @@ def milestone(user: User, trip_id: int, leg_id: int, action: str, lat: float | N
             leg.arrived_at = at
         leg.status, leg.done_at = LegStatus.DONE, at
     if container_no or seal_no:
-        target = trip.containers[0] if len(trip.containers) == 1 else None
+        if container_id:
+            target = next((c for c in trip.containers if c.id == container_id), None)
+            if target is None:
+                raise NotFound("Container không thuộc chuyến này")
+        else:
+            target = trip.containers[0] if len(trip.containers) == 1 else None
         if target is None and container_no:
-            raise Unprocessable("Chuyến nhiều cont: cập nhật số cont trên web")
+            raise Unprocessable("Chuyến nhiều cont: chọn container cần cập nhật", code="CONTAINER_REQUIRED",
+                                field_errors={"container_id": ["Bắt buộc"]})
         if target is not None:
             if container_no:
                 target.container_no = norm_container_no(container_no)
@@ -607,6 +614,41 @@ def milestone(user: User, trip_id: int, leg_id: int, action: str, lat: float | N
                               f"Chuyến {trip.code} hoàn thành, chờ duyệt", link=f"/admin/trips/{trip.id}")
     trip.version += 1
     refresh_order_status(trip.order)
+    db.session.commit()
+    return trip
+
+
+def driver_set_container(user: User, trip_id: int, container_id: int, container_no: str | None = None,
+                         seal_no: str | None = None, photo_ids: list[int] | None = None,
+                         note: str | None = None) -> Trip:
+    """Tài xế cập nhật số cont / seal (quét camera) bất cứ lúc nào trong chuyến; điều độ được báo nếu sửa số cũ."""
+    trip, _driver = _driver_trip(user, trip_id)
+    if trip.status not in (TripStatus.ACCEPTED, TripStatus.IN_PROGRESS, TripStatus.COMPLETED):
+        raise Conflict("Chuyến chưa nhận hoặc đã chốt, không sửa số cont được", code="INVALID_STATE")
+    c = next((x for x in trip.containers if x.id == container_id), None)
+    if c is None:
+        raise NotFound("Container không thuộc chuyến này")
+    if not container_no and not seal_no:
+        raise Unprocessable("Nhập số cont hoặc số seal", field_errors={"container_no": ["Bắt buộc"]})
+    before = {"container_no": c.container_no, "seal_no": c.seal_no}
+    if container_no:
+        no = norm_container_no(container_no)
+        dup = db.session.scalar(select(Container).where(Container.order_id == c.order_id, Container.container_no == no,
+                                                        Container.id != c.id))
+        if dup is not None:
+            raise Conflict(f"Số cont {no} đã có trong đơn hàng", code="DUPLICATE")
+        c.container_no = no
+    if seal_no:
+        c.seal_no = seal_no.strip().upper()[:30]
+    after = {"container_no": c.container_no, "seal_no": c.seal_no}
+    ev = _event(trip, "CONTAINER", user.id, note=note, data={"container_id": c.id, "before": before, "after": after})
+    attachment_service.claim(user, photo_ids, "TRIP_EVENT", ev.id)
+    audit("trip.container", "container", c.id, before=before, after=after)
+    if before["container_no"] and before["container_no"] != c.container_no:
+        notify_service.notify(notify_service.team_staff(trip.driver_id, ("DISPATCHER", "SHIFT_LEAD")), "trip.container",
+                              f"Chuyến {trip.code}: tài xế sửa số cont {before['container_no']} → {c.container_no}",
+                              link=f"/admin/trips/{trip.id}")
+    trip.version += 1
     db.session.commit()
     return trip
 

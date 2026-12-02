@@ -77,8 +77,19 @@ def signing():
     return True
 
 
+def proguard():
+    """ML Kit nhận dạng chữ: chỉ dùng mô hình chữ Latin; bỏ cảnh báo R8 về các mô hình chữ khác không đóng gói."""
+    rules = APP / "proguard-rules.pro"
+    extra = "\n".join(f"-dontwarn com.google.mlkit.vision.text.{x}.**"
+                      for x in ("chinese", "devanagari", "japanese", "korean")) + "\n"
+    old = rules.read_text() if rules.exists() else ""
+    if "mlkit.vision.text.chinese" not in old:
+        rules.write_text(old + extra)
+
+
 if __name__ == "__main__":
     manifest()
+    proguard()
     signed = signing()
     out = os.getenv("GITHUB_OUTPUT")
     if out:

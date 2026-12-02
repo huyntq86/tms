@@ -51,7 +51,7 @@ from .support import a_int, f_date, f_decimal, f_int, f_str, page, paged
 EVENT_LABELS = {
     "CREATE": "Tạo chuyến", "ASSIGN": "Giao lệnh", "UNASSIGN": "Rút lệnh", "ACCEPT": "Tài xế nhận lệnh",
     "REJECT": "Tài xế từ chối", "ARRIVE": "Đến nơi", "DONE": "Hoàn thành chặng", "SKIP": "Bỏ chặng",
-    "INCIDENT": "Sự cố", "REASSIGN": "Đổi tài xế", "OUTSOURCE": "Thuê xe ngoài", "CANCEL": "Hủy chuyến",
+    "INCIDENT": "Sự cố", "CONTAINER": "Cập nhật số cont", "REASSIGN": "Đổi tài xế", "OUTSOURCE": "Thuê xe ngoài", "CANCEL": "Hủy chuyến",
     "COMPLETE": "Hoàn thành chuyến", "APPROVE": "Duyệt chuyến", "REVOKE": "Thu hồi duyệt", "OVERRIDE": "Đặt tiền tay",
     "PAY_MANUAL": "Thêm khoản tiền", "UPDATE": "Sửa chuyến", "LOCK": "Khóa theo kỳ lương",
 }
@@ -282,8 +282,12 @@ def trip_detail(trip_id):
         return redirect(url_for("admin.trip_detail", trip_id=t.id))
     evs = [(e, attachment_service.list_for("TRIP_EVENT", e.id)) for e in dispatch_service.events(t)]
     preview = dispatch_service.preview_pay(t) if t.status == TripStatus.COMPLETED else None
-    exps = db.session.scalars(select(cash_service.Expense).where(cash_service.Expense.trip_id == t.id)).all()
-    return render_template("admin/trip_detail.html", t=t, evs=evs, preview=preview, exps=exps, TripStatus=TripStatus,
+    exps = db.session.scalars(select(cash_service.Expense).where(cash_service.Expense.trip_id == t.id)
+                              .order_by(cash_service.Expense.id)).all()
+    exp_files = {e.id: attachment_service.list_for("EXPENSE", e.id) for e in exps}
+    exp_total = sum((e.total for e in exps if e.status != ExpStatus.REJECTED), Decimal(0))
+    return render_template("admin/trip_detail.html", t=t, evs=evs, preview=preview, exps=exps, exp_files=exp_files,
+                           exp_total=exp_total, TripStatus=TripStatus,
                            LegType=LegType, drivers=_drivers(),
                            vehicles=db.session.scalars(select(Vehicle).where(Vehicle.status == "ACTIVE")
                                                        .order_by(Vehicle.license_plate)).all(),

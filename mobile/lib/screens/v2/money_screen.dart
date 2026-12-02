@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../core/device.dart';
@@ -169,9 +171,10 @@ class _MoneyScreenState extends State<MoneyScreen> {
 
 /// Kê chi phí: loại, số tiền, VAT, hóa đơn, ảnh (bắt buộc ảnh theo cấu hình). Mất mạng -> xếp hàng gửi sau.
 class ExpenseFormScreen extends StatefulWidget {
-  const ExpenseFormScreen({super.key, this.tripId, this.tripCode});
+  const ExpenseFormScreen({super.key, this.tripId, this.tripCode, this.containers = const []});
   final int? tripId;
   final String? tripCode;
+  final List<Map<String, dynamic>> containers;
 
   @override
   State<ExpenseFormScreen> createState() => _ExpenseFormScreenState();
@@ -187,6 +190,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   final _supplier = TextEditingController();
   final _note = TextEditingController();
   String _source = 'ADVANCE';
+  int? _containerId;
   final List<String> _photos = [];
   bool _busy = false;
   final _key = PendingStore.newKey();
@@ -197,7 +201,11 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         final r = await AppScope.read(context).api.get('/api/v1/expense-categories');
-        setState(() => _cats = (r['items'] as List).cast<Map<String, dynamic>>());
+        if (!mounted) return;
+        setState(() {
+          _cats = (r['items'] as List).cast<Map<String, dynamic>>();
+          if (widget.containers.length == 1) _containerId = widget.containers.first['id'] as int?;
+        });
       } catch (e) {
         if (mounted) showError(context, e);
       }
@@ -219,6 +227,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       'vat_rate': num.tryParse(_vat.text) ?? 0,
       'payment_source': _source,
       if (widget.tripId != null) 'trip_id': widget.tripId,
+      if (_containerId != null) 'container_id': _containerId,
       if (_inv.text.trim().isNotEmpty) 'invoice_no': _inv.text.trim(),
       if (_tax.text.trim().isNotEmpty) 'supplier_tax_code': _tax.text.trim(),
       if (_supplier.text.trim().isNotEmpty) 'supplier_name': _supplier.text.trim(),
@@ -238,6 +247,36 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     }
   }
 
+  /// Tên ngắn trên nút chọn: bỏ phần trong ngoặc ("Phí nâng cont (Lo-lo nâng)" → "Phí nâng cont").
+  String _short(String name) => name.replaceAll(RegExp(r'\s*\(.*\)$'), '');
+
+  Widget _attachThumb(int i) {
+    final path = _photos[i];
+    final isPdf = path.toLowerCase().endsWith('.pdf');
+    return Stack(clipBehavior: Clip.none, children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: isPdf
+            ? Container(
+                width: 72,
+                height: 72,
+                color: const Color(0xFFF1E6E6),
+                alignment: Alignment.center,
+                child: const Icon(Icons.picture_as_pdf, color: Color(0xFFB3261E), size: 36))
+            : Image.file(File(path), width: 72, height: 72, fit: BoxFit.cover),
+      ),
+      Positioned(
+        right: -10,
+        top: -10,
+        child: IconButton(
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.cancel, size: 20),
+          onPressed: () => setState(() => _photos.removeAt(i)),
+        ),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cat = _cats.where((c) => c['id'] == _cat).toList();
@@ -245,12 +284,30 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.tripCode == null ? 'Kê chi phí' : 'Chi phí ${widget.tripCode}')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        DropdownButtonFormField<int>(
-          value: _cat,
-          decoration: const InputDecoration(labelText: 'Loại chi phí'),
-          items: [for (final c in _cats) DropdownMenuItem(value: c['id'] as int, child: Text(c['name'] as String))],
-          onChanged: (v) => setState(() => _cat = v),
-        ),
+        Text('Loại chi phí', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 6),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final c in _cats)
+            ChoiceChip(
+              label: Text(_short(c['name'] as String)),
+              selected: _cat == c['id'],
+              onSelected: (_) => setState(() => _cat = c['id'] as int),
+            ),
+        ]),
+        if (_cats.isEmpty) const Text('Đang tải loại chi phí…'),
+        if (widget.containers.length > 1) ...[
+          const SizedBox(height: 10),
+          DropdownButtonFormField<int?>(
+            value: _containerId,
+            decoration: const InputDecoration(labelText: 'Chi cho container'),
+            items: [
+              const DropdownMenuItem<int?>(value: null, child: Text('Chung cả chuyến')),
+              for (final c in widget.containers)
+                DropdownMenuItem<int?>(value: c['id'] as int, child: Text('${c['size']} · ${c['no'] ?? '(chưa có số)'}')),
+            ],
+            onChanged: (v) => setState(() => _containerId = v),
+          ),
+        ],
         const SizedBox(height: 10),
         TextField(controller: _total, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Tổng tiền đã trả (gồm VAT)')),
         const SizedBox(height: 10),
@@ -274,30 +331,36 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
         const SizedBox(height: 10),
         TextField(controller: _note, decoration: const InputDecoration(labelText: 'Ghi chú')),
         const SizedBox(height: 10),
-        Wrap(spacing: 8, children: [
-          for (var i = 0; i < _photos.length; i++) Chip(label: Text('Ảnh ${i + 1}'), onDeleted: () => setState(() => _photos.removeAt(i))),
+        Text('Hồ sơ, hình ảnh (${_photos.length})', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (var i = 0; i < _photos.length; i++) _attachThumb(i),
         ]),
-        Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () async {
-                final p = await Device.takePhoto();
-                if (p != null) setState(() => _photos.add(p));
-              },
-              icon: const Icon(Icons.photo_camera),
-              label: const Text('Chụp hóa đơn'),
-            ),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          OutlinedButton.icon(
+            onPressed: () async {
+              final p = await Device.takePhoto();
+              if (p != null) setState(() => _photos.add(p));
+            },
+            icon: const Icon(Icons.photo_camera),
+            label: const Text('Chụp hóa đơn / biên lai'),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () async {
-                final p = await Device.takePhoto(gallery: true);
-                if (p != null) setState(() => _photos.add(p));
-              },
-              icon: const Icon(Icons.photo_library),
-              label: const Text('Chọn ảnh'),
-            ),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final ps = await Device.pickImages();
+              if (ps.isNotEmpty) setState(() => _photos.addAll(ps));
+            },
+            icon: const Icon(Icons.photo_library),
+            label: const Text('Chọn ảnh'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final ps = await Device.pickFiles();
+              if (ps.isNotEmpty) setState(() => _photos.addAll(ps));
+            },
+            icon: const Icon(Icons.attach_file),
+            label: const Text('Tệp PDF / hồ sơ'),
           ),
         ]),
         const SizedBox(height: 16),

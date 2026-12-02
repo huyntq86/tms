@@ -97,6 +97,14 @@ class MilestoneIn(BaseModel):
     photo_ids: list[int] = []
     container_no: str | None = None
     seal_no: str | None = None
+    container_id: int | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+
+class ContainerFixIn(BaseModel):
+    container_no: str | None = Field(default=None, max_length=20)
+    seal_no: str | None = Field(default=None, max_length=30)
+    photo_ids: list[int] = []
     note: str | None = Field(default=None, max_length=500)
 
 
@@ -212,6 +220,43 @@ def post_milestone(trip_id):
     b = parse_body(MilestoneIn)
     t = dispatch_service.milestone(current_user(), trip_id, **b.model_dump())
     return jsonify(trip_out(t))
+
+
+@bp.post("/me/trips/<int:trip_id>/containers/<int:container_id>")
+@api_auth(P.ATT_OWN)
+@idempotent(required=False)
+def driver_container(trip_id, container_id):
+    """Tài xế cập nhật số cont / seal (quét camera), kèm ảnh cửa cont / seal."""
+    b = parse_body(ContainerFixIn)
+    t = dispatch_service.driver_set_container(current_user(), trip_id, container_id, **b.model_dump())
+    return jsonify(trip_out(t))
+
+
+@bp.get("/me/trips/<int:trip_id>/expenses")
+@api_auth(P.ATT_OWN)
+def my_trip_expenses(trip_id):
+    """Chi phí tài xế đã trả cho chuyến: từng khoản (kèm ảnh, hồ sơ) và tổng theo loại phí."""
+    from collections import OrderedDict
+
+    from ...models import Expense, ExpStatus, Trip
+
+    driver = current_driver(current_user())
+    trip = db.session.get(Trip, trip_id)
+    if trip is None or (trip.driver_id != driver.id and not any(lg.driver_id == driver.id for lg in trip.legs)):
+        raise NotFound("Không tìm thấy chuyến")
+    rows = db.session.scalars(select(Expense).where(Expense.trip_id == trip.id).order_by(Expense.id)).all()
+    groups: OrderedDict[str, dict] = OrderedDict()
+    total = Decimal(0)
+    for e in rows:
+        if e.status == ExpStatus.REJECTED:
+            continue
+        g = groups.setdefault(e.category.name, {"category": e.category.name, "count": 0, "total": Decimal(0)})
+        g["count"] += 1
+        g["total"] += e.total
+        total += e.total
+    return jsonify({"items": [expense_out(e, attachment_service.list_for("EXPENSE", e.id)) for e in rows],
+                    "by_category": [{**g, "total": str(g["total"])} for g in groups.values()],
+                    "total": str(total)})
 
 
 @bp.post("/me/trips/<int:trip_id>/incident")

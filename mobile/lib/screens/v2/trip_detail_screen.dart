@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../core/container_scan.dart';
 import '../../core/device.dart';
 import '../../core/format.dart';
 import '../../core/pending_store.dart';
 import '../../core/session.dart';
 import '../../widgets/common.dart';
 import 'money_screen.dart';
-import 'shift_screen.dart' show TripStatusChip;
+import 'shift_screen.dart' show OrderKindBadge, TripStatusChip;
 
 /// Chi tiết lệnh: nhận / từ chối, báo mốc từng chặng (GPS + ảnh EIR/phiếu), số cont / seal, báo sự cố, kê chi phí.
 class TripDetailScreen extends StatefulWidget {
@@ -19,6 +20,7 @@ class TripDetailScreen extends StatefulWidget {
 
 class _TripDetailScreenState extends State<TripDetailScreen> {
   Map<String, dynamic>? _t;
+  Map<String, dynamic>? _exp;
   Object? _error;
   bool _busy = false;
 
@@ -30,14 +32,45 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
 
   Future<void> _load() async {
     try {
-      final t = await AppScope.read(context).api.get('/api/v1/trips/${widget.tripId}');
+      final api = AppScope.read(context).api;
+      final t = await api.get('/api/v1/trips/${widget.tripId}');
+      if (!mounted) return;
       setState(() {
         _t = t;
         _error = null;
       });
+      if (t['status'] != 'ASSIGNED') {
+        final e = await api.get('/api/v1/me/trips/${widget.tripId}/expenses');
+        if (mounted) setState(() => _exp = e);
+      }
     } catch (e) {
-      setState(() => _error = e);
+      if (mounted) setState(() => _error = e);
     }
+  }
+
+  List<Map<String, dynamic>> get _containers => (_t!['containers'] as List).cast<Map<String, dynamic>>();
+
+  /// Quét / sửa số cont và seal của một container trong chuyến (gửi kèm ảnh vừa chụp).
+  Future<void> _fixContainer(Map<String, dynamic> c) async {
+    final input = await showModalBottomSheet<Map<String, dynamic>>(
+        context: context, isScrollControlled: true, builder: (_) => _ContainerSheet(container: c));
+    if (input == null || !mounted) return;
+    final s = AppScope.read(context);
+    await _run(() async {
+      final photos = (input.remove('photos') as List<String>);
+      final res = await s.outbox.send('Số cont ${input['container_no'] ?? input['seal_no']}',
+          '/api/v1/me/trips/${widget.tripId}/containers/${c['id']}', input, PendingStore.newKey(), photos: photos);
+      if (mounted) showOk(context, res == null ? 'Mất mạng: đã lưu, sẽ tự gửi khi có mạng' : 'Đã cập nhật số cont');
+    });
+  }
+
+  Future<void> _addExpense() async {
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => ExpenseFormScreen(
+                tripId: _t!['id'] as int, tripCode: _t!['code'] as String, containers: _containers)));
+    _load();
   }
 
   Future<void> _run(Future<void> Function() fn) async {
@@ -143,7 +176,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Expanded(child: Text('${t['order_kind'] == 'EXPORT' ? 'Xuất' : t['order_kind'] == 'IMPORT' ? 'Nhập' : 'Nội địa'} · ${t['order_ref']}', style: theme.textTheme.titleMedium)),
+              OrderKindBadge(t['order_kind'] as String?),
+              const SizedBox(width: 8),
+              Expanded(child: Text('${t['order_ref']}', style: theme.textTheme.titleMedium)),
               TripStatusChip(status, t['status_label'] as String?),
             ]),
             const SizedBox(height: 6),
@@ -152,7 +187,15 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             if (t['cutoff_cy'] != null) KeyValue('Cắt máng', formatDateTime(t['cutoff_cy'] as String?), bold: true),
             KeyValue('Xe / romooc', '${t['plate'] ?? '—'} ${t['trailer'] ?? ''}'),
             for (final c in (t['containers'] as List).cast<Map<String, dynamic>>())
-              KeyValue('Container ${c['size']}', '${c['no'] ?? '(chưa có số)'}  seal ${c['seal'] ?? '—'}'),
+              Row(children: [
+                Expanded(child: KeyValue('Container ${c['size']}', '${c['no'] ?? '(chưa có số)'}  seal ${c['seal'] ?? '—'}')),
+                if (status == 'ACCEPTED' || status == 'IN_PROGRESS' || status == 'COMPLETED')
+                  TextButton.icon(
+                    onPressed: _busy ? null : () => _fixContainer(c),
+                    icon: const Icon(Icons.document_scanner_outlined, size: 18),
+                    label: Text(c['no'] == null ? 'Quét số' : 'Sửa'),
+                  ),
+              ]),
             if (t['dispatch_note'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Điều độ: ${t['dispatch_note']}')),
           ]),
         ),
@@ -167,16 +210,75 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       Text('Các chặng', style: theme.textTheme.titleMedium),
       for (final lg in legs) _legCard(lg, running && lg['id'] == t['next_leg_id']),
       const SizedBox(height: 8),
-      if (running || status == 'COMPLETED')
-        Wrap(spacing: 8, children: [
-          if (running) OutlinedButton.icon(onPressed: _busy ? null : _incident, icon: const Icon(Icons.report_problem_outlined), label: const Text('Báo sự cố')),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ExpenseFormScreen(tripId: t['id'] as int, tripCode: t['code'] as String))),
-            icon: const Icon(Icons.receipt_long),
-            label: const Text('Kê chi phí chuyến'),
-          ),
-        ]),
+      if (running)
+        OutlinedButton.icon(
+            onPressed: _busy ? null : _incident,
+            icon: const Icon(Icons.report_problem_outlined),
+            label: const Text('Báo sự cố')),
+      if (running || status == 'COMPLETED') ...[
+        const SizedBox(height: 12),
+        _expenseSection(theme),
+      ],
     ]);
+  }
+
+  Widget _expenseSection(ThemeData theme) {
+    final e = _exp;
+    final items = ((e?['items'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final groups = ((e?['by_category'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.receipt_long),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Chi phí chuyến', style: theme.textTheme.titleMedium)),
+            Text(formatVnd((e?['total'] ?? '0').toString()), style: const TextStyle(fontWeight: FontWeight.w700)),
+          ]),
+          if (groups.isNotEmpty) ...[
+            const Divider(),
+            for (final g in groups)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(children: [
+                  Expanded(child: Text('${g['category']}${(g['count'] as int) > 1 ? ' ×${g['count']}' : ''}')),
+                  Text(formatVnd(g['total'].toString())),
+                ]),
+              ),
+          ],
+          if (items.isNotEmpty) ...[
+            const Divider(),
+            for (final x in items)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  (x['photos'] as List).isEmpty ? Icons.description_outlined : Icons.photo_library_outlined,
+                  size: 20,
+                ),
+                title: Text('${x['category']}${x['container_no'] != null ? ' · ${x['container_no']}' : ''}'),
+                subtitle: Text([
+                  '${x['status_label'] ?? x['status']}',
+                  '${(x['photos'] as List).length} tệp',
+                  if (x['invoice_no'] != null) 'HĐ ${x['invoice_no']}',
+                  if (x['review_note'] != null) 'KT: ${x['review_note']}',
+                ].join(' · ')),
+                trailing: Text(formatVnd(x['total'].toString()),
+                    style: TextStyle(
+                        decoration: x['status'] == 'REJECTED' ? TextDecoration.lineThrough : null,
+                        color: x['status'] == 'REJECTED' ? Colors.grey : null)),
+              ),
+          ],
+          if (items.isEmpty)
+            const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('Chưa kê khoản nào. Lo-lo, kiểm hóa, cắt máng, lưu kho bãi... kê ngay khi trả tiền.')),
+          const SizedBox(height: 4),
+          FilledButton.icon(onPressed: _busy ? null : _addExpense, icon: const Icon(Icons.add), label: const Text('Thêm chi phí')),
+        ]),
+      ),
+    );
   }
 
   Widget _legCard(Map<String, dynamic> lg, bool isNext) {
@@ -240,6 +342,18 @@ class _MilestoneSheetState extends State<_MilestoneSheet> {
   final _seal = TextEditingController();
   final _note = TextEditingController();
   final List<String> _photos = [];
+  int? _containerId;
+
+  List<Map<String, dynamic>> get _conts => (widget.trip['containers'] as List).cast<Map<String, dynamic>>();
+
+  Future<void> _scan(bool container) async {
+    final r = container ? await scanContainerNo(context) : await scanSealNo(context);
+    if (r == null) return;
+    setState(() {
+      (container ? _cont : _seal).text = r.value;
+      _photos.add(r.photoPath); // ảnh quét làm bằng chứng
+    });
+  }
 
   bool get _askCont =>
       widget.action == 'DONE' && const ['PICKUP_EMPTY', 'PICKUP_FULL', 'PICKUP', 'STUFFING'].contains(widget.leg['leg_type']);
@@ -249,6 +363,7 @@ class _MilestoneSheetState extends State<_MilestoneSheet> {
     super.initState();
     final conts = (widget.trip['containers'] as List).cast<Map<String, dynamic>>();
     if (conts.length == 1) {
+      _containerId = conts.first['id'] as int?;
       _cont.text = (conts.first['no'] as String?) ?? '';
       _seal.text = (conts.first['seal'] as String?) ?? '';
     }
@@ -265,12 +380,38 @@ class _MilestoneSheetState extends State<_MilestoneSheet> {
           Text((widget.leg['location'] as String?) ?? ''),
           const SizedBox(height: 12),
           if (_askCont) ...[
+            if (_conts.length > 1)
+              DropdownButtonFormField<int>(
+                value: _containerId,
+                decoration: const InputDecoration(labelText: 'Container'),
+                items: [
+                  for (final c in _conts)
+                    DropdownMenuItem(value: c['id'] as int, child: Text('${c['size']} · ${c['no'] ?? '(chưa có số)'}')),
+                ],
+                onChanged: (v) => setState(() {
+                  _containerId = v;
+                  final c = _conts.firstWhere((x) => x['id'] == v);
+                  _cont.text = (c['no'] as String?) ?? '';
+                  _seal.text = (c['seal'] as String?) ?? '';
+                }),
+              ),
             TextField(
                 controller: _cont,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(labelText: 'Số container (VD: MSKU1234565)')),
+                decoration: InputDecoration(
+                  labelText: 'Số container (VD: MSKU1234565)',
+                  suffixIcon: IconButton(
+                      tooltip: 'Quét bằng camera', icon: const Icon(Icons.document_scanner_outlined), onPressed: () => _scan(true)),
+                )),
             const SizedBox(height: 8),
-            TextField(controller: _seal, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Số seal')),
+            TextField(
+                controller: _seal,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  labelText: 'Số seal',
+                  suffixIcon: IconButton(
+                      tooltip: 'Quét bằng camera', icon: const Icon(Icons.document_scanner_outlined), onPressed: () => _scan(false)),
+                )),
             const SizedBox(height: 8),
           ],
           if (done) ...[
@@ -292,6 +433,8 @@ class _MilestoneSheetState extends State<_MilestoneSheet> {
           FilledButton(
             onPressed: () => Navigator.pop(context, {
               if (_askCont && _cont.text.trim().isNotEmpty) 'container_no': _cont.text.trim().toUpperCase(),
+              if (_askCont && _containerId != null && (_cont.text.trim().isNotEmpty || _seal.text.trim().isNotEmpty))
+                'container_id': _containerId,
               if (_askCont && _seal.text.trim().isNotEmpty) 'seal_no': _seal.text.trim().toUpperCase(),
               if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
               'photos': List<String>.from(_photos),
@@ -360,3 +503,95 @@ class _IncidentSheetState extends State<_IncidentSheet> {
   }
 }
 
+
+
+/// Quét / sửa số container và seal của một container trong chuyến.
+class _ContainerSheet extends StatefulWidget {
+  const _ContainerSheet({required this.container});
+  final Map<String, dynamic> container;
+
+  @override
+  State<_ContainerSheet> createState() => _ContainerSheetState();
+}
+
+class _ContainerSheetState extends State<_ContainerSheet> {
+  late final _cont = TextEditingController(text: (widget.container['no'] as String?) ?? '');
+  late final _seal = TextEditingController(text: (widget.container['seal'] as String?) ?? '');
+  final _note = TextEditingController();
+  final List<String> _photos = [];
+
+  Future<void> _scan(bool container) async {
+    final r = container ? await scanContainerNo(context) : await scanSealNo(context);
+    if (r == null) return;
+    setState(() {
+      (container ? _cont : _seal).text = r.value;
+      _photos.add(r.photoPath);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final no = ContainerNo.clean(_cont.text);
+    final validNo = no.isEmpty || ContainerNo.valid(no);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      child: SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Text('Container ${widget.container['size']}', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: () => _scan(true),
+            icon: const Icon(Icons.document_scanner_outlined),
+            label: const Text('Quét số cont bằng camera'),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _cont,
+            textCapitalization: TextCapitalization.characters,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Số container',
+              errorText: validNo ? null : 'Sai số kiểm tra ISO (4 chữ + 7 số)',
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _seal,
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(
+              labelText: 'Số seal',
+              suffixIcon: IconButton(
+                  tooltip: 'Quét seal', icon: const Icon(Icons.document_scanner_outlined), onPressed: () => _scan(false)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            for (var i = 0; i < _photos.length; i++)
+              Chip(label: Text('Ảnh ${i + 1}'), onDeleted: () => setState(() => _photos.removeAt(i))),
+          ]),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final p = await Device.takePhoto();
+              if (p != null) setState(() => _photos.add(p));
+            },
+            icon: const Icon(Icons.photo_camera),
+            label: const Text('Chụp thêm ảnh cửa cont / seal'),
+          ),
+          TextField(controller: _note, decoration: const InputDecoration(labelText: 'Ghi chú')),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: !validNo || (no.isEmpty && _seal.text.trim().isEmpty)
+                ? null
+                : () => Navigator.pop(context, {
+                      if (no.isNotEmpty) 'container_no': no,
+                      if (_seal.text.trim().isNotEmpty) 'seal_no': _seal.text.trim().toUpperCase(),
+                      if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
+                      'photos': List<String>.from(_photos),
+                    }),
+            child: const Text('Lưu số cont'),
+          ),
+        ]),
+      ),
+    );
+  }
+}
