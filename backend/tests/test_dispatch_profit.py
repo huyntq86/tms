@@ -108,3 +108,11 @@ def test_weight_rate_per_ton(api):
                                                             "basis": "FLAT", "unit": "PER_TRIP", "price": 1,
                                                             "valid_from": "2020-01-01", "km_from": 50, "km_to": 10})
     assert r.status_code == 422
+
+
+def test_admin_sees_operations(api):
+    keys = {i["key"] for i in api.get("admin", "/api/v1/me/menu").get_json()["items"]}
+    assert {"dispatch_new", "orders", "trips", "expenses", "settlement_requests", "profit"} <= keys
+    assert api.get("admin", "/api/v1/reports/profit").status_code == 200
+    # admin không duyệt tiền
+    assert "expense.review" not in api.get("admin", "/api/v1/auth/me").get_json()["permissions"]

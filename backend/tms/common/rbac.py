@@ -97,6 +97,8 @@ ROLE_PERMS: dict[str, set[str]] = {
         P.USER_MANAGE, P.MASTER_MANAGE, P.CATALOG_VIEW, P.CATALOG_MANAGE, P.AUDIT_VIEW, P.ATT_VIEW,
         P.PERIOD_VIEW, P.REPORT_VIEW, P.IMPORT, P.OPS_CATALOG, P.FLEET_MANAGE, P.SETTINGS, P.TRACK_VIEW,
         P.HR_VIEW, P.HR_MANAGE, P.TASK_MANAGE,
+        # xem toàn bộ vận hành: điều độ, chi phí tài xế, lãi lỗ (không duyệt tiền: tách quyền với kế toán / quản lý)
+        P.DISPATCH, P.EXPENSE_VIEW, P.PROFIT_VIEW,
     },
 }
 
