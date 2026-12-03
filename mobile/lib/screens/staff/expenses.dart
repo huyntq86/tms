@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
 import '../../widgets/attachments.dart';
-import '../../widgets/common.dart';
 import 'common.dart';
 import 'dispatch.dart';
 
