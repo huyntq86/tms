@@ -24,6 +24,7 @@ class _ContRow {
 class _DispatchNewScreenState extends State<DispatchNewScreen> {
   Map<String, dynamic>? _opt;
   List<Map<String, dynamic>> _drivers = [];
+  bool _tripMode = true;
   Object? _error;
   bool _busy = false;
   final String _key = PendingStore.newKey();
@@ -51,8 +52,9 @@ class _DispatchNewScreenState extends State<DispatchNewScreen> {
       if (!mounted) return;
       setState(() {
         _opt = res[0];
-        _drivers = ((res[1]['items'] as List?) ?? const []).cast<Map<String, dynamic>>()
-          ..sort((a, b) => (b['on_shift'] == true ? 1 : 0) - (a['on_shift'] == true ? 1 : 0));
+        // máy chủ đã xếp: theo chuyến = tài xế rảnh trước; theo ca = đang trong ca trước
+        _drivers = ((res[1]['items'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        _tripMode = res[1]['mode'] != 'SHIFT';
         _error = null;
       });
     } catch (e) {
@@ -282,6 +284,11 @@ class _DispatchNewScreenState extends State<DispatchNewScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(labelText: 'Quãng đường (km)', helperText: 'Để trống = tự ước tính')),
         _section('4. Giao tài xế (có thể để sau)'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(_tripMode ? '🟢 = tài xế đang rảnh, không có cảnh báo' : '🟢 = tài xế đang trong ca',
+              style: Theme.of(context).textTheme.bodySmall),
+        ),
         _select('Tài xế', _driver, _drivers.map((d) => {...d, 'id': d['driver_id']}).toList(), (v) {
           setState(() {
             _driver = v;
@@ -293,7 +300,8 @@ class _DispatchNewScreenState extends State<DispatchNewScreen> {
           });
         },
             text: (d) =>
-                '${d['on_shift'] == true ? '🟢 ' : ''}${d['code']} · ${d['name']}'
+                '${(_tripMode ? d['free'] == true && ((d['problems'] as List?) ?? const []).isEmpty : d['on_shift'] == true) ? '🟢 ' : ''}'
+                '${d['code']} · ${d['name']}'
                 '${d['plate'] != null ? ' · ${d['plate']}' : ''}'
                 '${((d['active_trips'] as List?) ?? const []).isNotEmpty ? ' · ${(d['active_trips'] as List).length} lệnh' : ''}'),
         if (_driver != null)
@@ -302,12 +310,12 @@ class _DispatchNewScreenState extends State<DispatchNewScreen> {
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text('⚠ $p', style: const TextStyle(color: Color(0xFFA86500))),
                   )),
-        _select('Xe (trống = xe đang nhận ca)', _vehicle, _list('vehicles'), (v) => setState(() => _vehicle = v)),
+        _select(_tripMode ? 'Xe (trống = xe phân bổ / xe chuyến trước)' : 'Xe (trống = xe đang nhận ca)', _vehicle, _list('vehicles'), (v) => setState(() => _vehicle = v)),
         _select('Romooc', _trailer, _list('trailers'), (v) => setState(() => _trailer = v)),
         if (opt['can_force'] == true)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Vẫn giao khi tài xế chưa check-in / có cảnh báo'),
+            title: Text(_tripMode ? 'Vẫn giao khi có cảnh báo' : 'Vẫn giao khi tài xế chưa check-in / có cảnh báo'),
             value: _force,
             onChanged: (v) => setState(() => _force = v),
           ),

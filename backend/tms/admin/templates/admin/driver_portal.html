@@ -166,6 +166,10 @@
       <div class="card stat"><div class="k">Dư nợ tạm ứng</div><div class="v" style="font-size:20px">${vnd(s.advance_balance)}</div></div>
     </div>`;
     const sh = s.shift;
+    const tripMode = s.dispatch_mode !== 'SHIFT';
+    const tripsHtml = '<div class="dp-sec">Lệnh ' + (tripMode ? 'của tôi' : 'đang thực hiện') + '</div>' +
+      (s.active_trips.length ? s.active_trips.map(tripCard).join('') : '<div class="card empty">Chưa có lệnh. Điều độ giao lệnh sẽ báo về đây.</div>');
+    if (tripMode) html += tripsHtml;
     if (sh) {
       html += `<div class="card"><div class="dp-row"><div><h2 style="margin:0">Ca hôm nay</h2>
         <div class="muted">Xe ${esc(sh.plate || '—')}${sh.trailer ? ' · Romooc ' + esc(sh.trailer) : ''} · Vào ca ${hm(sh.checkin_at)}${sh.odo_start != null ? ' · Km đầu ' + sh.odo_start : ''}</div></div>
@@ -174,7 +178,8 @@
         <label>Ghi chú<input id="outNote"></label><div><button class="btn warn" id="btnOut">Check-out kết thúc ca</button></div></div></div>`;
     } else {
       const o = await get('/me/shift/options');
-      html += `<div class="card"><h2 style="margin-top:0">Check-in nhận xe đầu ca</h2>
+      html += (tripMode ? `<details class="card" style="margin-top:14px"><summary><strong>Check-in ca (không bắt buộc)</strong> <span class="muted">· công ty giao việc theo chuyến, nhận lệnh và báo mốc ngay trên từng chuyến</span></summary>` : '<div class="card">') +
+        `<h2 style="margin-top:${tripMode ? '12px' : '0'}">Check-in nhận xe đầu ca</h2>
         <div class="form dp-form">
           <label>Xe<select id="ciVeh">${o.vehicles.map((v) => `<option value="${v.id}" ${v.id === o.default_vehicle_id ? 'selected' : ''}>${esc(v.plate)}</option>`).join('')}</select></label>
           <label>Romooc<select id="ciTrl"><option value="">—</option>${o.trailers.map((t) => `<option value="${t.id}">${esc(t.plate)}</option>`).join('')}</select></label>
@@ -184,10 +189,9 @@
           ${o.consent_given ? '' : '<label class="chk wide"><input type="checkbox" id="ciConsent"> Tôi đồng ý chia sẻ vị trí trong giờ làm việc</label>'}
           <div><button class="btn" id="btnIn">Check-in</button></div>
         </div>
-        <p class="muted" style="margin-bottom:0">Trình duyệt chỉ gửi được vị trí khi trang chạy HTTPS; truy cập bằng địa chỉ IP thì ca sẽ ghi nhận không có vị trí (trưởng ca duyệt).</p></div>`;
+        <p class="muted" style="margin-bottom:0">Trình duyệt chỉ gửi được vị trí khi trang chạy HTTPS; truy cập bằng địa chỉ IP thì ca sẽ ghi nhận không có vị trí (trưởng ca duyệt).</p>` + (tripMode ? '</details>' : '</div>');
     }
-    html += '<div class="dp-sec">Lệnh đang thực hiện</div>' +
-      (s.active_trips.length ? s.active_trips.map(tripCard).join('') : '<div class="card empty">Chưa có lệnh</div>');
+    if (!tripMode) html += tripsHtml;
     view.innerHTML = html;
     bindTripCards();
     if (sh) {

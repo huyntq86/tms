@@ -27,7 +27,10 @@ SPEC: dict[str, tuple] = {
                             None),
     "route.road_factor": ("1.3", "decimal", "Tiền chuyến", "Hệ số quy đổi đường chim bay ra đường bộ (1.2 – 1.5)", None),
     # ---- Điều độ ----
-    "dispatch.require_open_shift": (True, "bool", "Điều độ", "Chỉ giao chuyến cho tài xế đang trong ca", False),
+    "dispatch.mode": ("TRIP", "choice", "Điều độ",
+                      "Cách giao việc cho tài xế: TRIP = giao theo chuyến (không bắt buộc check-in ca); "
+                      "SHIFT = theo ca (phải check-in ca mới được giao, nhận lệnh, báo mốc)", ["TRIP", "SHIFT"]),
+    "dispatch.require_open_shift": (True, "bool", "Điều độ", "Chế độ theo ca: chỉ giao chuyến cho tài xế đang trong ca", False),
     "dispatch.accept_timeout_min": (15, "int", "Điều độ", "Phút chờ tài xế nhận lệnh trước khi báo điều độ", None),
     "dispatch.idle_alert_hours": (6, "int", "Điều độ", "Cảnh báo chuyến không có mốc mới quá X giờ", None),
     "dispatch.cutoff_alert_hours": (24, "int", "Điều độ", "Cảnh báo trước cắt máng X giờ", None),
@@ -35,7 +38,7 @@ SPEC: dict[str, tuple] = {
                                   "Số lệnh chưa xong tối đa của một tài xế (0 = không giới hạn); vượt thì không giao", None),
     "dispatch.auto_unassign_min": (0, "int", "Điều độ",
                                    "Tự thu hồi lệnh tài xế chưa nhận sau X phút (0 = chỉ cảnh báo)", None),
-    "dispatch.require_shift_to_accept": (True, "bool", "Điều độ", "Tài xế phải đang trong ca mới nhận lệnh", None),
+    "dispatch.require_shift_to_accept": (True, "bool", "Điều độ", "Chế độ theo ca: tài xế phải đang trong ca mới nhận lệnh", None),
     "dispatch.unassigned_alert_hours": (4, "int", "Điều độ",
                                         "Cảnh báo chuyến chưa giao khi còn X giờ tới giờ bắt đầu dự kiến", None),
     "dispatch.late_start_minutes": (60, "int", "Điều độ",

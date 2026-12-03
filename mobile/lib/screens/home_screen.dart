@@ -90,7 +90,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = AppScope.of(context);
     // Tab theo module công ty đang dùng (console bật / tắt từng module)
     final tabs = <(String, String, IconData, Widget)>[
-      if (s.moduleOn('tracking')) ('Ca làm việc', 'Ca', Icons.badge_outlined, const ShiftScreen()),
+      if (s.moduleOn('tracking'))
+        s.tripMode
+            ? ('Lệnh hôm nay', 'Trang chủ', Icons.home_outlined, const ShiftScreen())
+            : ('Ca làm việc', 'Ca', Icons.badge_outlined, const ShiftScreen()),
       if (s.moduleOn('dispatch')) ('Lệnh vận chuyển', 'Chuyến', Icons.local_shipping_outlined, const TripsScreen()),
       if (s.moduleOn('attendance')) ('Chấm công', 'Công', Icons.today, const TodayScreen()),
       if (s.moduleOn('finance')) ('Tạm ứng & chi phí', 'Tiền', Icons.account_balance_wallet_outlined, const MoneyScreen()),

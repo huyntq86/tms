@@ -71,7 +71,8 @@ def test_full_trip_flow(api):
     assert [lg["leg_type"] for lg in trip["legs"]] == ["PICKUP_EMPTY", "STUFFING", "DROP_FULL"]
     assert [lg["location_id"] for lg in trip["legs"]] == [LOC_ICD, LOC_KHO, LOC_CATLAI]
 
-    # chưa vào ca → không giao được
+    # chế độ theo ca: chưa vào ca → không giao được
+    assert api.patch("ketoan", "/api/v1/settings", json={"dispatch.mode": "SHIFT"}).status_code == 200
     r = api.post("dieudo", f"/api/v1/trips/{trip['id']}/assign", json={"driver_id": 1})
     assert r.status_code == 409 and r.get_json()["error"]["code"] == "NOT_AVAILABLE"
 

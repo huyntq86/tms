@@ -41,7 +41,8 @@ def test_quick_dispatch_export_and_import(api):
     # ghép 2 cont một chuyến
     r = _quick(api, kind="IMPORT", driver_id=None, per_container=False, containers=[{"size_type": "20DC", "qty": 2}])
     assert len(r.get_json()["trips"]) == 1 and len(r.get_json()["trips"][0]["containers"]) == 2
-    # tài xế ngoài ca: đơn vẫn tạo, báo chưa giao được
+    # chế độ theo ca, tài xế ngoài ca: đơn vẫn tạo, báo chưa giao được
+    api.patch("ketoan", "/api/v1/settings", json={"dispatch.mode": "SHIFT"})
     r = _quick(api, driver_id=2)
     assert r.status_code == 201 and r.get_json()["problems"] and r.get_json()["assigned"] == []
     # kế toán không tạo lệnh điều độ

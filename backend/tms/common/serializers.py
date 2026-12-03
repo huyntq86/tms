@@ -42,7 +42,17 @@ def user_out(u: User) -> dict:
         "permissions": sorted(ROLE_PERMS_OF(u.role)),
         "tenant": _tenant(),
         "modules_off": sorted(_modules_off()),
+        "dispatch_mode": _dispatch_mode(),
     }
+
+
+def _dispatch_mode() -> str:
+    from ..services import dispatch_service
+
+    try:
+        return "TRIP" if dispatch_service.trip_mode() else "SHIFT"
+    except Exception:  # noqa: BLE001
+        return "TRIP"
 
 
 def _modules_off():

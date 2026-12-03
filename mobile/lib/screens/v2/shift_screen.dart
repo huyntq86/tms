@@ -69,10 +69,13 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// Gửi vị trí định kỳ khi đang trong ca và app đang mở (đã được tài xế đồng ý lúc check-in).
+  /// Gửi vị trí định kỳ khi app đang mở: trong ca, hoặc (giao theo chuyến) khi đang có lệnh đã nhận / đang chạy.
   void _schedulePing() {
     _ping?.cancel();
-    if (_shift == null || _pingMinutes <= 0) return;
+    final running = ((_sum?['active_trips'] as List?) ?? const [])
+        .any((t) => t['status'] == 'ACCEPTED' || t['status'] == 'IN_PROGRESS');
+    final tripMode = AppScope.read(context).tripMode;
+    if ((_shift == null && !(tripMode && running)) || _pingMinutes <= 0) return;
     _ping = Timer.periodic(Duration(minutes: _pingMinutes), (_) async {
       final fix = await Device.tryLocation();
       if (fix == null || !mounted) return;
@@ -167,20 +170,8 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
     final t = Theme.of(context);
     final shift = _shift;
     final trips = ((_sum?['active_trips'] as List?) ?? const []).cast<Map<String, dynamic>>();
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.all(16), children: [
-        if (_queued > 0)
-          Card(
-            color: const Color(0xFFFFF1DC),
-            child: ListTile(
-              leading: const Icon(Icons.cloud_upload_outlined),
-              title: Text('$_queued thao tác chờ gửi'),
-              subtitle: const Text('Sẽ tự gửi khi có mạng'),
-              trailing: TextButton(onPressed: _load, child: const Text('Gửi ngay')),
-            ),
-          ),
-        Card(
+    final tripMode = AppScope.of(context).tripMode;
+    final Widget shiftCard = Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -189,6 +180,11 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
                 const SizedBox(width: 8),
                 Flexible(child: Text(shift == null ? 'Chưa vào ca' : 'Đang trong ca', style: t.textTheme.titleLarge)),
               ]),
+              if (tripMode && shift == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text('Công ty giao việc theo chuyến: không bắt buộc check-in ca. Nhận lệnh và báo mốc ngay trên từng chuyến.'),
+                ),
               const SizedBox(height: 8),
               if (shift != null) ...[
                 KeyValue('Vào ca lúc', formatDateTime(shift['checkin_at'] as String?)),
@@ -204,10 +200,15 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
               SizedBox(
                 width: double.infinity,
                 child: shift == null
-                    ? FilledButton.icon(
-                        onPressed: _busy ? null : _checkIn,
-                        icon: const Icon(Icons.login),
-                        label: const Text('Check-in vào ca'))
+                    ? (tripMode
+                        ? OutlinedButton.icon(
+                            onPressed: _busy ? null : _checkIn,
+                            icon: const Icon(Icons.login),
+                            label: const Text('Check-in ca (không bắt buộc)'))
+                        : FilledButton.icon(
+                            onPressed: _busy ? null : _checkIn,
+                            icon: const Icon(Icons.login),
+                            label: const Text('Check-in vào ca')))
                     : OutlinedButton.icon(
                         onPressed: _busy ? null : _checkOut,
                         icon: const Icon(Icons.logout),
@@ -215,12 +216,27 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
               ),
             ]),
           ),
-        ),
+        );
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        if (_queued > 0)
+          Card(
+            color: const Color(0xFFFFF1DC),
+            child: ListTile(
+              leading: const Icon(Icons.cloud_upload_outlined),
+              title: Text('$_queued thao tác chờ gửi'),
+              subtitle: const Text('Sẽ tự gửi khi có mạng'),
+              trailing: TextButton(onPressed: _load, child: const Text('Gửi ngay')),
+            ),
+          ),
+        if (!tripMode) shiftCard,
         const SizedBox(height: 8),
-        Text('Lệnh đang chạy', style: t.textTheme.titleMedium),
+        Text(tripMode ? 'Lệnh của tôi' : 'Lệnh đang chạy', style: t.textTheme.titleMedium),
         if (trips.isEmpty)
           const Padding(padding: EdgeInsets.all(16), child: Text('Chưa có lệnh. Điều độ giao lệnh sẽ báo về đây.')),
         for (final tr in trips) TripTile(trip: tr, onChanged: _load),
+        if (tripMode) ...[const SizedBox(height: 8), shiftCard],
         const SizedBox(height: 8),
         Card(
           child: Padding(

@@ -381,13 +381,14 @@ def dispatch_options():
 @bp.get("/availability")
 @api_auth(P.DISPATCH)
 def availability():
-    """Tài xế đang trong ca + xe/romooc khả dụng cho bảng điều độ."""
+    """Tài xế khả dụng cho bảng điều độ: theo chuyến (rảnh trước) hoặc theo ca (đang trong ca trước)."""
     from sqlalchemy import select
 
     from ...common.rbac import data_scope
-    from ...models import Driver, DriverShift, ShiftStatus, Trip, TripStatus
+    from ...models import Driver, DriverShift, ShiftStatus, Trailer, Trip, TripStatus, Vehicle
 
     user = current_user()
+    trip_mode = dispatch_service.trip_mode()
     out = []
     for d in db.session.scalars(data_scope(user).apply(select(Driver).where(Driver.status == "ACTIVE")
                                                        .order_by(Driver.driver_code), Driver.id)):
@@ -395,13 +396,21 @@ def availability():
                                                          DriverShift.status == ShiftStatus.OPEN))
         active = db.session.scalars(select(Trip.code).where(Trip.driver_id == d.id,
                                                             Trip.status.in_(TripStatus.ACTIVE))).all()
+        vid, tid = dispatch_service.default_equipment(d.id)
+        veh = db.session.get(Vehicle, vid) if vid else None
+        trl = db.session.get(Trailer, tid) if tid else None
+        problems = dispatch_service.availability_problems(d, veh, trl)
+        if dispatch_service.need_shift() and not sh:
+            problems.append("Chưa check-in ca")
         out.append({"driver_id": d.id, "code": d.driver_code, "name": d.full_name, "on_shift": bool(sh),
-                    "vehicle_id": sh.vehicle_id if sh else None,
-                    "plate": sh.vehicle.license_plate if sh and sh.vehicle else None,
-                    "trailer_id": sh.trailer_id if sh else None, "active_trips": active,
-                    "problems": dispatch_service.availability_problems(d, sh.vehicle if sh else None,
-                                                                        sh.trailer if sh else None)})
-    return jsonify({"items": out})
+                    "free": not active, "vehicle_id": vid, "plate": veh.license_plate if veh else None,
+                    "trailer_id": tid, "trailer": trl.plate if trl else None, "active_trips": active,
+                    "problems": problems})
+    if trip_mode:
+        out.sort(key=lambda x: (bool(x["problems"]), len(x["active_trips"]), x["code"]))
+    else:
+        out.sort(key=lambda x: (not x["on_shift"], len(x["active_trips"]), x["code"]))
+    return jsonify({"items": out, "mode": "TRIP" if trip_mode else "SHIFT"})
 
 
 # ------------------------------------------------------------------ ca, theo dõi

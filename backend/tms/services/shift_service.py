@@ -205,10 +205,20 @@ def check_out(user: User, lat: float | None = None, lng: float | None = None, od
 def ping(user: User, points: list[dict]) -> int:
     driver = current_driver(user)
     shift = dispatch_service.open_shift(driver.id)
-    if not shift:
-        return 0  # ngoài ca: không thu vị trí
     active = db.session.scalar(select(Trip.id).where(Trip.driver_id == driver.id,
                                                      Trip.status == TripStatus.IN_PROGRESS))
+    if shift:
+        since = shift.checkin_at
+    elif dispatch_service.trip_mode():
+        # giao theo chuyến: chỉ thu vị trí khi tài xế đang có lệnh đã nhận / đang chạy
+        trip = db.session.scalar(select(Trip).where(Trip.driver_id == driver.id, Trip.status.in_(
+            [TripStatus.ACCEPTED, TripStatus.IN_PROGRESS])).order_by(Trip.accepted_at))
+        if not trip:
+            return 0
+        active = active or trip.id
+        since = trip.accepted_at or trip.created_at
+    else:
+        return 0  # ngoài ca: không thu vị trí
     n = 0
     now = utcnow()
     for p in points[:200]:
@@ -216,9 +226,9 @@ def ping(user: User, points: list[dict]) -> int:
             at = datetime.fromisoformat(p["at"]) if p.get("at") else now
             if at.tzinfo is None:  # giờ máy không kèm múi giờ: coi là giờ Việt Nam
                 at = at.replace(tzinfo=BUSINESS_TZ)
-            if at > now + timedelta(minutes=2) or at < shift.checkin_at - timedelta(minutes=5):
+            if at > now + timedelta(minutes=2) or at < since - timedelta(minutes=5):
                 continue
-            db.session.add(LocationPing(driver_id=driver.id, shift_id=shift.id, trip_id=active, at=at,
+            db.session.add(LocationPing(driver_id=driver.id, shift_id=shift.id if shift else None, trip_id=active, at=at,
                                         lat=float(p["lat"]), lng=float(p["lng"]), accuracy_m=p.get("accuracy_m"),
                                         speed_kmh=p.get("speed_kmh")))
             n += 1
@@ -330,6 +340,21 @@ def live_positions(user: User) -> list[dict]:
             "at": (p.at if p else s.checkin_at).isoformat(),
             "trip": {"id": trip.id, "code": trip.code, "status": trip.status} if trip else None,
         })
+    # giao theo chuyến: tài xế không check-in ca nhưng đang chạy lệnh
+    seen = {x["driver_id"] for x in out}
+    stmt = data_scope(user).apply(select(Trip).where(Trip.status.in_([TripStatus.ACCEPTED, TripStatus.IN_PROGRESS]),
+                                                     Trip.driver_id.isnot(None)), Trip.driver_id)
+    for trip in db.session.scalars(stmt.order_by(Trip.id)):
+        if trip.driver_id in seen:
+            continue
+        seen.add(trip.driver_id)
+        p = db.session.scalar(select(LocationPing).where(LocationPing.driver_id == trip.driver_id)
+                              .order_by(LocationPing.at.desc()).limit(1))
+        if not p or p.at < (trip.accepted_at or trip.created_at) - timedelta(hours=1):
+            continue
+        out.append({"driver_id": trip.driver_id, "driver": trip.driver.full_name, "code": trip.driver.driver_code,
+                    "plate": trip.vehicle.license_plate if trip.vehicle else None, "lat": p.lat, "lng": p.lng,
+                    "at": p.at.isoformat(), "trip": {"id": trip.id, "code": trip.code, "status": trip.status}})
     return out
 
 

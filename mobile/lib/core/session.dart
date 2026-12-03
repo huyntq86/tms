@@ -105,6 +105,9 @@ class AppSession extends ChangeNotifier {
       ((user?['permissions'] as List?) ?? const []).contains(perm) && moduleOn(_permModule[perm] ?? '');
 
   /// Module chức năng công ty đang dùng (console bật / tắt riêng từng công ty).
+  /// Công ty giao việc theo chuyến (mặc định) hay theo ca.
+  bool get tripMode => (user?['dispatch_mode'] ?? 'TRIP') != 'SHIFT';
+
   bool moduleOn(String module) => !((user?['modules_off'] as List?) ?? const []).contains(module);
 
   static const _permModule = {

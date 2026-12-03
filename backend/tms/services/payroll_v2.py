@@ -28,6 +28,7 @@ from ..models import (
     Settlement,
     ShiftStatus,
     Trip,
+    TripLeg,
     TripPayLine,
     TripStatus,
 )
@@ -92,6 +93,14 @@ def compute(period: PayrollPeriod, driver: Driver) -> tuple[list[dict], dict, li
         DriverShift.business_date >= period.start_date, DriverShift.business_date < period.end_date).limit(1))
     if review:
         warnings.append("Có ca chưa đóng / chờ duyệt, chưa được tính công")
+    from . import dispatch_service
+
+    if dispatch_service.trip_mode():
+        # giao theo chuyến: ngày có hoàn thành chặng của chuyến cũng được tính công
+        for done in db.session.scalars(select(TripLeg.done_at).join(Trip).where(
+                TripLeg.driver_id == driver.id, TripLeg.done_at.isnot(None), Trip.status != TripStatus.CANCELLED,
+                TripLeg.done_at >= _dt(period.start_date), TripLeg.done_at < _dt(period.end_date))):
+            days.add(done.astimezone(_dt(period.start_date).tzinfo).date())
     leave_days = set()
     if cfg.get("payroll.count_paid_leave"):
         for lr in db.session.scalars(select(LeaveRequest).where(

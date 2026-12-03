@@ -39,6 +39,7 @@ def test_checkout_releases_unstarted_trips(api):
 
 
 def test_accept_requires_open_shift(api):
+    api.patch("ketoan", "/api/v1/settings", json={"dispatch.mode": "SHIFT"})
     t = new_trip(api)
     r = api.post("truongca", f"/api/v1/trips/{t['id']}/assign", json={"driver_id": 1, "force": True})
     assert r.status_code == 200

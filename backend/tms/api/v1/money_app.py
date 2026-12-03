@@ -311,6 +311,7 @@ def my_summary_v2():
         "month_trip_pay": money(approved_pay),
         "advance_balance": money(cash_service.ledger_balance(driver.id)),
         "unread_notifications": unread or 0,
+        "dispatch_mode": "TRIP" if dispatch_service.trip_mode() else "SHIFT",
     })
 
 

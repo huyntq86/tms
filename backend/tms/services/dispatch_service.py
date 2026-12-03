@@ -439,6 +439,28 @@ def equipment_conflicts(driver_id: int, vehicle: Vehicle | None, trailer: Traile
     return out
 
 
+def trip_mode() -> bool:
+    """Giao theo chuyến: không bắt buộc tài xế check-in ca (ca vẫn dùng được nếu công ty muốn)."""
+    return cfg.get("dispatch.mode") != "SHIFT"
+
+
+def need_shift(key: str = "dispatch.require_open_shift") -> bool:
+    return not trip_mode() and bool(cfg.get(key))
+
+
+def default_equipment(driver_id: int) -> tuple[int | None, int | None]:
+    """Xe / romooc mặc định khi giao: xe đang nhận ca > xe phân bổ cho tài xế > xe, romooc của chuyến gần nhất."""
+    shift = open_shift(driver_id)
+    if shift:
+        return shift.vehicle_id, shift.trailer_id
+    from . import fleet_service
+
+    v = fleet_service.default_vehicle(driver_id, business_date())
+    last = db.session.scalar(select(Trip).where(Trip.driver_id == driver_id, Trip.vehicle_id.isnot(None),
+                                                Trip.status != TripStatus.CANCELLED).order_by(Trip.id.desc()).limit(1))
+    return (v.id if v else (last.vehicle_id if last else None)), (last.trailer_id if last else None)
+
+
 def open_shift(driver_id: int) -> DriverShift | None:
     return db.session.scalar(select(DriverShift).where(DriverShift.driver_id == driver_id,
                                                        DriverShift.status == ShiftStatus.OPEN))
@@ -455,15 +477,15 @@ def assign(user: User, trip_id: int, driver_id: int, vehicle_id: int | None = No
     if not data_scope(user).allows_driver(driver):
         raise NotFound("Không tìm thấy tài xế")
     shift = open_shift(driver.id)
-    if vehicle_id is None and shift:
-        vehicle_id = shift.vehicle_id
-    if trailer_id is None and shift:
-        trailer_id = shift.trailer_id
+    if vehicle_id is None or trailer_id is None:
+        dv, dt = default_equipment(driver.id)
+        vehicle_id = vehicle_id if vehicle_id is not None else dv
+        trailer_id = trailer_id if trailer_id is not None else dt
     vehicle = _get(Vehicle, vehicle_id, "xe") if vehicle_id else None
     trailer = _get(Trailer, trailer_id, "romooc") if trailer_id else None
     problems = availability_problems(driver, vehicle, trailer)
     problems += equipment_conflicts(driver.id, vehicle, trailer, trip.id)
-    if cfg.get("dispatch.require_open_shift") and not shift:
+    if need_shift() and not shift:
         problems.append(f"Tài xế {driver.driver_code} chưa check-in ca")
     limit = int(cfg.get("dispatch.max_active_trips"))
     active = db.session.scalar(select(func.count()).where(Trip.driver_id == driver.id, Trip.id != trip.id,
@@ -553,7 +575,7 @@ def respond(user: User, trip_id: int, accept: bool, reason: str | None = None) -
     trip, driver = _driver_trip(user, trip_id)
     if trip.status != TripStatus.ASSIGNED:
         raise Conflict("Lệnh không ở trạng thái chờ nhận", code="INVALID_STATE")
-    if accept and cfg.get("dispatch.require_shift_to_accept") and not open_shift(driver.id):
+    if accept and need_shift("dispatch.require_shift_to_accept") and not open_shift(driver.id):
         raise Conflict("Bạn cần check-in ca trước khi nhận lệnh", code="NO_OPEN_SHIFT")
     if accept:
         trip.status = TripStatus.ACCEPTED
@@ -600,7 +622,7 @@ def milestone(user: User, trip_id: int, leg_id: int, action: str, lat: float | N
         raise Unprocessable("action phải là ARRIVE hoặc DONE")
     if has_perm(user, P.ATT_OWN):
         trip, driver = _driver_trip(user, trip_id)
-        if cfg.get("dispatch.require_open_shift") and not open_shift(driver.id):
+        if need_shift() and not open_shift(driver.id):
             raise Conflict("Bạn cần check-in ca trước khi báo mốc", code="NO_OPEN_SHIFT")
     else:
         require_perm(user, P.DISPATCH)
@@ -768,11 +790,11 @@ def reassign_remaining(user: User, trip_id: int, driver_id: int, vehicle_id: int
     if driver.id == trip.driver_id:
         raise Unprocessable("Chọn tài xế khác tài xế hiện tại")
     shift = open_shift(driver.id)
-    if vehicle_id is None and shift:
-        vehicle_id = shift.vehicle_id
+    if vehicle_id is None:
+        vehicle_id = default_equipment(driver.id)[0]
     vehicle = _get(Vehicle, vehicle_id, "xe") if vehicle_id else None
     problems = availability_problems(driver, vehicle, None) + equipment_conflicts(driver.id, vehicle, None, trip.id)
-    if cfg.get("dispatch.require_open_shift") and not shift:
+    if need_shift() and not shift:
         problems.append(f"Tài xế {driver.driver_code} chưa check-in ca")
     if problems:
         raise Conflict("; ".join(problems), code="NOT_AVAILABLE")

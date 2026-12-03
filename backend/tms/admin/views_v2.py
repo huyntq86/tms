@@ -34,6 +34,7 @@ from ..models import (
     ShiftStatus,
     ShippingLine,
     Trailer,
+    Trip,
     TripStatus,
     User,
     Vehicle,
@@ -224,8 +225,11 @@ def dispatch_new():
         return redirect(url_for("admin.order_detail", order_id=o.id))
     on_shift = {sh.driver_id: sh for sh in db.session.scalars(select(DriverShift).where(
         DriverShift.status == ShiftStatus.OPEN))}
+    busy = dict(db.session.execute(select(Trip.driver_id, func.count()).where(
+        Trip.driver_id.isnot(None), Trip.status.in_(TripStatus.ACTIVE)).group_by(Trip.driver_id)).all())
     return render_template(
-        "admin/dispatch_new.html", OrderKind=OrderKind, drivers=_drivers(), on_shift=on_shift,
+        "admin/dispatch_new.html", OrderKind=OrderKind, drivers=_drivers(), on_shift=on_shift, busy=busy,
+        trip_mode=dispatch_service.trip_mode(),
         customers=db.session.scalars(select(Customer).where(Customer.active.is_(True)).order_by(Customer.name)).all(),
         lines=db.session.scalars(select(ShippingLine).order_by(ShippingLine.code)).all(),
         locations=db.session.scalars(select(Location).where(Location.active.is_(True))
