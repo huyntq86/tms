@@ -1,0 +1,106 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge with context %}
+{% block title %}Giải trừ chuyến {{ t.code }}{% endblock %}
+{% macro files_of(list, size=56) %}{% for p in list %}<a target="_blank" href="{{ url_for('admin.attachment', att_id=p.id) }}" title="{{ p.filename }}">{% if p.mime.startswith('image') %}<img src="{{ url_for('admin.attachment', att_id=p.id) }}" alt="" style="width:{{ size }}px;height:{{ size }}px">{% else %}📄 PDF{% endif %}</a>{% endfor %}{% endmacro %}
+{% block head %}<style>
+.chk { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12.5px; }
+.chk li { padding: 1px 0; }
+.chk .warn { color: var(--err); } .chk .info { color: var(--muted); }
+.chk .warn::before { content: "⚠ "; } .chk .info::before { content: "ⓘ "; }
+tr.flagged td { background: #fff8f5; }
+.b-REVIEW, .b-MGR { background: #fff1dc; color: var(--warn); } .b-READY { background: #dde6f3; color: var(--info); }
+.b-DONE { background: #e0f2e7; color: var(--ok); } .st-wrap { overflow-x: auto; }
+.planact { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.evlist { list-style: none; padding: 0; margin: 6px 0 0; font-size: 13px; }
+</style>{% endblock %}
+{% block content %}
+{% set o = t.order %}
+<div class="head"><div>
+<h1>Giải trừ chuyến <span class="mono">{{ t.code }}</span> {{ badge(state, labels[state]) }}</h1>
+<p class="sub"><a href="{{ url_for('admin.settle_trips') }}">‹ Giải trừ theo chuyến</a> · {{ {'IMPORT': 'Nhập', 'EXPORT': 'Xuất'}.get(o.kind, 'Nội địa') }} <span class="mono">{{ o.ref_no }}</span> · {{ o.customer.name }} · {{ badge(t.status, TripStatus.LABELS.get(t.status)) }}</p></div>
+<div class="actions">{% if has_perm(P.DISPATCH) or has_perm(P.TRIP_APPROVE) %}<a class="btn ghost" href="{{ url_for('admin.trip_detail', trip_id=t.id) }}">Mở chuyến</a>{% endif %}
+<a class="btn ghost" target="_blank" href="{{ url_for('admin.settle_trip_print', trip_id=t.id) }}">In bảng đối chiếu</a></div></div>
+
+<div class="grid g4">
+<div class="card stat"><div class="k">Tài xế kê (còn hiệu lực)</div><div class="v">{{ n.declared | vnd }}</div><div class="muted">Có HĐ {{ n.invoice | vnd }} · Ngoài HĐ {{ n.no_invoice | vnd }}</div></div>
+<div class="card stat"><div class="k">Chờ kiểm tra / chờ QL</div><div class="v {{ 'neg' if n.review_wait or n.mgr_wait }}">{{ (n.review_wait + n.mgr_wait) | vnd }}</div><div class="muted">Kế toán {{ n.review_wait | vnd }} · Quản lý {{ n.mgr_wait | vnd }}</div></div>
+<div class="card stat"><div class="k">Hợp lệ chờ giải trừ</div><div class="v">{{ n.approved | vnd }}</div><div class="muted">Đã giải trừ {{ n.settled | vnd }}{% if n.rejected %} · Bị loại {{ n.rejected | vnd }}{% endif %}</div></div>
+<div class="card stat"><div class="k">Tạm ứng cho chuyến</div><div class="v">{{ adv_paid | vnd }}</div>
+<div class="muted">{% for d, bal in balances.values() %}Công nợ {{ d.full_name }}: <strong>{{ bal | vnd }}</strong>{{ '; ' if not loop.last }}{% endfor %}</div></div>
+</div>
+
+<div class="grid g2">
+<div class="card"><h2>Kế hoạch điều độ</h2>
+<table class="kv">
+<tr><th>Lệnh</th><td>{{ {'IMPORT': 'Nhập', 'EXPORT': 'Xuất'}.get(o.kind, 'Nội địa') }} · <span class="mono">{{ o.ref_no }}</span> · {{ o.customer.name }}</td></tr>
+{% if o.shipping_line %}<tr><th>Hãng tàu / tàu</th><td>{{ o.shipping_line.name }}{% if o.vessel %} · {{ o.vessel }}{% endif %}</td></tr>{% endif %}
+{% if o.cutoff_cy %}<tr><th>Cắt máng</th><td>{{ o.cutoff_cy | dt }}</td></tr>{% endif %}
+{% if o.storage_deadline or o.empty_return_deadline %}<tr><th>Hạn lưu / trả rỗng</th><td>{{ o.storage_deadline | dmy if o.storage_deadline else '—' }} / {{ o.empty_return_deadline | dmy if o.empty_return_deadline else '—' }}</td></tr>{% endif %}
+<tr><th>Tài xế / xe</th><td>{% if t.partner %}Thuê ngoài: {{ t.partner.name }}{% else %}{{ t.driver.full_name if t.driver else '—' }} · <span class="mono">{{ t.vehicle.license_plate if t.vehicle else '—' }}</span>{% if t.trailer %} / <span class="mono">{{ t.trailer.plate }}</span>{% endif %}{% endif %}</td></tr>
+<tr><th>Thời gian</th><td>Dự kiến {{ t.planned_start | dt if t.planned_start else '—' }} · Nhận lệnh {{ t.accepted_at | dt if t.accepted_at else '—' }} · Xong {{ t.completed_at | dt if t.completed_at else '—' }}</td></tr>
+{% if t.distance_km %}<tr><th>Quãng đường</th><td>{{ t.distance_km }} km</td></tr>{% endif %}
+<tr><th>Container</th><td>{% for c in t.containers %}<div><span class="mono">{{ c.container_no or '(chưa có số)' }}</span> · {{ c.size_type }} · seal {{ c.seal_no or '—' }}</div>{% else %}—{% endfor %}</td></tr>
+{% if t.dispatch_note or o.note %}<tr><th>Ghi chú</th><td>{{ t.dispatch_note or '' }}{% if o.note %}<div class="muted">{{ o.note }}</div>{% endif %}</td></tr>{% endif %}
+</table></div>
+
+<div class="card"><h2>Thực hiện theo chặng</h2>
+{% for lg in t.legs %}{% set evs = events | selectattr('0.leg_id', 'equalto', lg.id) | list %}
+<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+<div class="dp-row" style="display:flex;justify-content:space-between;gap:8px"><div><strong>{{ lg.seq }}. {{ LegType.LABELS.get(lg.leg_type) }}</strong> · {{ lg.location.name if lg.location else '—' }}
+{% if lg.location and lg.location.kind in ('PORT', 'DEPOT') %}<span class="badge">{{ 'Cảng' if lg.location.kind == 'PORT' else 'Depot' }}</span>{% endif %}</div>{{ badge(lg.status, LegStatus.LABELS.get(lg.status)) }}</div>
+<div class="muted">Đến {{ lg.arrived_at | dt if lg.arrived_at else '—' }} · Xong {{ lg.done_at | dt if lg.done_at else '—' }}{% if lg.wait_minutes %} · chờ {{ lg.wait_minutes }}'{% endif %}</div>
+{% for ev, photos in evs %}{% if photos or ev.note or ev.mock_location or ev.late_sync %}<div style="font-size:13px">{{ EVENT_LABELS.get(ev.event_type, ev.event_type) }} {{ ev.at | dt }}{% if ev.late_sync %} <span class="badge b-PENDING">gửi trễ</span>{% endif %}{% if ev.mock_location %} <span class="badge b-REJECTED">GPS giả</span>{% endif %}{% if ev.note %} · {{ ev.note }}{% endif %}
+{% if photos %}<div class="thumbs">{{ files_of(photos, 52) }}</div>{% endif %}</div>{% endif %}{% endfor %}
+</div>{% endfor %}
+{% set others = events | rejectattr('0.leg_id') | selectattr('0.event_type', 'in', ['INCIDENT', 'CONTAINER']) | list %}
+{% if others %}<ul class="evlist">{% for ev, photos in others %}<li><strong>{{ EVENT_LABELS.get(ev.event_type, ev.event_type) }}</strong> {{ ev.at | dt }}{% if ev.data and ev.data.kind %} · {{ ev.data.kind }}{% endif %}{% if ev.note %} · {{ ev.note }}{% endif %}{% if photos %}<div class="thumbs">{{ files_of(photos, 52) }}</div>{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div>
+</div>
+
+{% if missing %}<div class="warnbox">Theo lệnh điều độ, chuyến có thể phát sinh nhưng tài xế chưa kê: {{ missing | join('; ') }}.</div>{% endif %}
+
+<div class="card st-wrap"><h2>Chi phí tài xế kê ({{ exps | length }} khoản)</h2>
+<p class="muted">Cột "Đối chiếu" so từng khoản với lệnh điều độ: container của chuyến, ngày thực hiện, chặng nâng / hạ ở cảng, depot, mức tối đa của loại phí, mức chi thường gặp, hóa đơn, khoản trùng.</p>
+<table><thead><tr><th>Ngày</th><th>Loại phí · tài xế ghi</th><th>Cont</th><th>Chứng từ</th><th class="num">Số tiền</th><th>Hồ sơ</th><th>Đối chiếu</th><th>Trạng thái</th><th></th></tr></thead>
+{% for e in exps %}{% set c = checks.get(e.id, []) %}<tr class="{{ 'flagged' if c | selectattr('0', 'equalto', 'warn') | list }}">
+<td>{{ e.spent_on | dmy }}</td>
+<td><strong>{{ e.category.name }}</strong>{% if e.driver and balances | length > 1 %}<div class="muted">{{ e.driver.full_name }}</div>{% endif %}{% if e.note %}<div class="muted">{{ e.note }}</div>{% endif %}{% if e.payment_source != 'ADVANCE' %}<div class="muted">{{ {'DRIVER_OWN': 'Tài xế tự ứng', 'COMPANY': 'Công ty trả trực tiếp'}.get(e.payment_source, e.payment_source) }}</div>{% endif %}</td>
+<td class="mono">{{ e.container.container_no if e.container else '' }}</td>
+<td>{% if e.has_invoice %}<span class="badge b-APPROVED">Có HĐ</span> {{ e.invoice_no or '' }}{% if e.invoice_date %} · {{ e.invoice_date | dmy }}{% endif %}{% if e.supplier_name or e.supplier_tax_code %}<div class="muted">{{ e.supplier_name or '' }} {{ e.supplier_tax_code or '' }}</div>{% endif %}
+{% else %}<span class="badge b-SUBMITTED">Ngoài HĐ</span>{% if e.mgr_status %} {{ badge(e.mgr_status, MgrStatus.LABELS.get(e.mgr_status)) }}{% endif %}{% if e.mgr_note %}<div class="muted">QL: {{ e.mgr_note }}</div>{% endif %}{% endif %}
+{% if e.request %}<div><a class="mono" href="{{ url_for('admin.settlement_request_detail', req_id=e.request.id) }}">{{ e.request.code }}</a></div>{% endif %}</td>
+<td class="num"><strong>{{ e.total | vnd }}</strong>{% if e.vat_amount %}<div class="muted">VAT {{ e.vat_amount | vnd }}</div>{% endif %}</td>
+<td class="thumbs">{{ files_of(files.get(e.id, []), 48) }}{% if not files.get(e.id) %}<span class="muted">—</span>{% endif %}</td>
+<td>{% if c %}<ul class="chk">{% for level, msg in c %}<li class="{{ level }}">{{ msg }}</li>{% endfor %}</ul>{% else %}<span style="color:var(--ok)">✓ Khớp</span>{% endif %}</td>
+<td>{{ badge(e.status, ExpStatus.LABELS.get(e.status)) }}{% if e.review_note %}<div class="muted">{{ e.review_note }}</div>{% endif %}</td>
+<td>{% if e.status == 'SUBMITTED' %}
+{% if e.mgr_status == 'PENDING' %}{% if has_perm(P.EXPENSE_MGR) %}<form method="post" class="actions">{{ csrf() }}<input type="hidden" name="id" value="{{ e.id }}"><input name="note" placeholder="Ý kiến" style="width:100px"><button class="btn sm" name="action" value="mgr_approve">QL duyệt</button><button class="btn sm danger" name="action" value="mgr_reject">QL không duyệt</button></form>{% else %}<span class="muted">Chờ quản lý</span>{% endif %}
+{% elif has_perm(P.EXPENSE_REVIEW) %}<form method="post" class="actions">{{ csrf() }}<input type="hidden" name="id" value="{{ e.id }}">{% if e.has_invoice %}<input name="invoice_no" placeholder="Số HĐ" value="{{ e.invoice_no or '' }}" style="width:90px">{% endif %}<input name="note" placeholder="Ghi chú / lý do" style="width:110px"><button class="btn sm" name="action" value="approve">Hợp lệ</button><button class="btn sm danger" name="action" value="reject">Loại</button></form>{% endif %}
+{% endif %}</td></tr>{% else %}<tr><td colspan="9" class="empty">Tài xế chưa kê chi phí cho chuyến này</td></tr>{% endfor %}
+</table></div>
+
+<div class="grid g3">
+<div class="card"><h2>Theo loại phí</h2><table>{% for name, (cnt, amt) in by_cat %}<tr><td>{{ name }}</td><td class="num muted">{{ cnt }}</td><td class="num">{{ amt | vnd }}</td></tr>{% else %}<tr><td class="empty">—</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>Theo container</h2><table>{% for no, amt in by_cont %}<tr><td class="mono">{{ no }}</td><td class="num">{{ amt | vnd }}</td></tr>{% else %}<tr><td class="empty">—</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>Tạm ứng & phiếu đề nghị</h2>
+{% for a in advances %}<div><span class="mono">{{ a.code }}</span> · {{ a.amount | vnd }} · {{ badge(a.status, AdvStatus.LABELS.get(a.status)) }}</div>{% endfor %}
+{% for r in requests %}<div><a class="mono" href="{{ url_for('admin.settlement_request_detail', req_id=r.id) }}">{{ r.code }}</a> · đề nghị {{ r.requested_total | vnd }} · {{ badge(r.status, ReqStatus.LABELS.get(r.status)) }}
+{% set rf = r.id %}</div>{% endfor %}
+{% if not advances and not requests %}<span class="muted">Không có</span>{% endif %}</div>
+</div>
+
+<div class="grid g2">
+{% if has_perm(P.EXPENSE_REVIEW) and (n.review_wait) %}
+<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="approve_clean"><h2 class="wide">Duyệt nhanh</h2>
+<p class="wide muted">Xác nhận hợp lệ tất cả khoản đang chờ kiểm tra mà không có cảnh báo ⚠ (khoản ngoài hóa đơn phải được quản lý duyệt trước). Khoản có cảnh báo vẫn kiểm tra từng dòng.</p>
+<div><button class="btn">Duyệt các khoản khớp lệnh</button></div></form>{% endif %}
+{% if has_perm(P.SETTLEMENT) and state == 'READY' %}
+<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="settle"><h2 class="wide">Giải trừ cả chuyến</h2>
+<p class="wide muted">Giải trừ {{ n.approved | vnd }} đ (các khoản hợp lệ) vào công nợ tạm ứng: phiếu đề nghị của tài xế được giải trừ theo phiếu, khoản kê lẻ được gộp một phiếu giải trừ cho mỗi tài xế.</p>
+<label>Xử lý chênh lệch<select name="resolution"><option value="CARRY">Treo công nợ</option><option value="CASH">Thu / chi tiền mặt</option><option value="PAYROLL">Trừ / cộng vào lương kỳ này</option></select></label>
+<label>Ghi chú<input name="note"></label><div><button class="btn">Giải trừ chuyến</button></div></form>
+{% elif has_perm(P.SETTLEMENT) and state in ('REVIEW', 'MGR') %}
+<div class="card"><h2>Giải trừ cả chuyến</h2><p class="muted">Cần kiểm tra hết các khoản (và quản lý duyệt các khoản ngoài hóa đơn) trước khi giải trừ.</p></div>
+{% endif %}
+</div>
+{% endblock %}

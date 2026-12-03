@@ -5,4 +5,4 @@ from flask import Blueprint
 bp = Blueprint("admin", __name__, url_prefix="/admin", template_folder="templates", static_folder="static",
                static_url_path="/admin-static")
 
-from . import views, views_driver, views_hr, views_v2  # noqa: E402,F401
+from . import views, views_driver, views_hr, views_settle, views_v2  # noqa: E402,F401

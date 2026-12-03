@@ -1,0 +1,22 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Bảng đối chiếu chi phí {{ t.code }}</title>
+<style>body{font:13px/1.45 Arial,sans-serif;color:#111;margin:24px}h1{font-size:18px;text-align:center;margin:8px 0}
+table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #999;padding:4px 6px;vertical-align:top}th{background:#eee}
+.num{text-align:right;white-space:nowrap}.muted{color:#555}.sign{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin-top:28px}
+.sign div{min-height:90px}@media print{button{display:none}}</style></head><body>
+{% set o = t.order %}
+<button onclick="print()">In</button>
+<div><strong>{{ BRAND.name }}</strong>{% if TENANT_CODE %} · MST {{ TENANT_CODE }}{% endif %}</div>
+<h1>BẢNG ĐỐI CHIẾU – GIẢI TRỪ CHI PHÍ CHUYẾN {{ t.code }}</h1>
+<p>Lệnh: {{ {'IMPORT': 'Nhập', 'EXPORT': 'Xuất'}.get(o.kind, 'Nội địa') }} {{ o.ref_no }} · Khách hàng: {{ o.customer.name }}<br>
+Tài xế: {{ t.driver.full_name if t.driver else '—' }} · Xe: {{ t.vehicle.license_plate if t.vehicle else '—' }} · Container: {{ t.containers | map(attribute='container_no') | select | join(', ') or '—' }}<br>
+Hoàn thành: {{ t.completed_at | dt if t.completed_at else '—' }} · Tạm ứng cho chuyến: {{ adv_paid | vnd }} đ</p>
+<table><thead><tr><th>#</th><th>Ngày</th><th>Loại phí</th><th>Cont</th><th>Số HĐ / chứng từ</th><th>Nhà cung cấp</th><th class="num">Số tiền</th><th>Kết quả kiểm tra</th></tr></thead>
+{% for e in exps %}<tr><td>{{ loop.index }}</td><td>{{ e.spent_on | dmy }}</td><td>{{ e.category.name }}{% if e.note %}<div class="muted">{{ e.note }}</div>{% endif %}</td><td>{{ e.container.container_no if e.container else '' }}</td>
+<td>{{ e.invoice_no or ('Ngoài HĐ' if not e.has_invoice else '') }}</td><td>{{ e.supplier_name or '' }} {{ e.supplier_tax_code or '' }}</td><td class="num">{{ e.total | vnd }}</td>
+<td>{{ ExpStatus.LABELS.get(e.status) }}{% if e.review_note %} – {{ e.review_note }}{% endif %}</td></tr>{% endfor %}
+<tfoot><tr><th colspan="6">Tổng kê khai (trừ khoản bị loại)</th><th class="num">{{ n.declared | vnd }}</th><th></th></tr>
+<tr><th colspan="6">Hợp lệ (đã và chờ giải trừ)</th><th class="num">{{ (n.approved + n.settled) | vnd }}</th><th></th></tr>
+<tr><th colspan="6">Bị loại</th><th class="num">{{ n.rejected | vnd }}</th><th></th></tr></tfoot></table>
+<p>Ngày in: {{ now | dmy }}</p>
+<div class="sign"><div><strong>Tài xế</strong></div><div><strong>Điều độ</strong></div><div><strong>Kế toán</strong></div><div><strong>Giám đốc</strong></div></div>
+</body></html>

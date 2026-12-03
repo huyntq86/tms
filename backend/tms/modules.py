@@ -26,9 +26,9 @@ ADMIN_PATHS: dict[str, tuple[str, ...]] = {
     "dispatch": ("/dispatch", "/orders", "/trips", "/duty"),
     "tracking": ("/shifts", "/tracking", "/tracking.json"),
     "attendance": ("/attendances", "/catalog", "/pricing"),
-    "finance": ("/advances", "/expenses", "/settlement-requests", "/ledger", "/pay-items"),
+    "finance": ("/advances", "/expenses", "/settlement-requests", "/ledger", "/pay-items", "/settle"),
     "payroll": ("/periods", "/payroll-periods", "/me/payslips", "/reports", "/hr/driver-payslips"),
-    "reports": ("/profit", "/reports2"),
+    "reports": ("/profit", "/reports2", "/cost-dashboard"),
     "hr": ("/hr",),
     "plan": ("/plan", "/tasks"),
 }

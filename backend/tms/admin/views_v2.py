@@ -500,7 +500,10 @@ def settlement_request_detail(req_id):
             flash("Đã trả lại phiếu cho tài xế", "success")
         return redirect(url_for("admin.settlement_request_detail", req_id=req_id))
     files = {e.id: attachment_service.list_for("EXPENSE", e.id) for e in r.expenses}
+    from ..services import settlement_service
+
     return render_template("admin/settlement_request_detail.html", r=r, files=files,
+                           checks=settlement_service.expense_checks(r.trip, list(r.expenses), files),
                            req_files=attachment_service.list_for("SETTLEMENT_REQ", r.id), ExpStatus=ExpStatus,
                            MgrStatus=MgrStatus, ReqStatus=ReqStatus,
                            balance=cash_service.ledger_balance(r.driver_id))

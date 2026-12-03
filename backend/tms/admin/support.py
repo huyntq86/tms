@@ -40,11 +40,13 @@ MENU_GROUPS = [
     ("Tiền & chi phí", "wallet", [
         ("Tạm ứng", "admin.advances", (P.ADV_APPROVE, P.CASH, P.SETTLEMENT)),
         ("Chi phí chuyến", "admin.expenses", (P.EXPENSE_VIEW, P.EXPENSE_REVIEW, P.EXPENSE_MGR)),
+        ("Giải trừ theo chuyến", "admin.settle_trips", (P.SETTLEMENT, P.EXPENSE_VIEW, P.EXPENSE_MGR, P.EXPENSE_REVIEW)),
         ("Đề nghị giải trừ", "admin.settlement_requests", (P.SETTLEMENT, P.EXPENSE_VIEW, P.EXPENSE_MGR)),
         ("Công nợ & giải trừ", "admin.ledger", (P.SETTLEMENT, P.CASH)),
         ("Thưởng / phạt tài xế", "admin.pay_items", (P.PAYITEM_CREATE, P.PAYITEM_APPROVE)),
     ]),
     ("Lương & báo cáo", "chart", [
+        ("Dashboard chi phí", "admin.cost_dashboard", (P.PROFIT_VIEW, P.REPORT_VIEW)),
         ("Lãi lỗ chuyến", "admin.profit", (P.PROFIT_VIEW,)),
         ("Báo cáo vận hành", "admin.reports2", (P.REPORT_VIEW,)),
         ("Kỳ lương tài xế", "admin.periods", (P.PERIOD_VIEW,)),

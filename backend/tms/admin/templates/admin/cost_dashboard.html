@@ -1,0 +1,117 @@
+{% extends "admin/base.html" %}
+{% block title %}Dashboard chi phí{% endblock %}
+{% macro tile(k, v, sub=None, cls='') %}<div class="card stat"><div class="k">{{ k }}</div><div class="v {{ cls }}">{{ v }}</div>{% if sub %}<div class="muted">{{ sub }}</div>{% endif %}</div>{% endmacro %}
+{% macro hbars(rows, unit='đ', empty='Chưa có dữ liệu') %}
+{% set mx = (rows | map(attribute=1) | max) if rows else 0 %}
+<div class="hb">{% for label, val in rows %}
+<div class="hb-row" data-tip="{{ label }}: {{ val | vnd }} {{ unit }}"><div class="hb-l" title="{{ label }}">{{ label }}</div>
+<div class="hb-t"><div class="hb-b" style="width:{{ (val / mx * 100) if mx else 0 }}%"></div></div><div class="hb-v">{{ val | vnd }}</div></div>
+{% else %}<p class="muted">{{ empty }}</p>{% endfor %}</div>{% endmacro %}
+{% block head %}<style>
+.dash { --s1: #257de0; --s2: #f47230; }
+.dash .stat .v { font-size: 22px; }
+.hb-row { display: grid; grid-template-columns: minmax(90px, 34%) 1fr auto; gap: 10px; align-items: center; padding: 5px 0; }
+.hb-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.hb-t { height: 12px; }
+.hb-b { height: 12px; min-width: 2px; background: var(--s1); border-radius: 0 4px 4px 0; }
+.hb-v { font-variant-numeric: tabular-nums; font-size: 13px; text-align: right; min-width: 90px; }
+.colwrap { overflow-x: auto; }
+.cols { width: 100%; min-width: 620px; height: auto; display: block; }
+.cols text { font-size: 11px; fill: var(--muted); }
+.cols .grid line { stroke: #e7e9e5; }
+.cols rect.hit { fill: transparent; }
+.cols g.day:hover rect.hit { fill: rgba(0,0,0,.04); }
+.legend { display: flex; gap: 16px; font-size: 13px; margin: 0 0 6px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.tip { position: fixed; z-index: 60; pointer-events: none; background: #1d2421; color: #fff; padding: 6px 9px; border-radius: 6px; font-size: 12.5px; white-space: pre; display: none; }
+.pipe { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.pipe a { display: block; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; color: inherit; text-decoration: none; }
+.pipe a:hover { border-color: var(--brand); }
+.pipe .n { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .pipe { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>{% endblock %}
+{% block content %}
+{% set t = d.tot %}
+<div class="dash">
+<div class="head"><div><h1>Dashboard chi phí & giải trừ</h1>
+<p class="sub">Chi phí tài xế kê theo ngày chi {{ d_from | dmy }} – {{ d_to | dmy }}: tiến độ kiểm tra, giải trừ, công nợ tạm ứng và hiệu quả chuyến.</p></div>
+<form method="get" class="actions">
+<a class="btn sm ghost" href="?range=7">7 ngày</a><a class="btn sm ghost" href="?range=30">30 ngày</a><a class="btn sm ghost" href="?range=month">Tháng này</a><a class="btn sm ghost" href="?range=last_month">Tháng trước</a>
+<label>Từ<input type="date" name="date_from" value="{{ d_from }}"></label><label>Đến<input type="date" name="date_to" value="{{ d_to }}"></label><button class="btn ghost">Xem</button></form></div>
+
+<div class="grid g4">
+{{ tile('Tổng chi phí tài xế kê', t.declared | vnd ~ ' đ', d.count ~ ' khoản · ' ~ d.trips ~ ' chuyến') }}
+{{ tile('Đã giải trừ', t.settled | vnd ~ ' đ', ('Bị loại ' ~ (t.rejected | vnd) ~ ' đ') if t.rejected else None) }}
+{{ tile('Đang chờ xử lý', (t.review_wait + t.mgr_wait + t.approved) | vnd ~ ' đ', 'kiểm tra ' ~ (t.review_wait | vnd) ~ ' · QL ' ~ (t.mgr_wait | vnd) ~ ' · giải trừ ' ~ (t.approved | vnd), 'neg' if (t.review_wait + t.mgr_wait) else '') }}
+{{ tile('Có hóa đơn', (d.invoice_pct ~ '%') if d.invoice_pct is not none else '—', 'Có HĐ ' ~ (t.invoice | vnd) ~ ' · Ngoài HĐ ' ~ (t.no_invoice | vnd)) }}
+</div>
+<div class="grid g4">
+{% if d.profit %}{% set pf = d.profit.profit | float if d.profit.profit else 0 %}
+{{ tile('Doanh thu chuyến', (d.profit.revenue or 0) | vnd ~ ' đ', (d.profit.trips or 0) ~ ' chuyến hoàn thành / dự kiến') }}
+{{ tile('Lãi / lỗ', (d.profit.profit or 0) | vnd ~ ' đ', 'Chi phí ' ~ ((d.profit.cost or 0) | vnd) ~ ' đ (tiền chuyến + thuê ngoài + chi phí)', 'neg' if pf < 0 else '') }}
+{% endif %}
+{{ tile('Dư nợ tạm ứng tài xế', d.owed | vnd ~ ' đ', ('Công ty còn nợ tài xế ' ~ (d.company_owes | vnd) ~ ' đ') if d.company_owes else 'Tạm ứng đã chi trong kỳ ' ~ (d.adv_paid | vnd) ~ ' đ') }}
+{{ tile('Chi phí bình quân', (d.per_trip | vnd ~ ' đ/chuyến') if d.per_trip else '—', ('≈ ' ~ (d.per_cont | vnd) ~ ' đ/cont') if d.per_cont else None) }}
+{% if not d.profit %}{{ tile('Tạm ứng đã chi trong kỳ', d.adv_paid | vnd ~ ' đ') }}{% endif %}
+</div>
+
+<div class="card"><h2>Tiến độ xử lý</h2>
+<div class="pipe">
+<a href="{{ url_for('admin.settle_trips', state='REVIEW', date_from=d_from, date_to=d_to) }}"><div class="muted">Chờ kế toán kiểm tra</div><div class="n">{{ t.review_wait | vnd }} đ</div></a>
+<a href="{{ url_for('admin.settle_trips', state='MGR', date_from=d_from, date_to=d_to) }}"><div class="muted">Chờ quản lý duyệt (ngoài HĐ)</div><div class="n">{{ t.mgr_wait | vnd }} đ</div></a>
+<a href="{{ url_for('admin.settle_trips', state='READY', date_from=d_from, date_to=d_to) }}"><div class="muted">Hợp lệ, chờ giải trừ</div><div class="n">{{ t.approved | vnd }} đ</div></a>
+<a href="{{ url_for('admin.settlement_requests') }}"><div class="muted">Phiếu đề nghị đang chờ</div><div class="n">{{ d.open_reqs }} phiếu</div><div class="muted">{{ d.open_reqs_total | vnd }} đ{% if d.oldest_req_days is not none %} · lâu nhất {{ d.oldest_req_days }} ngày{% endif %}</div></a>
+<a href="{{ url_for('admin.settle_trips', state='REVIEW', date_from=d_from, date_to=d_to) }}"><div class="muted">Khoản chờ có cảnh báo đối chiếu</div><div class="n {{ 'neg' if d.flagged }}">{{ d.flagged }} khoản</div></a>
+</div></div>
+
+<div class="card"><h2>Chi phí theo ngày</h2>
+<div class="legend"><span><i style="background:var(--s1)"></i>Có hóa đơn</span><span><i style="background:var(--s2)"></i>Ngoài hóa đơn</span></div>
+{% set W, H, L, B = 760, 220, 64, 22 %}
+{% set n = d.days | length %}
+{% set top = chart_top %}
+{% set step = (W - L - 8) / (n if n else 1) %}
+{% set bw = [step - 3, 2] | max %}
+<div class="colwrap"><svg class="cols" viewBox="0 0 {{ W }} {{ H }}" role="img" aria-label="Chi phí theo ngày, có hóa đơn và ngoài hóa đơn">
+<g class="grid">{% for i in range(5) %}{% set y = 8 + (H - B - 8) * i / 4 %}<line x1="{{ L }}" x2="{{ W - 4 }}" y1="{{ y }}" y2="{{ y }}"></line><text x="{{ L - 6 }}" y="{{ y + 4 }}" text-anchor="end">{{ short_money(top * (4 - i) / 4) }}</text>{% endfor %}</g>
+{% for x in d.days %}{% set i = loop.index0 %}{% set x0 = L + i * step + 1.5 %}
+{% set hi = ((H - B - 8) * (x.invoice | float) / top) if top else 0 %}{% set hn = ((H - B - 8) * (x.no_invoice | float) / top) if top else 0 %}
+<g class="day" data-tip="{{ x.day | dmy }}&#10;Có hóa đơn: {{ x.invoice | vnd }} đ&#10;Ngoài hóa đơn: {{ x.no_invoice | vnd }} đ&#10;Cộng: {{ (x.invoice + x.no_invoice) | vnd }} đ">
+<rect class="hit" x="{{ L + i * step }}" y="0" width="{{ step }}" height="{{ H - B }}"></rect>
+{% if hi > 0 %}<rect x="{{ x0 }}" y="{{ H - B - hi }}" width="{{ bw }}" height="{{ hi }}" fill="var(--s1)" rx="{{ 0 if hn > 0 else ([bw / 2, 4] | min) }}"></rect>{% endif %}
+{% if hn > 0 %}<rect x="{{ x0 }}" y="{{ H - B - hi - hn - (2 if hi > 0 else 0) }}" width="{{ bw }}" height="{{ hn }}" fill="var(--s2)" rx="{{ [bw / 2, 4] | min }}"></rect>{% endif %}
+{% if n <= 16 or i % ((n // 8) or 1) == 0 %}<text x="{{ x0 + bw / 2 }}" y="{{ H - 6 }}" text-anchor="middle">{{ x.day.day }}/{{ x.day.month }}</text>{% endif %}
+</g>{% endfor %}
+<line x1="{{ L }}" x2="{{ W - 4 }}" y1="{{ H - B }}" y2="{{ H - B }}" stroke="#b9beb8"></line>
+</svg></div>
+<details><summary class="muted">Xem bảng số liệu</summary><table><thead><tr><th>Ngày</th><th class="num">Có hóa đơn</th><th class="num">Ngoài hóa đơn</th><th class="num">Cộng</th></tr></thead>
+{% for x in d.days if x.invoice or x.no_invoice %}<tr><td>{{ x.day | dmy }}</td><td class="num">{{ x.invoice | vnd }}</td><td class="num">{{ x.no_invoice | vnd }}</td><td class="num">{{ (x.invoice + x.no_invoice) | vnd }}</td></tr>{% else %}<tr><td colspan="4" class="empty">Chưa có chi phí</td></tr>{% endfor %}</table></details>
+</div>
+
+<div class="grid g2">
+<div class="card"><h2>Theo loại phí</h2>{{ hbars(d.groups) }}</div>
+<div class="card"><h2>Theo khách hàng (chi phí gắn chuyến)</h2>{{ hbars(d.customers) }}</div>
+</div>
+<div class="grid g2">
+<div class="card"><h2>Theo tài xế</h2>{{ hbars(d.drivers) }}</div>
+<div class="card"><h2>Dư nợ tạm ứng cao nhất</h2>
+<table><thead><tr><th>Tài xế</th><th class="num">Dư nợ</th><th class="num">Tạm ứng lâu nhất</th></tr></thead>
+{% for r in d.ledger if r.balance | float > 0 %}<tr><td><a href="{{ url_for('admin.ledger_detail', driver_id=r.driver_id) }}">{{ r.driver }}</a></td><td class="num">{{ r.balance | vnd }}</td>
+<td class="num {{ 'neg' if r.oldest_advance_days and r.oldest_advance_days > 15 }}">{{ (r.oldest_advance_days ~ ' ngày') if r.oldest_advance_days is not none else '' }}</td></tr>
+{% else %}<tr><td colspan="3" class="empty">Không có dư nợ</td></tr>{% endfor %}</table></div>
+</div>
+</div>
+<div class="tip" id="tip"></div>
+<script>
+(function () {
+  const tip = document.getElementById('tip');
+  document.querySelectorAll('[data-tip]').forEach((el) => {
+    el.addEventListener('mousemove', (ev) => {
+      tip.textContent = el.dataset.tip; tip.style.display = 'block';
+      const x = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+      tip.style.left = x + 'px'; tip.style.top = (ev.clientY + 14) + 'px';
+    });
+    el.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  });
+})();
+</script>
+{% endblock %}

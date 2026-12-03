@@ -1,0 +1,43 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import badge %}
+{% block title %}Giải trừ theo chuyến{% endblock %}
+{% block head %}<style>
+.b-REVIEW, .b-MGR { background: #fff1dc; color: var(--warn); } .b-READY { background: #dde6f3; color: var(--info); }
+.b-DONE { background: #e0f2e7; color: var(--ok); } .b-NONE { background: #eceee9; }
+.st-wrap { overflow-x: auto; }
+</style>{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Giải trừ chi phí theo chuyến</h1>
+<p class="sub">Mỗi chuyến: tài xế kê bao nhiêu, đã kiểm tra / quản lý duyệt đến đâu, còn bao nhiêu chờ giải trừ. Mở chuyến để đối chiếu với lệnh điều độ và giải trừ cả chuyến một lần.</p></div>
+<form method="get" class="actions">
+<label>Từ<input type="date" name="date_from" value="{{ d_from }}"></label><label>Đến<input type="date" name="date_to" value="{{ d_to }}"></label>
+<label>Tài xế<select name="driver_id"><option value="">Tất cả</option>{% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if request.args.driver_id == d.id|string }}>{{ d.full_name }}</option>{% endfor %}</select></label>
+<label>Tìm<input name="q" value="{{ request.args.q or '' }}" placeholder="Mã chuyến / booking"></label>
+<input type="hidden" name="state" value="{{ state }}"><button class="btn ghost">Lọc</button></form></div>
+
+<div class="actions" style="margin-bottom:12px">
+{% set base = dict(request.args) %}
+<a class="btn sm {{ '' if not state else 'ghost' }}" href="{{ url_for('admin.settle_trips', **dict(base, state='')) }}">Tất cả ({{ counts.values() | sum }})</a>
+{% for k in ['REVIEW', 'MGR', 'READY', 'DONE'] %}<a class="btn sm {{ '' if state == k else 'ghost' }}" href="{{ url_for('admin.settle_trips', **dict(base, state=k)) }}">{{ labels[k] }} ({{ counts.get(k, 0) }})</a>{% endfor %}
+</div>
+
+<div class="card st-wrap"><table><thead><tr><th>Chuyến</th><th>Lệnh · khách hàng</th><th>Tài xế</th><th class="num">Kê khai</th><th class="num">Chờ kiểm tra / QL</th><th class="num">Chờ giải trừ</th><th class="num">Đã giải trừ</th><th class="num">Tạm ứng</th><th>Phiếu đề nghị</th><th>Tình trạng</th></tr></thead>
+{% for r in rows %}{% set t, n = r.trip, r.n %}<tr>
+<td><a class="mono" href="{{ url_for('admin.settle_trip', trip_id=t.id) }}">{{ t.code }}</a><div class="muted">{{ r.day | dmy }}</div></td>
+<td>{{ {'IMPORT': 'Nhập', 'EXPORT': 'Xuất'}.get(t.order.kind, 'NĐ') }} <span class="mono">{{ t.order.ref_no }}</span><div class="muted">{{ t.order.customer.name }}</div></td>
+<td>{{ t.driver.full_name if t.driver else (t.partner.name if t.partner else '—') }}</td>
+<td class="num">{{ n.declared | vnd }}<div class="muted">{{ r.count }} khoản</div></td>
+<td class="num {{ 'neg' if n.review_wait or n.mgr_wait }}">{{ (n.review_wait + n.mgr_wait) | vnd if (n.review_wait + n.mgr_wait) else '' }}</td>
+<td class="num"><strong>{{ n.approved | vnd if n.approved else '' }}</strong></td><td class="num">{{ n.settled | vnd if n.settled else '' }}</td>
+<td class="num">{{ r.advance | vnd if r.advance else '' }}</td>
+<td>{% for q in r.requests %}<a class="mono" href="{{ url_for('admin.settlement_request_detail', req_id=q.id) }}">{{ q.code }}</a> {% endfor %}</td>
+<td>{{ badge(r.state, r.state_label) }}</td></tr>
+{% else %}<tr><td colspan="10" class="empty">Không có chuyến nào có chi phí trong khoảng này</td></tr>{% endfor %}
+{% if rows %}<tfoot><tr><th colspan="3">Cộng {{ rows | length }} chuyến</th>
+<th class="num">{{ rows | map(attribute='n') | map(attribute='declared') | sum | vnd }}</th>
+<th class="num">{{ ((rows | map(attribute='n') | map(attribute='review_wait') | sum) + (rows | map(attribute='n') | map(attribute='mgr_wait') | sum)) | vnd }}</th>
+<th class="num">{{ rows | map(attribute='n') | map(attribute='approved') | sum | vnd }}</th>
+<th class="num">{{ rows | map(attribute='n') | map(attribute='settled') | sum | vnd }}</th>
+<th class="num">{{ rows | map(attribute='advance') | sum | vnd }}</th><th colspan="2"></th></tr></tfoot>{% endif %}
+</table></div>
+{% endblock %}
