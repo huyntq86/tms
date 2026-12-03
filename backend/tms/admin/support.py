@@ -1,5 +1,6 @@
 """Phiên đăng nhập web, CSRF, menu theo quyền, xử lý lỗi nghiệp vụ thành thông báo."""
 
+import re
 import secrets
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -316,5 +317,14 @@ def tenant_link(link):
     """Link tuyệt đối trong hệ thống ("/admin/...") -> thêm tiền tố tenant (/t/<MST>) khi chạy nhiều công ty."""
     if not link or not link.startswith("/") or link.startswith("//"):
         return link
+    # link dạng app ("/trips/6"): tài xế mở chuyến trong cổng tài xế, nhân viên mở trang quản trị
+    m = re.fullmatch(r"/trips/(\d+)", link)
+    if m:
+        user = g.get("user")
+        if user is not None and user.role == Role.DRIVER:
+            return url_for("admin.driver_portal") + f"#trip-{m.group(1)}"
+        return url_for("admin.trip_detail", trip_id=int(m.group(1)))
+    if not link.startswith("/admin") and not link.startswith("/t/"):
+        link = "/admin" + link
     root = request.script_root or ""
     return link if root and link.startswith(root + "/") else root + link

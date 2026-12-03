@@ -484,7 +484,13 @@
   };
 
   const start = (location.hash || '#home').slice(1);
-  show(views[start] && !start.includes('_') && start !== 'trip' && start !== 'request' ? start : 'home');
+  const m = /^trip-(\d+)$/.exec(start);
+  if (m) show('trip', Number(m[1]));  // mở từ thông báo "lệnh mới"
+  else show(views[start] && !start.includes('_') && start !== 'trip' && start !== 'request' ? start : 'home');
+  window.addEventListener('hashchange', () => {
+    const h = /^#trip-(\d+)$/.exec(location.hash);
+    if (h) show('trip', Number(h[1]));
+  });
 })();
 {% endraw %}
 </script>

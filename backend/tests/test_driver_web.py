@@ -76,3 +76,25 @@ def test_update_user_keeps_existing_team(app, seeded):
         user_service.update_user(u.id, u.full_name, u.role, [new_team.id])
         assert [s.team_id for s in u.scopes] == [new_team.id]
         user_service.update_user(u.id, u.full_name, u.role, old)
+
+
+def test_notification_trip_link_opens_portal(app, api):
+    """Thông báo 'lệnh mới' (link dạng app /trips/<id>) mở được trên web: tài xế -> cổng tài xế, nhân viên -> chuyến."""
+    from .test_dispatch_profit import _quick
+
+    r = _quick(api)
+    assert r.status_code == 201 and r.get_json()["assigned"], r.get_json()
+    tid = r.get_json()["trips"][0]["id"]
+    c = app.test_client()
+    _login(c, "taixe1")
+    html = c.get("/admin/notifications").data.decode()
+    assert f'/admin/driver#trip-{tid}"' in html and f'href="/trips/{tid}"' not in html
+    with app.test_request_context():
+        from flask import g
+
+        from tms.admin.support import tenant_link
+
+        g.user = None
+        assert tenant_link(f"/trips/{tid}") == f"/admin/trips/{tid}"
+        assert tenant_link("/orders/3") == "/admin/orders/3"
+        assert tenant_link("/admin/orders/3") == "/admin/orders/3"
