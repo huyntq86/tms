@@ -73,7 +73,15 @@ def _set_scopes(u: User, team_ids: list[int]) -> None:
     for tid in team_ids:
         if not db.session.get(Team, tid):
             raise Unprocessable(f"Đội {tid} không tồn tại", field_errors={"team_ids": ["Không hợp lệ"]})
-    u.scopes = [ManagerScope(team_id=t) for t in sorted(set(team_ids))]
+    # Giữ đội đã có, bỏ đội không còn chọn, thêm đội mới (không xóa hết rồi chèn lại: trùng khóa user_id + team_id)
+    want = set(team_ids)
+    for s in list(u.scopes):
+        if s.team_id not in want:
+            u.scopes.remove(s)
+    have = {s.team_id for s in u.scopes}
+    db.session.flush()
+    for t in sorted(want - have):
+        u.scopes.append(ManagerScope(team_id=t))
 
 
 def set_status(user_id: int, status: str, actor_id: int) -> User:

@@ -55,3 +55,24 @@ def test_driver_web_can_be_turned_off(app, seeded):
     # nhân viên không có cổng tài xế
     _login(client, "ketoan")
     assert client.get("/admin/driver").status_code == 403
+
+
+def test_update_user_keeps_existing_team(app, seeded):
+    """Sửa người dùng: giữ đội cũ + thêm đội mới không lỗi trùng khóa (user_id, team_id)."""
+    from sqlalchemy import select
+
+    from tms.models import Team, User
+    from tms.services import user_service
+
+    with app.app_context():
+        u = db.session.scalar(select(User).where(User.username == "quanly"))
+        old = [s.team_id for s in u.scopes]
+        assert old
+        new_team = Team(code="T-WEB", name="Đội thử")
+        db.session.add(new_team)
+        db.session.commit()
+        user_service.update_user(u.id, u.full_name, u.role, old + [new_team.id])
+        assert sorted(s.team_id for s in u.scopes) == sorted(old + [new_team.id])
+        user_service.update_user(u.id, u.full_name, u.role, [new_team.id])
+        assert [s.team_id for s in u.scopes] == [new_team.id]
+        user_service.update_user(u.id, u.full_name, u.role, old)
