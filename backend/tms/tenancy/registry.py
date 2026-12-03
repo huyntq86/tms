@@ -63,6 +63,8 @@ def overrides_for(t: dict | Tenant, via_domain: bool = False) -> dict:
         "TENANT_NAME": get("name"),
         "TENANT_LEGACY": bool(get("is_legacy")),
         "TENANT_MAX_USERS": (t.get("max_users") if isinstance(t, dict) else t.max_users),
+        "TENANT_MAX_VEHICLES": (t.get("max_vehicles") if isinstance(t, dict) else t.max_vehicles),
+        "TENANT_MAX_TRAILERS": (t.get("max_trailers") if isinstance(t, dict) else t.max_trailers),
         "TENANT_MODULES_OFF": _modules_off(t),
     }
 
@@ -83,7 +85,7 @@ def get_app(info: dict, via_domain: bool = False):
     via_domain: bản phục vụ tên miền riêng (đường dẫn gốc "/"), tách khỏi bản phục vụ /t/<MST>."""
     key = info["tax_code"] + ("@domain" if via_domain else "")
     stamp = (f"{info['db_name']}|{info['db_url']}|{info['updated']}|{info.get('max_users')}|{info.get('domain')}"
-             f"|{info.get('modules_off')}")
+             f"|{info.get('modules_off')}|{info.get('max_vehicles')}|{info.get('max_trailers')}")
     cur = _apps.get(key)
     if cur and cur[0] == stamp:
         return cur[1]
@@ -194,7 +196,8 @@ def provision(tax_code: str, name: str, admin_username: str = "admin", admin_pas
             t = Tenant(tax_code=code, db_name=db_name_for(code))
             s.add(t)
         t.name = name.strip()
-        for k in ("short_name", "address", "contact_name", "contact_phone", "contact_email", "note", "max_users"):
+        for k in ("short_name", "address", "contact_name", "contact_phone", "contact_email", "note", "max_users",
+                  "max_vehicles", "max_trailers"):
             if k in info:
                 setattr(t, k, info[k] or None)
         t.status, t.last_error = TenantStatus.PROVISIONING, None
@@ -385,16 +388,18 @@ def stats(t: Tenant) -> dict:
     if t.status not in (TenantStatus.ACTIVE, TenantStatus.SUSPENDED):
         return {}
     from ..extensions import db
-    from ..models import AuthSession, Driver, User
+    from ..models import AuthSession, Driver, Trailer, User, Vehicle
 
     try:
         app = get_app({"tax_code": t.tax_code, "db_name": t.db_name, "db_url": t.db_url, "upload_dir": t.upload_dir,
                        "name": t.name, "is_legacy": t.is_legacy, "domain": t.domain, "max_users": t.max_users,
-                       "updated": t.updated_at.isoformat() if t.updated_at else ""})
+                       "max_vehicles": t.max_vehicles, "max_trailers": t.max_trailers, "updated": t.updated_at.isoformat() if t.updated_at else ""})
         with app.app_context():
             out = {
                 "users": db.session.scalar(select(func.count()).select_from(User)),
                 "drivers": db.session.scalar(select(func.count()).select_from(Driver).where(Driver.status == "ACTIVE")),
+                "vehicles": db.session.scalar(select(func.count()).select_from(Vehicle).where(Vehicle.status == "ACTIVE")),
+                "trailers": db.session.scalar(select(func.count()).select_from(Trailer).where(Trailer.status == "ACTIVE")),
                 "last_login": db.session.scalar(select(func.max(AuthSession.created_at))),
                 "db_size": db.session.scalar(text("SELECT pg_size_pretty(pg_database_size(current_database()))")),
                 "rev": db.session.scalar(text("SELECT version_num FROM alembic_version")),

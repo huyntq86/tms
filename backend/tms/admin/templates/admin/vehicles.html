@@ -4,6 +4,7 @@
 {% block content %}
 <h1>Xe & phân bổ xe mặc định</h1>
 <p class="sub">Biển số được chuẩn hóa (bỏ dấu, khoảng trắng) để chống trùng. Mỗi tài xế chỉ có một xe mặc định tại một thời điểm.</p>
+{% set q = fleet_quota() %}{% if q.vehicles.limit %}<div class="{{ 'warnbox' if q.vehicles.left is not none and q.vehicles.left <= 0 else 'card' }}" style="padding:10px 14px">Gói dịch vụ: <strong>{{ q.vehicles.used }}/{{ q.vehicles.limit }}</strong> xe đầu kéo đang hoạt động{% if q.vehicles.left is not none and q.vehicles.left > 0 %} · còn thêm được {{ q.vehicles.left }} xe{% else %} · đã đủ hạn mức, chuyển xe không dùng sang "ngừng hoạt động" hoặc nâng gói để thêm xe{% endif %}.</div>{% endif %}
 <div class="grid g2">
   <form class="card form" method="post">
     {{ csrf() }}<input type="hidden" name="form" value="vehicle">

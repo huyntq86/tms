@@ -57,3 +57,23 @@ def test_shift_mode_still_blocks(api):
     assert api.get("taixe1", "/api/v1/auth/me").get_json()["dispatch_mode"] == "SHIFT"
     r = _quick(api)
     assert r.status_code == 201 and r.get_json()["problems"] and not r.get_json()["assigned"]
+
+
+def test_equipment_shows_unfinished_trip(api, app):
+    """Danh sách xe / romooc khi điều lệnh: ghi rõ xe đang trong lệnh chưa xong, xe rảnh xếp trước."""
+    r = _quick(api)
+    t = r.get_json()["trips"][0]
+    opts = api.get("dieudo", "/api/v1/dispatch/options").get_json()
+    veh = {v["id"]: v for v in opts["vehicles"]}
+    used = veh[t["vehicle_id"]]
+    assert used["busy"] and t["code"] in used["note"] and "đang lệnh" in used["label"]
+    assert opts["vehicles"][0]["busy"] is False  # xe rảnh lên đầu
+    from .test_admin_web import _web_login
+
+    c = app.test_client()
+    _web_login(c, "dieudo")
+    html = c.get("/admin/dispatch/new").data.decode()
+    assert f"đang lệnh {t['code']}" in html
+    # trang chính chuyến đó: không tự báo bận với chính nó
+    html = c.get(f"/admin/trips/{t['id']}").data.decode()
+    assert f"đang lệnh {t['code']}" not in html

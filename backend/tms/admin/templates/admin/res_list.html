@@ -13,7 +13,8 @@
   {%- endif -%}
 {%- endmacro %}
 {% block content %}
-<div class="head"><div><h1>{{ r.label }}</h1><p class="sub"><a href="{{ url_for('admin.res_index') }}">‹ Danh mục</a></p></div>
+<div class="head"><div><h1>{{ r.label }}</h1><p class="sub"><a href="{{ url_for('admin.res_index') }}">‹ Danh mục</a>
+{% if r.name == 'trailers' %}{% set q = fleet_quota() %}{% if q.trailers.limit %} · Gói dịch vụ: <strong class="{{ 'neg' if q.trailers.left <= 0 }}">{{ q.trailers.used }}/{{ q.trailers.limit }}</strong> romooc đang hoạt động{% endif %}{% endif %}</p></div>
   <form method="get" class="actions">{% for k in r.filters %}{% set f = r.field(k) %}<label>{{ f.label }}
     {% if f.kind == 'choice' %}<select name="{{ k }}"><option value="">Tất cả</option>{% for c, l in f.choices.items() %}<option value="{{ c }}" {{ 'selected' if filters[k] == c }}>{{ l }}</option>{% endfor %}</select>
     {% elif f.kind == 'fk' %}<select name="{{ k }}"><option value="">Tất cả</option>{% for id, l in opts[k] %}<option value="{{ id }}" {{ 'selected' if filters[k] == id|string }}>{{ l }}</option>{% endfor %}</select>

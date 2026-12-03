@@ -47,6 +47,8 @@ class Tenant(Base):
     status: Mapped[str] = mapped_column(String(14), default=TenantStatus.PROVISIONING)
     is_legacy: Mapped[bool] = mapped_column(default=False)  # dữ liệu cũ trước khi tách tenant
     max_users: Mapped[int | None] = mapped_column(Integer)
+    max_vehicles: Mapped[int | None] = mapped_column(Integer)  # gói thuê bao: số xe đầu kéo đang hoạt động
+    max_trailers: Mapped[int | None] = mapped_column(Integer)  # gói thuê bao: số romooc đang hoạt động
     modules_off: Mapped[str | None] = mapped_column(String(255))  # module tắt, cách nhau dấu phẩy
     backup_auto: Mapped[bool] = mapped_column(default=True)  # sao lưu tự động hằng ngày
     note: Mapped[str | None] = mapped_column(Text)
@@ -186,6 +188,8 @@ def ensure_console_db():
         c.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_tenants_domain ON tenants (domain)"))
         c.execute(text("ALTER TABLE tenants ADD COLUMN IF NOT EXISTS modules_off VARCHAR(255)"))
         c.execute(text("ALTER TABLE tenants ADD COLUMN IF NOT EXISTS backup_auto BOOLEAN NOT NULL DEFAULT TRUE"))
+        c.execute(text("ALTER TABLE tenants ADD COLUMN IF NOT EXISTS max_vehicles INTEGER"))
+        c.execute(text("ALTER TABLE tenants ADD COLUMN IF NOT EXISTS max_trailers INTEGER"))
 
 
 # ------------------------------------------------------------------ tra cứu tenant (có cache ngắn)
@@ -205,7 +209,7 @@ def lookup(code: str) -> dict | None:
         val = None if t is None else {
             "id": t.id, "tax_code": t.tax_code, "name": t.name, "label": t.label, "status": t.status,
             "db_name": t.db_name, "db_url": t.db_url, "upload_dir": t.upload_dir, "is_legacy": t.is_legacy, "max_users": t.max_users,
-            "domain": t.domain, "modules_off": t.modules_off,
+            "max_vehicles": t.max_vehicles, "max_trailers": t.max_trailers, "domain": t.domain, "modules_off": t.modules_off,
             "updated": t.updated_at.isoformat() if t.updated_at else "",
         }
     _cache[code] = (now, val)

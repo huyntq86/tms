@@ -40,14 +40,14 @@
   {% if t.status in ('PLANNED', 'ASSIGNED') %}
     {% call act('Giao tài xế', 'assign', '') %}
       <label>Tài xế<select name="driver_id" required>{% for d in drivers %}<option value="{{ d.id }}">{{ d.driver_code }} · {{ d.full_name }}{{ ' ⚠ ' ~ problems[d.id]|join(', ') if problems[d.id] }}</option>{% endfor %}</select></label>
-      <label>Xe (để trống = xe trong ca / xe phân bổ / xe chuyến trước)<select name="vehicle_id"><option value="">—</option>{% for v in vehicles %}<option value="{{ v.id }}">{{ v.license_plate }}</option>{% endfor %}</select></label>
-      <label>Romooc<select name="trailer_id"><option value="">—</option>{% for r in trailers %}<option value="{{ r.id }}">{{ r.plate }}</option>{% endfor %}</select></label>
+      <label>Xe (để trống = xe trong ca / xe phân bổ / xe chuyến trước)<select name="vehicle_id"><option value="">—</option>{% for v in equip.vehicles %}<option value="{{ v.id }}">{{ '⚠ ' if v.busy else '' }}{{ v.label }}</option>{% endfor %}</select></label>
+      <label>Romooc<select name="trailer_id"><option value="">—</option>{% for r in equip.trailers %}<option value="{{ r.id }}">{{ '⚠ ' if r.busy else '' }}{{ r.label }}</option>{% endfor %}</select></label>
       {% if has_perm(P.TRIP_APPROVE) %}<label style="flex-direction:row"><input type="checkbox" name="force" value="1" style="width:auto"> Giao kể cả khi tài xế chưa vào ca</label>{% endif %}
     {% endcall %}
     {% call act('Thuê xe ngoài', 'outsource') %}<label>Đối tác<select name="partner_id">{% for p in partners %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label><label>Giá thuê<input name="partner_cost"></label><label>Ghi chú<input name="note"></label>{% endcall %}
   {% endif %}
   {% if t.status in ('ASSIGNED', 'ACCEPTED') %}{% call act('Rút lệnh', 'unassign') %}<label>Lý do<input name="reason" required></label>{% endcall %}{% endif %}
-  {% if t.status == 'IN_PROGRESS' %}{% call act('Đổi tài xế cho chặng còn lại', 'reassign') %}<label>Tài xế mới<select name="driver_id">{% for d in drivers %}<option value="{{ d.id }}">{{ d.full_name }}</option>{% endfor %}</select></label><label>Xe<select name="vehicle_id"><option value="">—</option>{% for v in vehicles %}<option value="{{ v.id }}">{{ v.license_plate }}</option>{% endfor %}</select></label><label>Lý do (hỏng xe, sự cố…)<input name="reason" required></label>{% endcall %}{% endif %}
+  {% if t.status == 'IN_PROGRESS' %}{% call act('Đổi tài xế cho chặng còn lại', 'reassign') %}<label>Tài xế mới<select name="driver_id">{% for d in drivers %}<option value="{{ d.id }}">{{ d.full_name }}</option>{% endfor %}</select></label><label>Xe<select name="vehicle_id"><option value="">—</option>{% for v in equip.vehicles %}<option value="{{ v.id }}">{{ '⚠ ' if v.busy else '' }}{{ v.label }}</option>{% endfor %}</select></label><label>Lý do (hỏng xe, sự cố…)<input name="reason" required></label>{% endcall %}{% endif %}
   {% if t.status in ('PLANNED', 'ASSIGNED', 'ACCEPTED') %}{% call act('Sửa ghi chú điều độ', 'note') %}<label>Ghi chú<input name="note" value="{{ t.dispatch_note or '' }}"></label>{% endcall %}{% endif %}
   {% if t.status not in ('APPROVED', 'LOCKED', 'CANCELLED') %}{% call act('Hủy chuyến', 'cancel', 'danger') %}<label>Lý do<input name="reason" required></label>{% endcall %}{% endif %}
 {% endif %}

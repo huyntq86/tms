@@ -38,6 +38,7 @@ def create_app(env: str | None = None, overrides: dict | None = None) -> Flask:
     register_error_handlers(app)
 
     from .api.v1 import bp as api_v1
+    from .services import quota  # noqa: F401  (đăng ký kiểm tra hạn mức xe / romooc theo gói)
 
     app.register_blueprint(api_v1)
 

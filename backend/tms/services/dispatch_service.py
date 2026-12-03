@@ -461,6 +461,43 @@ def default_equipment(driver_id: int) -> tuple[int | None, int | None]:
     return (v.id if v else (last.vehicle_id if last else None)), (last.trailer_id if last else None)
 
 
+def equipment_board(exclude_trip_id: int | None = None) -> dict[str, list[dict]]:
+    """Xe / romooc đang hoạt động kèm tình trạng để điều độ chọn: đang trong lệnh nào chưa xong, ca của ai,
+    đang bảo trì. Xe rảnh xếp trước. exclude_trip_id: bỏ qua chính chuyến đang giao."""
+    busy: dict[tuple[str, int], list[str]] = {}
+    for t in db.session.scalars(select(Trip).where(Trip.status.in_(TripStatus.ACTIVE)).order_by(Trip.id)):
+        if t.id == exclude_trip_id:
+            continue
+        who = t.driver.full_name if t.driver else (t.partner.name if t.partner else "chưa giao tài xế")
+        note = f"đang lệnh {t.code} ({who}, {TripStatus.LABELS.get(t.status, t.status).lower()})"
+        if t.vehicle_id:
+            busy.setdefault(("V", t.vehicle_id), []).append(note)
+        if t.trailer_id:
+            busy.setdefault(("T", t.trailer_id), []).append(note)
+    for sh in db.session.scalars(select(DriverShift).where(DriverShift.status == ShiftStatus.OPEN)):
+        if sh.vehicle_id and ("V", sh.vehicle_id) not in busy:
+            busy.setdefault(("V", sh.vehicle_id), []).append(f"trong ca của {sh.driver.full_name}")
+        if sh.trailer_id and ("T", sh.trailer_id) not in busy:
+            busy.setdefault(("T", sh.trailer_id), []).append(f"trong ca của {sh.driver.full_name}")
+    for m in db.session.scalars(select(Maintenance).where(Maintenance.status == "OPEN")):
+        if m.vehicle_id:
+            busy.setdefault(("V", m.vehicle_id), []).insert(0, "đang bảo trì / sửa chữa")
+        if m.trailer_id:
+            busy.setdefault(("T", m.trailer_id), []).insert(0, "đang sửa chữa")
+
+    def build(kind, model, plate_attr):
+        out = []
+        for x in db.session.scalars(select(model).where(model.status == "ACTIVE")):
+            notes = busy.get((kind, x.id), [])
+            plate = getattr(x, plate_attr)
+            out.append({"id": x.id, "plate": plate, "busy": bool(notes), "note": "; ".join(notes),
+                        "label": plate + (f" · {'; '.join(notes)}" if notes else " · rảnh")})
+        out.sort(key=lambda r: (r["busy"], r["plate"]))
+        return out
+
+    return {"vehicles": build("V", Vehicle, "license_plate"), "trailers": build("T", Trailer, "plate")}
+
+
 def open_shift(driver_id: int) -> DriverShift | None:
     return db.session.scalar(select(DriverShift).where(DriverShift.driver_id == driver_id,
                                                        DriverShift.status == ShiftStatus.OPEN))

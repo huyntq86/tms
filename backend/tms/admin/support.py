@@ -286,6 +286,12 @@ def _unread(user):
 
 
 def register_template_helpers(app_or_bp):
+    @app_or_bp.app_template_global("fleet_quota")
+    def _fleet_quota():
+        from ..services import quota
+
+        return quota.usage()
+
     @app_or_bp.app_context_processor
     def _ctx():
         from ..services import branding_service

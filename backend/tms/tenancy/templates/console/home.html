@@ -3,12 +3,13 @@
 {% block content %}
 <div class="head"><div><h1>Công ty sử dụng hệ thống</h1><p class="sub">Mỗi công ty (tenant) có database riêng và đường dẫn riêng <span class="mono">/t/&lt;MST&gt;/</span>. Người dùng đăng nhập bằng mã số thuế công ty + tài khoản của công ty đó.</p></div>
 <form method="get" class="actions"><label>Tìm<input name="q" value="{{ q }}" placeholder="MST / tên"></label><button class="btn ghost">Lọc</button><a class="btn" href="{{ url_for('console_new') }}">+ Thêm công ty</a></form></div>
-<div class="card"><table><thead><tr><th>MST</th><th>Công ty</th><th>Trạng thái</th><th>Database</th><th class="num">Tài khoản</th><th class="num">Tài xế</th><th>Đăng nhập gần nhất</th><th>Dung lượng</th><th></th></tr></thead>
+<div class="card"><table><thead><tr><th>MST</th><th>Công ty</th><th>Trạng thái</th><th>Database</th><th class="num">Tài khoản</th><th class="num">Tài xế</th><th class="num">Xe · romooc</th><th>Đăng nhập gần nhất</th><th>Dung lượng</th><th></th></tr></thead>
 {% for t, st in rows %}<tr><td class="mono"><a href="{{ url_for('console_tenant', code=t.tax_code) }}">{{ t.tax_code }}</a></td>
 <td><strong>{{ t.name }}</strong>{% if t.domain %}<br><small class="mono">{{ t.domain }}</small>{% set j = jobs.get(t.domain) %}{% if j %} <small class="{{ 'neg' if j.status in ('ERROR', 'WAIT_DNS') else 'muted' }}">· {{ DS.LABELS.get(j.status) }}</small>{% endif %}{% endif %}{% if t.is_legacy %} <span class="badge">dữ liệu gốc</span>{% endif %}</td>
 <td><span class="badge b-{{ t.status }}">{{ TS.LABELS[t.status] }}</span></td><td class="mono">{{ t.db_name }}</td>
 <td class="num">{{ st.users if st.users is defined else '—' }}{% if t.max_users %}/{{ t.max_users }}{% endif %}</td><td class="num">{{ st.drivers if st.drivers is defined else '—' }}</td>
+<td class="num">{{ st.vehicles if st.vehicles is defined else '—' }}{% if t.max_vehicles %}/{{ t.max_vehicles }}{% endif %} · {{ st.trailers if st.trailers is defined else '—' }}{% if t.max_trailers %}/{{ t.max_trailers }}{% endif %}</td>
 <td>{{ st.last_login.strftime('%d/%m/%Y %H:%M') if st.last_login else '—' }}</td><td>{{ st.db_size or '—' }}{% if st.error %}<br><small class="neg">{{ st.error }}</small>{% endif %}</td>
 <td>{% if t.status == 'ACTIVE' %}<a href="{{ ('https://' ~ t.domain) if t.domain else main_base ~ '/t/' ~ t.tax_code }}/admin/login" target="_blank">Mở ↗</a>{% endif %}</td></tr>
-{% else %}<tr><td colspan="9" class="empty">Chưa có công ty nào – bấm “Thêm công ty”.</td></tr>{% endfor %}</table></div>
+{% else %}<tr><td colspan="10" class="empty">Chưa có công ty nào – bấm “Thêm công ty”.</td></tr>{% endfor %}</table></div>
 {% endblock %}

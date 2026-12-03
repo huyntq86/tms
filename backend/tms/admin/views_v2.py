@@ -33,11 +33,9 @@ from ..models import (
     ReqStatus,
     ShiftStatus,
     ShippingLine,
-    Trailer,
     Trip,
     TripStatus,
     User,
-    Vehicle,
 )
 from ..services import (
     attachment_service,
@@ -234,9 +232,7 @@ def dispatch_new():
         lines=db.session.scalars(select(ShippingLine).order_by(ShippingLine.code)).all(),
         locations=db.session.scalars(select(Location).where(Location.active.is_(True))
                                      .order_by(Location.kind, Location.name)).all(),
-        vehicles=db.session.scalars(select(Vehicle).where(Vehicle.status == "ACTIVE")
-                                    .order_by(Vehicle.license_plate)).all(),
-        trailers=db.session.scalars(select(Trailer).where(Trailer.status == "ACTIVE").order_by(Trailer.plate)).all(),
+        equip=dispatch_service.equipment_board(),
         sizes=["20DC", "40DC", "40HC", "45HC", "20RF", "40RF", "20OT", "40OT", "20FR", "40FR"])
 
 
@@ -342,10 +338,7 @@ def trip_detail(trip_id):
     return render_template("admin/trip_detail.html", t=t, evs=evs, preview=preview, exps=exps, exp_files=exp_files,
                            exp_total=exp_total, TripStatus=TripStatus,
                            LegType=LegType, drivers=_drivers(),
-                           vehicles=db.session.scalars(select(Vehicle).where(Vehicle.status == "ACTIVE")
-                                                       .order_by(Vehicle.license_plate)).all(),
-                           trailers=db.session.scalars(select(Trailer).where(Trailer.status == "ACTIVE")
-                                                       .order_by(Trailer.plate)).all(),
+                           equip=dispatch_service.equipment_board(exclude_trip_id=t.id),
                            partners=db.session.scalars(select(Partner).where(Partner.active.is_(True))).all(),
                            problems={d.id: dispatch_service.availability_problems(d, None, None) for d in _drivers()})
 

@@ -20,6 +20,7 @@
 <tr><th>Thư mục ảnh chứng từ</th><td class="mono">{{ upload_dir }}</td></tr>
 <tr><th>Phiên bản dữ liệu</th><td class="mono">{{ st.rev or t.schema_rev or '—' }}</td></tr>
 <tr><th>Tài khoản · tài xế</th><td>{{ st.users or 0 }}{% if t.max_users %}/{{ t.max_users }}{% endif %} · {{ st.drivers or 0 }}</td></tr>
+<tr><th>Gói: xe đầu kéo · romooc</th><td>{% for used, lim, lbl in [(st.vehicles, t.max_vehicles, 'xe'), (st.trailers, t.max_trailers, 'romooc')] %}<span class="{{ 'neg' if lim and (used or 0) >= lim }}">{{ used or 0 }}{{ '/' ~ lim if lim else '' }} {{ lbl }}</span>{{ ' · ' if loop.first }}{% endfor %}<br><small class="muted">Tính xe / romooc đang hoạt động. Để trống hạn mức = không giới hạn (gói trọn gói).</small></td></tr>
 <tr><th>Dung lượng DB</th><td>{{ st.db_size or '—' }}</td></tr>
 <tr><th>Tạo lúc</th><td>{{ t.created_at.strftime('%d/%m/%Y %H:%M') }}</td></tr>
 </table></div>
@@ -27,7 +28,9 @@
 <label class="wide">Tên công ty<input name="name" value="{{ t.name }}" required></label><label>Tên viết tắt<input name="short_name" value="{{ t.short_name or '' }}"></label>
 <label class="wide">Địa chỉ<input name="address" value="{{ t.address or '' }}"></label><label>Người liên hệ<input name="contact_name" value="{{ t.contact_name or '' }}"></label>
 <label>Điện thoại<input name="contact_phone" value="{{ t.contact_phone or '' }}"></label><label>Email<input name="contact_email" value="{{ t.contact_email or '' }}"></label>
-<label>Giới hạn tài khoản<input name="max_users" value="{{ t.max_users or '' }}"></label>
+<label>Giới hạn tài khoản<input name="max_users" value="{{ t.max_users or '' }}" placeholder="không giới hạn" inputmode="numeric"></label>
+<label>Gói: số xe đầu kéo<input name="max_vehicles" value="{{ t.max_vehicles or '' }}" placeholder="không giới hạn" inputmode="numeric"></label>
+<label>Gói: số romooc<input name="max_trailers" value="{{ t.max_trailers or '' }}" placeholder="không giới hạn" inputmode="numeric"></label>
 <label class="wide">Tên miền riêng<input name="domain" value="{{ t.domain or '' }}" placeholder="tms.congtya.vn – để trống = dùng tên miền chung"></label><label class="wide">Ghi chú<textarea name="note" rows="2">{{ t.note or '' }}</textarea></label>
 <div class="actions"><button class="btn">Lưu</button></div></form>
 </div>

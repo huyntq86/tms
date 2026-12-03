@@ -357,7 +357,7 @@ def dispatch_options():
     """Danh sách lựa chọn cho form lệnh điều độ trên app: khách, hãng tàu, địa điểm, xe, romooc, loại cont."""
     from sqlalchemy import select
 
-    from ...models import Customer, Location, ShippingLine, Trailer, Vehicle
+    from ...models import Customer, Location, ShippingLine
 
     def rows(stmt, fn):
         return [fn(x) for x in db.session.scalars(stmt)]
@@ -369,10 +369,8 @@ def dispatch_options():
                                lambda x: {"id": x.id, "label": f"{x.code} · {x.name}"}),
         "locations": rows(select(Location).where(Location.active.is_(True)).order_by(Location.kind, Location.name),
                           lambda x: {"id": x.id, "label": x.name, "kind": x.kind, "address": x.address}),
-        "vehicles": rows(select(Vehicle).where(Vehicle.status == "ACTIVE").order_by(Vehicle.license_plate),
-                         lambda v: {"id": v.id, "label": v.license_plate}),
-        "trailers": rows(select(Trailer).where(Trailer.status == "ACTIVE").order_by(Trailer.plate),
-                         lambda t: {"id": t.id, "label": t.plate}),
+        # xe / romooc: rảnh trước, ghi chú đang trong lệnh nào chưa xong / ca của ai / bảo trì
+        **dispatch_service.equipment_board(),
         "sizes": ["20DC", "40DC", "40HC", "45HC", "20RF", "40RF", "20OT", "40OT", "20FR", "40FR"],
         "can_force": has_perm(current_user(), P.TRIP_APPROVE),
     })

@@ -310,8 +310,10 @@ class _DispatchNewScreenState extends State<DispatchNewScreen> {
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text('⚠ $p', style: const TextStyle(color: Color(0xFFA86500))),
                   )),
-        _select(_tripMode ? 'Xe (trống = xe phân bổ / xe chuyến trước)' : 'Xe (trống = xe đang nhận ca)', _vehicle, _list('vehicles'), (v) => setState(() => _vehicle = v)),
-        _select('Romooc', _trailer, _list('trailers'), (v) => setState(() => _trailer = v)),
+        _select(_tripMode ? 'Xe (trống = xe phân bổ / xe chuyến trước)' : 'Xe (trống = xe đang nhận ca)', _vehicle, _list('vehicles'), (v) => setState(() => _vehicle = v),
+            text: (x) => '${x['busy'] == true ? '⚠ ' : ''}${x['label']}'),
+        _select('Romooc', _trailer, _list('trailers'), (v) => setState(() => _trailer = v),
+            text: (x) => '${x['busy'] == true ? '⚠ ' : ''}${x['label']}'),
         if (opt['can_force'] == true)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
