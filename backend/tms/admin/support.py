@@ -134,6 +134,8 @@ def page(*perms):
                     flash("Tài xế vui lòng dùng ứng dụng di động", "error")
                     return redirect(url_for("admin.login"))
                 if request.endpoint not in DRIVER_WEB_ENDPOINTS:  # tài xế chỉ vào cổng tài xế
+                    if request.endpoint == "admin.trip_detail":  # link chuyến: mở chuyến trong cổng
+                        return redirect(url_for("admin.driver_portal") + f"#trip-{request.view_args['trip_id']}")
                     return redirect(url_for("admin.driver_portal"))
             if perms and not any(has_perm(g.user, p) for p in perms):
                 abort(403)

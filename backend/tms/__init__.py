@@ -68,6 +68,24 @@ def create_app(env: str | None = None, overrides: dict | None = None) -> Flask:
 
         return redirect(url_for("admin.dashboard"))
 
+    @app.get("/<path:rest>")
+    def app_style_link(rest):
+        """Đường dẫn kiểu app ("/trips/6", "/orders/3"...) gõ tay / từ link cũ: chuyển sang trang web tương ứng."""
+        from flask import abort, redirect, request
+        from werkzeug.exceptions import HTTPException
+
+        if rest.split("/", 1)[0] in ("api", "admin", "static", "health", "ready", "console"):
+            abort(404)
+        target = "/admin/" + rest
+        try:
+            endpoint, _ = app.url_map.bind("", script_name=request.script_root or "/").match(target, method="GET")
+        except HTTPException:
+            abort(404)
+        if not endpoint.startswith("admin."):
+            abort(404)
+        qs = request.query_string.decode()
+        return redirect((request.script_root or "") + target + (f"?{qs}" if qs else ""))
+
     return app
 
 

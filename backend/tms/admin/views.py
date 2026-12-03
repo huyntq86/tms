@@ -1,3 +1,4 @@
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -82,7 +83,8 @@ def login():
             if not nxt.startswith(request.script_root + "/admin/") and nxt != request.script_root + "/admin":
                 nxt = url_for("admin.dashboard")
             if user.role == Role.DRIVER:
-                nxt = url_for("admin.driver_portal")
+                m = re.search(r"/admin/trips/(\d+)$", nxt.split("?")[0])
+                nxt = url_for("admin.driver_portal") + (f"#trip-{m.group(1)}" if m else "")
             if user.must_change_password:
                 flash("Vui lòng đổi mật khẩu trước khi tiếp tục", "info")
                 return redirect(url_for("admin.password"))

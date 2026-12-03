@@ -98,3 +98,28 @@ def test_notification_trip_link_opens_portal(app, api):
         assert tenant_link(f"/trips/{tid}") == f"/admin/trips/{tid}"
         assert tenant_link("/orders/3") == "/admin/orders/3"
         assert tenant_link("/admin/orders/3") == "/admin/orders/3"
+
+
+def test_app_style_links_redirect(app, api):
+    """Gõ tay / link cũ dạng app không còn 404: chuyển sang trang web tương ứng (tài xế -> chuyến trong cổng)."""
+    from .test_dispatch_profit import _quick
+
+    tid = _quick(api).get_json()["trips"][0]["id"]
+    c = app.test_client()
+    r = c.get(f"/trips/{tid}")
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/admin/trips/{tid}")
+    # chưa đăng nhập -> đăng nhập xong tài xế vào thẳng chuyến
+    r = c.get(f"/admin/trips/{tid}")
+    assert r.status_code == 302 and "/admin/login" in r.headers["Location"]
+    page = c.get(r.headers["Location"])
+    csrf = re.search(rb'name="_csrf" value="([^"]+)"', page.data).group(1).decode()
+    r = c.post(r.headers["Location"], data={"_csrf": csrf, "username": "taixe1", "password": "Demo@123"})
+    assert r.headers["Location"].endswith(f"/admin/driver#trip-{tid}")
+    r = c.get(f"/admin/trips/{tid}")
+    assert r.headers["Location"].endswith(f"/admin/driver#trip-{tid}")
+    # nhân viên mở được chuyến; đường dẫn không tồn tại vẫn 404; API không bị ảnh hưởng
+    c2 = app.test_client()
+    _login(c2, "dieudo")
+    assert c2.get(f"/trips/{tid}", follow_redirects=True).status_code == 200
+    assert c2.get("/khong-co-trang-nay").status_code == 404
+    assert c2.get("/api/v1/khong-co").status_code == 404
