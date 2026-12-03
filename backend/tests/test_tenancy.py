@@ -243,3 +243,90 @@ def test_login_bound_to_tax_code(mt):
     # MST khác với công ty của đường dẫn -> từ chối, kể cả đúng mật khẩu
     r = client.post(f"/t/{B}/api/v1/auth/login", json={"username": "admin", "password": "x", "tax_code": A})
     assert r.status_code == 401 and r.get_json()["error"]["code"] == "TENANT_MISMATCH"
+
+
+def _console(client):
+    page = client.get("/console/login").get_data(as_text=True)
+    token = re.search(r'name="_csrf" value="([^"]+)"', page).group(1)
+    client.post("/console/login", data={"_csrf": token, "username": "console", "password": "Console@123"})
+    page = client.get(f"/console/tenants/{B}").get_data(as_text=True)
+    return re.search(r'name="_csrf" value="([^"]+)"', page).group(1)
+
+
+def test_console_modules_per_tenant(mt):
+    client, registry, store = mt
+    token = _console(client)
+    pw = registry.reset_admin_password(B, "admin", "test")
+    # tắt điều độ, tài chính và app di động cho công ty B; A không bị ảnh hưởng
+    keep = ["tracking", "attendance", "payroll", "reports", "hr", "plan", "mobile"]
+    r = client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "modules", "module": keep,
+                                                     "backup_auto": "1"})
+    assert r.status_code == 302
+    lr = _login(client, B, "admin", pw)
+    assert lr.status_code == 200, lr.get_json()
+    tok = lr.get_json()["access_token"]
+    h = {"Authorization": f"Bearer {tok}"}
+    me = client.get(f"/t/{B}/api/v1/auth/me", headers=h).get_json()
+    assert set(me["modules_off"]) == {"dispatch", "finance"}
+    r = client.get(f"/t/{B}/api/v1/trips", headers=h)
+    assert r.status_code == 403 and r.get_json()["error"]["code"] == "MODULE_DISABLED"
+    assert client.get(f"/t/{B}/api/v1/advances", headers=h).status_code == 403
+    assert client.get(f"/t/{B}/api/v1/auth/me", headers=h).status_code == 200
+    keys = {i["key"] for i in client.get(f"/t/{B}/api/v1/me/menu", headers=h).get_json()["items"]}
+    assert "trips" not in keys and "expenses" not in keys and "users" in keys
+    tok_a = _login(client, A, "admin", "Admin@123").get_json().get("access_token")
+    if tok_a:  # A vẫn đủ module
+        assert client.get(f"/t/{A}/api/v1/trips", headers={"Authorization": f"Bearer {tok_a}"}).status_code == 200
+    # tắt app di động: API (trừ trang công khai) bị chặn
+    keep.remove("mobile")
+    client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "modules", "module": keep})
+    r = _login(client, B, "admin", pw)
+    assert r.status_code == 403 and r.get_json()["error"]["code"] == "MODULE_DISABLED"
+    assert client.get(f"/t/{B}/api/v1/branding").status_code == 200
+    # bật lại tất cả
+    client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "modules",
+                                                "module": keep + ["mobile", "dispatch", "finance"], "backup_auto": "1"})
+    assert _login(client, B, "admin", pw).status_code == 200
+
+
+def test_console_backup_restore(mt, tmp_path, monkeypatch):
+    client, registry, store = mt
+    monkeypatch.setenv("TENANT_BACKUP_DIR", str(tmp_path))
+    token = _console(client)
+    pw = registry.reset_admin_password(B, "admin", "test")
+    from tms.tenancy import backup
+
+    tok = _login(client, B, "admin", pw).get_json()["access_token"]
+    h = {"Authorization": f"Bearer {tok}"}
+    me = client.get(f"/t/{B}/api/v1/auth/me", headers=h).get_json()
+    uid = me["id"]
+    assert client.patch(f"/t/{B}/api/v1/users/{uid}", headers=h, json={"full_name": "Trước sao lưu"}).status_code == 200
+    r = client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "backup"})
+    assert r.status_code == 302
+    bs = backup.list_backups(B)
+    assert len(bs) == 1 and bs[0]["kind"] == "manual" and bs[0]["size"] > 1000
+    name = bs[0]["name"]
+    page = client.get(f"/console/tenants/{B}").get_data(as_text=True)
+    assert name in page and "Module chức năng" in page
+    dl = client.get(f"/console/tenants/{B}/backups/{name}")
+    assert dl.status_code == 200 and dl.data[:2] == b"\x1f\x8b"
+    assert client.get(f"/console/tenants/{B}/backups/..%2F..%2Fetc%2Fpasswd").status_code == 404
+    assert client.get(f"/console/tenants/{A}/backups/{name}").status_code == 404  # tệp của công ty khác
+    # dữ liệu thay đổi sau sao lưu
+    client.patch(f"/t/{B}/api/v1/users/{uid}", headers=h, json={"full_name": "Đã sửa sau sao lưu"})
+    # khôi phục: phải gõ đúng MST
+    client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "restore", "name": name, "confirm": "x"})
+    assert len(backup.list_backups(B)) == 1
+    r = client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "restore", "name": name, "confirm": B})
+    assert r.status_code == 302
+    kinds = sorted(b["kind"] for b in backup.list_backups(B))
+    assert kinds == ["manual", "prerestore"]
+    tok = _login(client, B, "admin", pw).get_json()["access_token"]
+    me = client.get(f"/t/{B}/api/v1/auth/me", headers={"Authorization": f"Bearer {tok}"}).get_json()
+    assert me["full_name"] == "Trước sao lưu"
+    # sao lưu tự động hằng ngày: một bản / ngày
+    assert B in backup.run_due(lambda *_: None, hour=0)
+    assert B not in backup.run_due(lambda *_: None, hour=0)
+    # xóa bản sao lưu
+    client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "backup_delete", "name": name})
+    assert name not in [b["name"] for b in backup.list_backups(B)]

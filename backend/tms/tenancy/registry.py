@@ -63,7 +63,13 @@ def overrides_for(t: dict | Tenant, via_domain: bool = False) -> dict:
         "TENANT_NAME": get("name"),
         "TENANT_LEGACY": bool(get("is_legacy")),
         "TENANT_MAX_USERS": (t.get("max_users") if isinstance(t, dict) else t.max_users),
+        "TENANT_MODULES_OFF": _modules_off(t),
     }
+
+
+def _modules_off(t: dict | Tenant) -> tuple[str, ...]:
+    raw = t.get("modules_off") if isinstance(t, dict) else t.modules_off
+    return tuple(x for x in (raw or "").split(",") if x)
 
 
 def build_app(t: dict | Tenant, via_domain: bool = False):
@@ -76,7 +82,8 @@ def get_app(info: dict, via_domain: bool = False):
     """App của tenant (đã kiểm tra ACTIVE ở dispatcher). Tạo lại khi tenant đổi cấu hình.
     via_domain: bản phục vụ tên miền riêng (đường dẫn gốc "/"), tách khỏi bản phục vụ /t/<MST>."""
     key = info["tax_code"] + ("@domain" if via_domain else "")
-    stamp = f"{info['db_name']}|{info['db_url']}|{info['updated']}|{info.get('max_users')}|{info.get('domain')}"
+    stamp = (f"{info['db_name']}|{info['db_url']}|{info['updated']}|{info.get('max_users')}|{info.get('domain')}"
+             f"|{info.get('modules_off')}")
     cur = _apps.get(key)
     if cur and cur[0] == stamp:
         return cur[1]

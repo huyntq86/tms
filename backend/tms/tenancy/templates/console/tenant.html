@@ -41,6 +41,37 @@
 {% if t.status in ('SUSPENDED', 'FAILED') and not t.is_legacy %}<form method="post" class="actions" style="margin-top:14px;border-top:1px solid #eee;padding-top:12px" onsubmit="return confirm('XÓA VĨNH VIỄN database của công ty này? Không khôi phục được nếu chưa sao lưu.')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
 <label>Gõ mã số thuế để xóa vĩnh viễn<input name="confirm" placeholder="{{ t.tax_code }}"></label><button class="btn danger" name="action" value="drop">Xóa công ty &amp; database</button></form>{% endif %}
 </div>
+{% if t.status in ('ACTIVE', 'SUSPENDED') %}
+<form class="card" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="modules">
+<h2>Module chức năng</h2>
+<p class="sub">Bật / tắt từng phần cho công ty này. Module tắt sẽ ẩn khỏi menu web và app, trang và API báo "chưa kích hoạt". Dữ liệu không bị xóa; bật lại là dùng tiếp. Phần lõi (tổng quan, danh mục, cấu hình, tài khoản, nhật ký, giao diện) luôn bật.</p>
+<div class="modgrid">{% for key, name, desc, on in modules %}
+<label class="mod {{ 'on' if on }}"><input type="checkbox" name="module" value="{{ key }}" {{ 'checked' if on }}><span><strong>{{ name }}</strong><small>{{ desc }}</small></span></label>
+{% endfor %}</div>
+<label class="mod on" style="margin-top:10px"><input type="checkbox" name="backup_auto" value="1" {{ 'checked' if t.backup_auto }}><span><strong>Sao lưu tự động hằng ngày</strong><small>Mỗi ngày một bản (sau 2 giờ sáng), giữ {{ backup_keep }} bản tự động gần nhất</small></span></label>
+<div class="actions" style="margin-top:12px"><button class="btn">Lưu module</button></div>
+</form>
+
+<div class="card"><h2>Sao lưu &amp; khôi phục</h2>
+<p class="sub">Mỗi bản gồm toàn bộ CSDL của công ty và ảnh chứng từ (EIR, hóa đơn, logo), gói trong một tệp .tar.gz. Khôi phục sẽ tự sao lưu trạng thái hiện tại trước.</p>
+<form method="post" class="actions" style="margin-bottom:12px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn" name="action" value="backup">Sao lưu ngay</button></form>
+<table><tr><th>Thời điểm</th><th>Kiểu</th><th class="num">Dung lượng</th><th></th></tr>
+{% for b in backups %}<tr><td>{{ b.at.strftime('%d/%m/%Y %H:%M:%S') }}</td><td>{{ b.kind_label }}</td><td class="num">{{ '%.1f' | format(b.size / 1048576) }} MB</td>
+<td><div class="actions"><a class="btn ghost sm" href="{{ url_for('console_backup_download', code=t.tax_code, name=b.name) }}">Tải về</a>
+<details class="act"><summary class="btn ghost sm">Khôi phục…</summary><form method="post" onsubmit="return confirm('Khôi phục dữ liệu công ty về {{ b.at.strftime('%d/%m/%Y %H:%M') }}? Dữ liệu phát sinh sau thời điểm này sẽ mất (đã có bản sao lưu trước khi khôi phục).')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="name" value="{{ b.name }}">
+<label>Gõ mã số thuế để xác nhận<input name="confirm" placeholder="{{ t.tax_code }}" required></label><button class="btn danger sm" name="action" value="restore" style="margin-top:6px">Khôi phục về bản này</button></form></details>
+<form method="post" class="inline" onsubmit="return confirm('Xóa bản sao lưu này?')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="name" value="{{ b.name }}"><button class="btn danger sm" name="action" value="backup_delete">Xóa</button></form></div></td></tr>
+{% else %}<tr><td colspan="4" class="empty">Chưa có bản sao lưu</td></tr>{% endfor %}</table>
+</div>
+<style>
+.modgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.mod { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #e1e4de; border-radius: 8px; cursor: pointer; font-weight: 400; color: #1d2321; }
+.mod input { width: auto; margin-top: 3px; }
+.mod.on { border-color: #9fd3b2; background: #f3faf6; }
+.mod span { display: grid; gap: 2px; }
+.mod small { color: #66706b; font-size: 12px; }
+</style>
+{% endif %}
 <div class="card"><h2>Nhật ký</h2><table><tr><th>Lúc</th><th>Người làm</th><th>Thao tác</th><th>Chi tiết</th></tr>
 {% for l in logs %}<tr><td>{{ l.at.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ l.actor or '' }}</td><td class="mono">{{ l.action }}</td><td class="mono"><small>{{ l.detail or '' }}</small></td></tr>{% else %}<tr><td colspan="4" class="empty">Chưa có</td></tr>{% endfor %}</table></div>
 {% endblock %}

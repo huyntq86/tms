@@ -183,7 +183,9 @@ def dashboard():
         stats["pending"] = by_status.get(AttStatus.SUBMITTED, 0)
     max_daily = max([r[1] for r in daily] or [1])
     profit_today = None
-    if has_perm(g.user, P.PROFIT_VIEW):
+    from ..modules import enabled
+
+    if has_perm(g.user, P.PROFIT_VIEW) and enabled("reports"):
         from ..services import report_v2
 
         profit_today = report_v2.trip_profit(g.user, business_date(), business_date())["total"]

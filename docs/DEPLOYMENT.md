@@ -131,3 +131,22 @@ Tắt lại chế độ nhiều công ty: đặt `MULTI_TENANT=0` (DB các công
   Không commit `*.jks` (repo công khai).
 - Icon nguồn: `mobile/assets/icon/` (`icon.svg`, `icon_fg.svg`, `icon_bg.svg` → PNG 1024 bằng `rsvg-convert`).
 - iOS qua tài khoản Apple Developer của khách hàng. Build tay: `--dart-define=API_BASE_URL=https://<domain>`.
+
+## Console: module chức năng & sao lưu từng công ty (0.9)
+
+**Module chức năng** (console → công ty → Module chức năng): bật / tắt riêng từng công ty
+Điều độ & chuyến, Ca tài xế & GPS, Chấm công theo ngày, Tiền & chi phí, Lương tài xế, Báo cáo & lãi lỗ,
+Nhân sự, Kế hoạch & công việc, Ứng dụng di động. Module tắt: ẩn khỏi menu web / app, trang web báo
+"chưa kích hoạt", API trả 403 `MODULE_DISABLED`. Dữ liệu không bị xóa.
+
+**Sao lưu** (console → công ty → Sao lưu & khôi phục): mỗi bản là một tệp `.tar.gz` gồm CSDL (pg_dump) và ảnh chứng từ,
+lưu ở volume `backups` (`/data/backups/<MST>/` trong container). Tải về, khôi phục (tự sao lưu trạng thái hiện tại trước,
+phải gõ MST xác nhận), xóa. Sao lưu tự động hằng ngày do service `scheduler` chạy (sau `TENANT_BACKUP_HOUR`, mặc định 2h),
+giữ `TENANT_BACKUP_KEEP` bản tự động (mặc định 14). Dòng lệnh:
+
+```bash
+docker compose --env-file .env exec console flask --app wsgi:console_app tenants backup --tax-code 0315566166
+docker compose --env-file .env exec console flask --app wsgi:console_app tenants backup --all
+# chép toàn bộ bản sao lưu ra máy chủ (để đồng bộ đi nơi khác)
+docker compose --env-file .env cp console:/data/backups ./backups-$(date +%F)
+```

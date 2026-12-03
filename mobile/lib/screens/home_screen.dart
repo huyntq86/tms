@@ -88,7 +88,25 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    const titles = ['Ca làm việc', 'Lệnh vận chuyển', 'Chấm công', 'Tạm ứng & chi phí', 'Tiền lương'];
+    // Tab theo module công ty đang dùng (console bật / tắt từng module)
+    final tabs = <(String, String, IconData, Widget)>[
+      if (s.moduleOn('tracking')) ('Ca làm việc', 'Ca', Icons.badge_outlined, const ShiftScreen()),
+      if (s.moduleOn('dispatch')) ('Lệnh vận chuyển', 'Chuyến', Icons.local_shipping_outlined, const TripsScreen()),
+      if (s.moduleOn('attendance')) ('Chấm công', 'Công', Icons.today, const TodayScreen()),
+      if (s.moduleOn('finance')) ('Tạm ứng & chi phí', 'Tiền', Icons.account_balance_wallet_outlined, const MoneyScreen()),
+      if (s.moduleOn('payroll')) ('Tiền lương', 'Lương', Icons.payments, const PayrollScreen()),
+    ];
+    if (tabs.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: Text(s.brandName)),
+        body: const Center(child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Công ty chưa bật chức năng nào cho tài xế trên ứng dụng.', textAlign: TextAlign.center),
+        )),
+      );
+    }
+    if (_tab >= tabs.length) _tab = 0;
+    final titles = [for (final t in tabs) t.$1];
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 12,
@@ -132,21 +150,12 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: Column(children: [
         const SystemNoticeBar(),
-        Expanded(child: IndexedStack(
-        index: _tab,
-        children: const [ShiftScreen(), TripsScreen(), TodayScreen(), MoneyScreen(), PayrollScreen()],
-      )),
+        Expanded(child: IndexedStack(index: _tab, children: [for (final t in tabs) t.$4])),
       ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.badge_outlined), label: 'Ca'),
-          NavigationDestination(icon: Icon(Icons.local_shipping_outlined), label: 'Chuyến'),
-          NavigationDestination(icon: Icon(Icons.today), label: 'Công'),
-          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'Tiền'),
-          NavigationDestination(icon: Icon(Icons.payments), label: 'Lương'),
-        ],
+        destinations: [for (final t in tabs) NavigationDestination(icon: Icon(t.$3), label: t.$2)],
       ),
     );
   }

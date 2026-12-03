@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
-from flask import abort, current_app, flash, g, redirect, request, session, url_for
+from flask import abort, current_app, flash, g, has_request_context, redirect, request, session, url_for
 from sqlalchemy import func, select
 
 from ..common.errors import AppError
@@ -138,9 +138,21 @@ def menu_sections(user) -> list[dict]:
     """Menu của người dùng: chỉ chức năng có quyền, nhóm rỗng tự ẩn."""
     if not user:
         return []
+    from ..modules import disabled, module_for_path
+
+    off = disabled()
+    root = request.script_root if has_request_context() else ""
+
+    def on(ep):
+        if not off:
+            return True
+        path = url_for(ep)
+        return module_for_path(path[len(root):] if root and path.startswith(root) else path) not in off
+
     out = []
     for title, icon, items in MENU_GROUPS:
-        rows = [(label, ep) for label, ep, perms in items if perms is None or any(has_perm(user, p) for p in perms)]
+        rows = [(label, ep) for label, ep, perms in items
+                if (perms is None or any(has_perm(user, p) for p in perms)) and on(ep)]
         if rows:
             out.append({"title": title, "icon": icon, "items": rows})
     return out

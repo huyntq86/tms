@@ -53,7 +53,9 @@ services:
     networks: [internal]
     volumes:
       - uploads:/data/uploads
-    command: ["sh", "-c", "while true; do if [ \"$${MULTI_TENANT:-0}\" = 1 ]; then flask --app wsgi:console_app tenants run-alerts; else flask --app wsgi run-alerts; fi || true; sleep 900; done"]
+      - backups:/data/backups
+    # 15 phút / lần: cảnh báo; nhiều công ty thì kiểm tra sao lưu tự động hằng ngày (sau BACKUP_HOUR giờ)
+    command: ["sh", "-c", "while true; do if [ \"$${MULTI_TENANT:-0}\" = 1 ]; then flask --app wsgi:console_app tenants run-alerts; flask --app wsgi:console_app tenants backup --due; else flask --app wsgi run-alerts; fi || true; sleep 900; done"]
     healthcheck:
       disable: true
 
@@ -74,6 +76,7 @@ services:
       - "${CONSOLE_BIND:-127.0.0.1}:${CONSOLE_PORT:-8020}:8000"
     volumes:
       - uploads:/data/uploads
+      - backups:/data/backups
 
   nginx:
     image: nginx:1.27-alpine
@@ -93,6 +96,7 @@ services:
 volumes:
   pgdata:
   uploads:
+  backups:  # sao lưu từng công ty (console)
 
 networks:
   internal:

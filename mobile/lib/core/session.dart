@@ -101,7 +101,23 @@ class AppSession extends ChangeNotifier {
   bool get isDriver => user?['role'] == 'DRIVER';
 
   /// Quyền theo vai trò (máy chủ trả về trong /auth/me), vd 'dispatch.manage'.
-  bool can(String perm) => ((user?['permissions'] as List?) ?? const []).contains(perm);
+  bool can(String perm) =>
+      ((user?['permissions'] as List?) ?? const []).contains(perm) && moduleOn(_permModule[perm] ?? '');
+
+  /// Module chức năng công ty đang dùng (console bật / tắt riêng từng công ty).
+  bool moduleOn(String module) => !((user?['modules_off'] as List?) ?? const []).contains(module);
+
+  static const _permModule = {
+    'dispatch.manage': 'dispatch',
+    'trip.approve': 'dispatch',
+    'tracking.view': 'tracking',
+    'shift.review': 'tracking',
+    'advance.approve': 'finance',
+    'cash.manage': 'finance',
+    'expense.review': 'finance',
+    'payitem.approve': 'finance',
+    'task.manage': 'plan',
+  };
 
   bool canAny(List<String> perms) => perms.any(can);
 

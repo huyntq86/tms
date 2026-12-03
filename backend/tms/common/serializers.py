@@ -41,7 +41,14 @@ def user_out(u: User) -> dict:
         "role_label": _role_label(u.role),
         "permissions": sorted(ROLE_PERMS_OF(u.role)),
         "tenant": _tenant(),
+        "modules_off": sorted(_modules_off()),
     }
+
+
+def _modules_off():
+    from ..modules import disabled
+
+    return disabled()
 
 
 def _role_label(role: str) -> str:

@@ -6,8 +6,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     APP_ENV=prod \
     TZ=Asia/Ho_Chi_Minh
 
-RUN apt-get update && apt-get install -y --no-install-recommends tzdata curl \
-    && rm -rf /var/lib/apt/lists/* \
+# postgresql-client-16 (pg_dump / pg_restore cùng phiên bản máy chủ CSDL) cho chức năng sao lưu ở console
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata curl ca-certificates gnupg \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo $VERSION_CODENAME)-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update && apt-get install -y --no-install-recommends postgresql-client-16 \
+    && apt-get purge -y gnupg && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 app
 
 WORKDIR /app
@@ -16,7 +21,7 @@ RUN pip install -r requirements.txt
 
 COPY --chown=app:app . .
 # Ảnh EIR / hóa đơn / chứng từ (mount volume 'uploads')
-RUN mkdir -p /data/uploads && chown app:app /data/uploads
+RUN mkdir -p /data/uploads /data/backups && chown app:app /data/uploads /data/backups
 ENV UPLOAD_DIR=/data/uploads
 USER app
 

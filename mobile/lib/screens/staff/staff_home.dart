@@ -56,7 +56,7 @@ class _StaffHomeState extends State<StaffHome> {
         if (s.canAny(['dispatch.manage', 'trip.approve', 'tracking.view']))
           const _Tab('Điều độ', Icons.local_shipping_outlined, 'Bảng điều độ', DispatchTab()),
         if (s.canAny(approvalPerms)) const _Tab('Duyệt', Icons.fact_check_outlined, 'Chờ duyệt', ApprovalsTab()),
-        const _Tab('Công việc', Icons.task_alt, 'Công việc & kế hoạch', TasksTab()),
+        if (s.moduleOn('plan')) const _Tab('Công việc', Icons.task_alt, 'Công việc & kế hoạch', TasksTab()),
         const _Tab('Chức năng', Icons.apps, 'Tất cả chức năng', MenuTab()),
         const _Tab('Tôi', Icons.person_outline, 'Tài khoản', MeTab()),
       ];

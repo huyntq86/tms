@@ -16,13 +16,14 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_file,
     session,
     url_for,
 )
 from sqlalchemy import select, text
 
 from ..common.security import hash_password, validate_password_strength, verify_password
-from . import registry, store
+from . import backup, registry, store
 from .store import ConsoleAudit, ConsoleUser, DomainJob, DomainStatus, Tenant, TenantStatus, utcnow
 
 HERE = os.path.dirname(__file__)
@@ -389,6 +390,32 @@ def _routes(app: Flask):
                             j.next_try_at, j.status = None, DomainStatus.PENDING if j.present else j.status
                             s.commit()
                     flash("Đã yêu cầu cấu hình lại tên miền, kết quả sau khoảng 1 phút", "success")
+                elif act == "modules":
+                    from ..modules import MODULES, normalize
+
+                    on = set(request.form.getlist("module"))
+                    off = normalize([k for k in MODULES if k not in on])
+                    with store.session() as s:
+                        row = s.get(Tenant, t.id)
+                        row.modules_off = ",".join(off) or None
+                        row.backup_auto = request.form.get("backup_auto") == "1"
+                        s.commit()
+                    store.invalidate(code)
+                    registry.drop_cached(code)
+                    store.audit(actor, "tenant.modules", code, off=off)
+                    flash("Đã lưu module chức năng" + (f" (tắt: {', '.join(MODULES[k][0] for k in off)})" if off
+                                                       else " (bật tất cả)"), "success")
+                elif act == "backup":
+                    b = backup.create_backup(code, "manual", actor)
+                    flash(f"Đã sao lưu: {b['name']} ({b['size'] / 1048576:.1f} MB)", "success")
+                elif act == "backup_delete":
+                    backup.delete_backup(code, request.form.get("name") or "", actor)
+                    flash("Đã xóa bản sao lưu", "success")
+                elif act == "restore":
+                    if request.form.get("confirm") != code:
+                        raise registry.ProvisionError("Gõ đúng mã số thuế để xác nhận khôi phục")
+                    r = backup.restore_backup(code, request.form.get("name") or "", actor)
+                    flash(f"Đã khôi phục từ {r['restored']}. Bản trước khi khôi phục: {r['safety_copy']}", "success")
                 elif act == "drop":
                     if request.form.get("confirm") != code:
                         raise registry.ProvisionError("Gõ đúng mã số thuế để xác nhận xóa")
@@ -397,7 +424,7 @@ def _routes(app: Flask):
                     return redirect(url_for("console_home"))
                 else:
                     abort(400)
-            except registry.ProvisionError as exc:
+            except (registry.ProvisionError, backup.BackupError) as exc:
                 flash(str(exc), "error")
             return redirect(url_for("console_tenant", code=code))
         with store.session() as s:
@@ -406,10 +433,26 @@ def _routes(app: Flask):
         newpw = session.pop("new_pw", None)
         if newpw and newpw.get("code") != code:
             newpw = None
+        from ..modules import MODULES
+
+        off = set((t.modules_off or "").split(","))
         return render_template("console/tenant.html", t=t, st=registry.stats(t), logs=logs, newpw=newpw,
+                               modules=[(k, v[0], v[1], k not in off) for k, v in MODULES.items()],
+                               backups=backup.list_backups(code), backup_keep=backup.keep_count(),
                                job=registry.domain_job(t.domain), DS=DomainStatus,
                                db_url=registry.tenant_db_url(t).split("@")[-1],
                                upload_dir=registry.tenant_upload_dir(t))
+
+    @app.route("/console/tenants/<code>/backups/<name>")
+    @login_required
+    def console_backup_download(code, name):
+        t = _tenant(code)
+        try:
+            p = backup.backup_path(t.tax_code, name)
+        except backup.BackupError:
+            abort(404)
+        store.audit(g.cuser.username, "tenant.backup_download", code, file=name, ip=_ip())
+        return send_file(p, as_attachment=True, download_name=name, mimetype="application/gzip")
 
     # ---------- tài khoản console
     @app.route("/console/users", methods=["GET", "POST"])
@@ -530,6 +573,24 @@ def _cli(app: Flask):
 
         for code, res in registry.run_for_all(lambda app: alerts_service.run_all()).items():
             click.echo(f"{code}: {res}")
+
+    @grp.command("backup")
+    @click.option("--tax-code", help="Mã số thuế công ty (bỏ trống + --all: mọi công ty đang hoạt động)")
+    @click.option("--all", "all_", is_flag=True, help="Sao lưu mọi công ty đang hoạt động")
+    @click.option("--due", is_flag=True, help="Chỉ công ty đến hạn sao lưu tự động hằng ngày (dùng cho lịch chạy)")
+    def backup_cmd(tax_code, all_, due):
+        """Sao lưu CSDL + ảnh chứng từ của công ty vào TENANT_BACKUP_DIR."""
+        if due:
+            backup.run_due(click.echo)
+            return
+        with store.session() as s:
+            codes = [tax_code] if tax_code else [t.tax_code for t in s.scalars(
+                select(Tenant).where(Tenant.status == TenantStatus.ACTIVE))] if all_ else []
+        if not codes:
+            raise click.ClickException("Chọn --tax-code <MST> hoặc --all")
+        for c in codes:
+            b = backup.create_backup(store.normalize_tax_code(c) or c, "manual", "cli")
+            click.echo(f"{c}: {b['name']} ({b['size'] / 1048576:.1f} MB)")
 
     @grp.command("demo-data")
     @click.option("--tax-code", required=True, help="Mã số thuế công ty cần thêm dữ liệu demo")

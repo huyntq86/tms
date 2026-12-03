@@ -2,14 +2,25 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Console{% endblock %} · DAPMS Console</title>
+  <title>{% block title %}Console{% endblock %} · TMS Console</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
-  <style>.side{background:linear-gradient(180deg,#1d2433,#141a26)} .mark{background:#5b6cff!important} .mono{font-family:ui-monospace,monospace} .pw{font-size:18px;letter-spacing:.5px;background:#fff8e1;padding:6px 10px;border-radius:6px;display:inline-block}</style>
+  <style>
+  :root{--side-bg:#161c2a;--side-ink:#d5dbe8;--side-muted:#8590a8;--side-hover:#222a3d;--side-active:#4f5fe8;--side-active-ink:#fff;--side-line:#222a3d;--accent:#5b6cff;--accent-ink:#fff}
+  .side nav a{display:block;padding:8px 10px;border-radius:7px;color:var(--side-ink);margin-bottom:2px;font-size:13.5px}
+  .side nav a:hover{background:var(--side-hover);text-decoration:none}
+  .side nav a.active{background:var(--side-active);color:#fff;font-weight:600}
+  .side .me{margin-top:auto;padding:12px 10px;border-top:1px solid var(--side-line);font-size:13px}
+  .side .me .role{color:var(--side-muted)}
+  .side .me button{background:none;border:0;color:#f0b26a;padding:0;cursor:pointer;font:inherit;margin-top:6px}
+  .mono{font-family:ui-monospace,monospace}
+  .pw{font-size:18px;letter-spacing:.5px;background:#fff8e1;padding:6px 10px;border-radius:6px;display:inline-block}
+  @media (max-width:1000px){.side{position:static;transform:none;width:auto;height:auto}}
+  </style>
 </head>
 <body>
 <div class="shell">
   <aside class="side">
-    <div class="brand"><span class="mark">C</span> DAPMS Console</div>
+    <div class="brand"><span class="mark">C</span><span class="bname">TMS Console</span></div>
     <nav>
       <a href="{{ url_for('console_home') }}" class="{{ 'active' if request.endpoint in ('console_home', 'console_tenant') }}">Công ty (tenant)</a>
       <a href="{{ url_for('console_new') }}" class="{{ 'active' if request.endpoint == 'console_new' }}">+ Thêm công ty</a>

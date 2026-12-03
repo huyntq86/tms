@@ -1,0 +1,10 @@
+{% extends "admin/base.html" %}
+{% block title %}Chưa kích hoạt{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;margin:40px auto;text-align:center;padding:32px">
+  <h1>Chức năng chưa được kích hoạt</h1>
+  <p class="sub" style="margin-top:8px"><strong>{{ module_name }}</strong> – {{ module_desc }}.</p>
+  <p class="muted">Công ty chưa sử dụng module này. Liên hệ nhà cung cấp để kích hoạt.</p>
+  <a class="btn" href="{{ url_for('admin.dashboard') }}">Về trang tổng quan</a>
+</div>
+{% endblock %}

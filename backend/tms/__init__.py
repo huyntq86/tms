@@ -17,6 +17,7 @@ def create_app(env: str | None = None, overrides: dict | None = None) -> Flask:
         app.config.update(overrides)
     app.json.ensure_ascii = False
     _auto_secure_cookie(app)
+    _module_guard(app)
     if env == "prod":
         from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -85,3 +86,22 @@ def _auto_secure_cookie(app: Flask) -> None:
             return bool(v)
 
     app.session_interface = AutoSecure()
+
+
+def _module_guard(app: Flask) -> None:
+    """Module công ty chưa được bật (console): trang web báo chưa kích hoạt, API trả 403 MODULE_DISABLED."""
+    from flask import g, jsonify, render_template, request
+
+    from .modules import MODULES, blocked_by
+
+    @app.before_request
+    def _check_module():
+        m = blocked_by(request.path)
+        if m is None:
+            return None
+        name = MODULES[m][0]
+        if request.path.startswith("/api/"):
+            return jsonify({"error": {"code": "MODULE_DISABLED", "field_errors": {},
+                                      "message": f"Công ty chưa sử dụng chức năng: {name}",
+                                      "request_id": getattr(g, "request_id", None)}}), 403
+        return render_template("admin/module_off.html", module_name=name, module_desc=MODULES[m][1]), 403
