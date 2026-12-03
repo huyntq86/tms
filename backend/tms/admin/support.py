@@ -60,8 +60,8 @@ MENU_GROUPS = [
     ]),
     ("Danh mục & bảng giá", "list", [
         ("Danh mục & giá chuyến", "admin.res_index", (P.CATALOG_VIEW,)),
-        ("Bảng giá chấm công", "admin.pricing", (P.CATALOG_VIEW,)),
-        ("Loại công & khu vực", "admin.catalog", (P.CATALOG_MANAGE,)),
+        ("Đơn giá theo loại container", "admin.pricing", (P.CATALOG_VIEW,)),
+        ("Loại container & khu vực", "admin.catalog", (P.CATALOG_MANAGE,)),
         ("Nhập Excel", "admin.imports", (P.IMPORT,)),
     ]),
     ("Hệ thống", "settings", [

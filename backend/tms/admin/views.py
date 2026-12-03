@@ -497,6 +497,11 @@ def catalog():
     )
 
 
+def _incl_end(d):
+    """Người dùng nhập "áp dụng đến hết ngày D"; hệ thống lưu mốc kết thúc không gồm = D + 1."""
+    return d + timedelta(days=1) if d else None
+
+
 @bp.route("/pricing", methods=["GET", "POST"])
 @page(P.CATALOG_VIEW)
 def pricing():
@@ -506,11 +511,11 @@ def pricing():
         action = f_str("action", default="create")
         if action == "create":
             catalog_service.create_rule(f_int("work_type_id", True), f_int("area_id", True), f_decimal("price", True),
-                                        f_date("valid_from", True), f_date("valid_to"), f_str("note"),
+                                        f_date("valid_from", True), _incl_end(f_date("valid_to_incl")), f_str("note"),
                                         actor_id=g.user.id)
             flash("Đã thêm đơn giá", "success")
         elif action == "end":
-            catalog_service.update_rule(f_int("id", True), valid_to=f_date("valid_to", True))
+            catalog_service.update_rule(f_int("id", True), valid_to=_incl_end(f_date("valid_to_incl", True)))
             flash("Đã kết thúc hiệu lực", "success")
         elif action == "delete":
             catalog_service.delete_rule(f_int("id", True))
@@ -525,7 +530,7 @@ def pricing():
     used = {r.id for r in rules if catalog_service.rule_in_use(r.id)}
     today = business_date()
     return render_template(
-        "admin/pricing.html", rules=rules, used=used, today=today,
+        "admin/pricing.html", rules=rules, used=used, today=today, one_day=timedelta(days=1),
         work_types=db.session.scalars(select(WorkType).order_by(WorkType.code)).all(),
         areas=db.session.scalars(select(WorkingArea).order_by(WorkingArea.code)).all(),
         tomorrow=today + timedelta(days=1),

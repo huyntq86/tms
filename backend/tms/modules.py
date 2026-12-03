@@ -12,7 +12,7 @@ from flask import current_app
 MODULES: dict[str, tuple[str, str]] = {
     "dispatch": ("Điều độ & chuyến", "Lệnh điều độ, đơn hàng / container, bảng điều độ, ca trực, lệnh trên app tài xế"),
     "tracking": ("Ca tài xế & GPS", "Check-in / check-out ca có GPS, bản đồ theo dõi vị trí"),
-    "attendance": ("Chấm công theo ngày", "Chấm công ngày, loại công & khu vực, bảng giá chấm công"),
+    "attendance": ("Chấm công theo ngày", "Chấm công ngày, loại container & khu vực, đơn giá theo loại container"),
     "finance": ("Tiền & chi phí", "Tạm ứng, chi phí chuyến, đề nghị giải trừ, công nợ, thưởng / phạt tài xế"),
     "payroll": ("Lương tài xế", "Kỳ lương, tính và chốt lương tài xế, phiếu lương, file chuyển khoản"),
     "reports": ("Báo cáo & lãi lỗ", "Lãi lỗ chuyến, báo cáo vận hành, chi phí theo khách"),

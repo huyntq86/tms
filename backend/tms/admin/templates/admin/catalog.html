@@ -2,10 +2,10 @@
 {% from "admin/_macros.html" import csrf with context %}
 {% block title %}Danh mục{% endblock %}
 {% block content %}
-<h1>Loại công & khu vực</h1>
+<h1>Loại container & khu vực</h1>
 <p class="sub">Mã không đổi sau khi tạo. Ngừng sử dụng thay vì xóa – dữ liệu cũ vẫn tra cứu được.</p>
 <div class="grid g2">
-  {% for kind, title, rows in [('work_type', 'Loại công', work_types), ('area', 'Khu vực', areas)] %}
+  {% for kind, title, rows in [('work_type', 'Loại container', work_types), ('area', 'Khu vực', areas)] %}
   <div class="card">
     <h2>{{ title }}</h2>
     <table>

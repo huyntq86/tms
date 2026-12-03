@@ -6,7 +6,7 @@ import '../core/pending_store.dart';
 import '../core/session.dart';
 import 'common.dart';
 
-/// Thêm một dòng sản lượng: chọn loại công / khu vực / số lượng; giá tạm tính lấy từ API.
+/// Thêm một dòng sản lượng: chọn loại container / khu vực / số lượng; giá tạm tính lấy từ API.
 class AddLineSheet extends StatefulWidget {
   const AddLineSheet({super.key, required this.attendanceId, required this.workDate});
   final int attendanceId;
@@ -49,7 +49,7 @@ class _AddLineSheetState extends State<AddLineSheet> {
 
   Future<void> _save() async {
     if (_typeId == null || _areaId == null) {
-      setState(() => _error = 'Chọn loại công và khu vực');
+      setState(() => _error = 'Chọn loại container và khu vực');
       return;
     }
     setState(() {
@@ -82,7 +82,7 @@ class _AddLineSheetState extends State<AddLineSheet> {
         const SizedBox(height: 16),
         DropdownButtonFormField<int>(
           value: _typeId,
-          decoration: const InputDecoration(labelText: 'Loại công'),
+          decoration: const InputDecoration(labelText: 'Loại container'),
           items: [for (final o in s.workTypes) DropdownMenuItem(value: o.id, child: Text('${o.name} (${o.unit})'))],
           onChanged: (v) {
             setState(() => _typeId = v);

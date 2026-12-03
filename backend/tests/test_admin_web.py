@@ -92,6 +92,28 @@ def test_web_full_flow(app, seeded, api, on_day):
     # Lỗi nghiệp vụ hiển thị thành thông báo, không 500
     tok = _csrf(acc, "/admin/pricing")
     r = acc.post("/admin/pricing", data={"_csrf": tok, "action": "create", "work_type_id": CONT20, "area_id": CATLAI,
-                                         "price": "1", "valid_from": "2026-03-01", "valid_to": "2026-04-01"},
+                                         "price": "1", "valid_from": "2026-03-01", "valid_to_incl": "2026-03-31"},
                  follow_redirects=True)
     assert "chồng lấn".encode() in r.data
+
+
+def test_pricing_end_date_inclusive(client, app, seeded):
+    """Nhập "áp dụng đến hết ngày 31/12" → giá còn hiệu lực ngày 31/12, hết từ 01/01; bảng hiện "hết ngày 31/12"."""
+    from tms.extensions import db
+    from tms.services import catalog_service
+
+    with app.app_context():
+        area_id = catalog_service.create_area("KV-TEST-END", "Khu vực thử ngày kết thúc").id
+        db.session.commit()
+    _web_login(client, "ketoan")
+    tok = _csrf(client, "/admin/pricing")
+    r = client.post("/admin/pricing", data={"_csrf": tok, "action": "create", "work_type_id": CONT20, "area_id": area_id,
+                                            "price": "777000", "valid_from": "2030-01-01", "valid_to_incl": "2030-12-31"},
+                    follow_redirects=True)
+    html = r.get_data(as_text=True)
+    import re as _re
+
+    assert "777.000" in html, _re.findall(r'flash[^>]*>([^<]+)<', html) or html[html.find("<main"):][:1500] and "hết ngày 31/12/2030" in html and "Đơn giá theo loại container" in html
+    with app.app_context():
+        assert catalog_service.resolve_price(CONT20, area_id, date(2030, 12, 31)).price == 777000
+        assert catalog_service.resolve_price(CONT20, area_id, date(2031, 1, 1)) is None
