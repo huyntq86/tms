@@ -397,8 +397,14 @@ def advance_action(adv_id, action):
 @bp.get("/expenses")
 @api_auth()
 def list_expenses():
+    from ...models import Expense
+
     stmt = cash_service.expenses_stmt(current_user(), request.args.get("status"), _i("driver_id"), _i("trip_id"),
                                       _d("date_from"), _d("date_to"))
+    if request.args.get("mgr"):
+        stmt = stmt.where(Expense.mgr_status == request.args["mgr"])
+    if request.args.get("doc") in ("invoice", "no_invoice"):
+        stmt = stmt.where(Expense.has_invoice.is_(request.args["doc"] == "invoice"))
     return jsonify(paginate(stmt, lambda e: expense_out(e, attachment_service.list_for("EXPENSE", e.id))))
 
 

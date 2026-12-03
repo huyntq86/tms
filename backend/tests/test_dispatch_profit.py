@@ -116,3 +116,16 @@ def test_admin_sees_operations(api):
     assert api.get("admin", "/api/v1/reports/profit").status_code == 200
     # admin không duyệt tiền
     assert "expense.review" not in api.get("admin", "/api/v1/auth/me").get_json()["permissions"]
+
+
+def test_dispatch_options_for_native_form(api):
+    r = api.get("dieudo", "/api/v1/dispatch/options")
+    assert r.status_code == 200, r.get_json()
+    d = r.get_json()
+    assert d["customers"] and d["locations"] and "40HC" in d["sizes"]
+    assert {"id", "label", "kind"} <= set(d["locations"][0])
+    assert isinstance(d["can_force"], bool)
+    assert api.get("ketoan", "/api/v1/dispatch/options").status_code == 403
+    # bộ lọc chi phí theo loại chứng từ / quản lý duyệt
+    for q in ("doc=invoice", "doc=no_invoice", "mgr=PENDING"):
+        assert api.get("ketoan", f"/api/v1/expenses?{q}").status_code == 200

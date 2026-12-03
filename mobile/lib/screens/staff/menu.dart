@@ -5,6 +5,10 @@ import '../../widgets/common.dart';
 import '../v2/notifications_screen.dart';
 import 'catalog.dart';
 import 'dispatch.dart';
+import 'dispatch_new.dart';
+import 'expenses.dart';
+import 'profit.dart';
+import 'settlements.dart';
 import 'web_page.dart';
 
 /// Toàn bộ chức năng của trang quản trị web, đúng menu và quyền của tài khoản (máy chủ trả về).
@@ -71,6 +75,14 @@ const _icons = <String, IconData>{
 /// Chức năng cần gửi tệp từ máy: mở bằng trình duyệt (WebView không chọn được tệp).
 const _browserOnly = {'imports'};
 
+/// Chức năng đã có màn hình native trên app (còn lại mở trang web trong app).
+final Map<String, Widget Function()> _native = {
+  'dispatch_new': () => const DispatchNewScreen(),
+  'profit': () => const ProfitScreen(),
+  'expenses': () => const ExpensesScreen(),
+  'settlement_requests': () => const SettlementRequestsScreen(),
+};
+
 void openMenuItem(BuildContext context, Map<String, dynamic> it) {
   final key = it['key'] as String;
   final label = it['label'] as String;
@@ -80,6 +92,8 @@ void openMenuItem(BuildContext context, Map<String, dynamic> it) {
         MaterialPageRoute(builder: (_) => NotificationsScreen(tripPage: (id) => StaffTripScreen(tripId: id))));
   } else if (key == 'res_index') {
     Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogIndexScreen()));
+  } else if (_native.containsKey(key)) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => _native[key]!()));
   } else if (_browserOnly.contains(key)) {
     openInBrowser(context, path);
   } else {

@@ -4,7 +4,7 @@ import '../../core/format.dart';
 import '../../core/session.dart';
 import '../../widgets/common.dart';
 import 'common.dart';
-import 'web_page.dart';
+import 'dispatch_new.dart';
 
 const _tripFilters = [
   ('PLANNED', 'Chờ giao'),
@@ -56,7 +56,7 @@ class _DispatchTabState extends State<DispatchTab> {
               await Navigator.push(
                   context,
                   MaterialPageRoute(
-                      builder: (_) => const WebPageScreen(title: 'Lệnh điều độ mới', path: '/admin/dispatch/new')));
+                      builder: (_) => const DispatchNewScreen()));
               setState(() => _gen++); // tải lại danh sách
             },
           ),

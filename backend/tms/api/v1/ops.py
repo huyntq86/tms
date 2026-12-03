@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from ...common.errors import Unprocessable
 from ...common.http import paginate, parse_body
-from ...common.rbac import P, api_auth, current_user, require_perm
+from ...common.rbac import P, api_auth, current_user, has_perm, require_perm
 from ...common.serializers_v2 import attachment_out, event_out, order_out, shift_out, trip_out
 from ...extensions import db
 from ...models import Order
@@ -349,6 +349,33 @@ def pay_preview(trip_id):
     return jsonify({"total": str(res.total), "missing": res.missing, "revenue": str(res.revenue) if res.revenue else None,
                     "lines": [{"driver_id": x.driver_id, "kind": x.kind, "description": x.description,
                                "amount": str(x.amount)} for x in res.lines]})
+
+
+@bp.get("/dispatch/options")
+@api_auth(P.DISPATCH)
+def dispatch_options():
+    """Danh sách lựa chọn cho form lệnh điều độ trên app: khách, hãng tàu, địa điểm, xe, romooc, loại cont."""
+    from sqlalchemy import select
+
+    from ...models import Customer, Location, ShippingLine, Trailer, Vehicle
+
+    def rows(stmt, fn):
+        return [fn(x) for x in db.session.scalars(stmt)]
+
+    return jsonify({
+        "customers": rows(select(Customer).where(Customer.active.is_(True)).order_by(Customer.name),
+                          lambda c: {"id": c.id, "label": c.name}),
+        "shipping_lines": rows(select(ShippingLine).order_by(ShippingLine.code),
+                               lambda x: {"id": x.id, "label": f"{x.code} · {x.name}"}),
+        "locations": rows(select(Location).where(Location.active.is_(True)).order_by(Location.kind, Location.name),
+                          lambda x: {"id": x.id, "label": x.name, "kind": x.kind, "address": x.address}),
+        "vehicles": rows(select(Vehicle).where(Vehicle.status == "ACTIVE").order_by(Vehicle.license_plate),
+                         lambda v: {"id": v.id, "label": v.license_plate}),
+        "trailers": rows(select(Trailer).where(Trailer.status == "ACTIVE").order_by(Trailer.plate),
+                         lambda t: {"id": t.id, "label": t.plate}),
+        "sizes": ["20DC", "40DC", "40HC", "45HC", "20RF", "40RF", "20OT", "40OT", "20FR", "40FR"],
+        "can_force": has_perm(current_user(), P.TRIP_APPROVE),
+    })
 
 
 @bp.get("/availability")
