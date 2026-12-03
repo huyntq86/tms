@@ -319,6 +319,9 @@ def test_console_backup_restore(mt, tmp_path, monkeypatch):
     assert len(backup.list_backups(B)) == 1
     r = client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "restore", "name": name, "confirm": B})
     assert r.status_code == 302
+    page = client.get(f"/console/tenants/{B}").get_data(as_text=True)
+    flashes = re.findall(r'class="flash (\w+)">([^<]+)<', page)
+    assert any(k == "success" and "Đã khôi phục" in m for k, m in flashes), flashes
     kinds = sorted(b["kind"] for b in backup.list_backups(B))
     assert kinds == ["manual", "prerestore"]
     tok = _login(client, B, "admin", pw).get_json()["access_token"]
