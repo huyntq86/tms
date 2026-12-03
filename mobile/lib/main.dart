@@ -39,6 +39,14 @@ class DapmsApp extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12), side: BorderSide(color: brand.withValues(alpha: .12))),
               ),
             ),
+            // Cỡ chữ hệ thống rất lớn làm vỡ bố cục: giới hạn 0,9–1,3 lần (vẫn tôn trọng cài đặt người dùng)
+            builder: (context, child) {
+              final mq = MediaQuery.of(context);
+              return MediaQuery(
+                data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.3)),
+                child: child!,
+              );
+            },
             home: const _Gate(),
           );
         },

@@ -83,8 +83,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                           padding: const EdgeInsets.all(16),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                             Row(children: [
-                              Text('Công trong tháng', style: theme.textTheme.titleMedium),
-                              const Spacer(),
+                              Expanded(child: Text('Công trong tháng', style: theme.textTheme.titleMedium)),
                               Chip(
                                 label: Text(_summary?['final'] == true ? 'Đã chốt' : 'Tạm tính'),
                                 backgroundColor: _summary?['final'] == true ? const Color(0xFFDDE6F3) : const Color(0xFFFFF1DC),

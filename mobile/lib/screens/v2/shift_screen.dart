@@ -187,7 +187,7 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
               Row(children: [
                 Icon(shift == null ? Icons.bedtime_outlined : Icons.local_shipping, color: t.colorScheme.primary),
                 const SizedBox(width: 8),
-                Text(shift == null ? 'Chưa vào ca' : 'Đang trong ca', style: t.textTheme.titleLarge),
+                Flexible(child: Text(shift == null ? 'Chưa vào ca' : 'Đang trong ca', style: t.textTheme.titleLarge)),
               ]),
               const SizedBox(height: 8),
               if (shift != null) ...[

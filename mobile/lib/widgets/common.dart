@@ -83,7 +83,7 @@ class MonthPicker extends StatelessWidget {
     final isCurrent = month == monthKey(DateTime.now());
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       IconButton(onPressed: () => onChanged(_shift(-1)), icon: const Icon(Icons.chevron_left)),
-      Text(monthLabel(month), style: Theme.of(context).textTheme.titleMedium),
+      Flexible(child: Text(monthLabel(month), style: Theme.of(context).textTheme.titleMedium)),
       IconButton(onPressed: isCurrent ? null : () => onChanged(_shift(1)), icon: const Icon(Icons.chevron_right)),
     ]);
   }
@@ -99,9 +99,15 @@ class KeyValue extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(children: [
-        Expanded(child: Text(label, style: TextStyle(color: Colors.grey.shade700))),
-        Text(value, style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+      // Giá trị dài (số cont + seal, tên khách...) tự xuống dòng, không tràn màn hình
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Flexible(flex: 2, fit: FlexFit.tight, child: Text(label, style: TextStyle(color: Colors.grey.shade700))),
+        const SizedBox(width: 12),
+        Flexible(
+          flex: 3,
+          child: Text(value,
+              textAlign: TextAlign.end, style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+        ),
       ]),
     );
   }

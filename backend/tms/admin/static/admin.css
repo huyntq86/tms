@@ -242,6 +242,64 @@ th { background: #fafbf8; }
 body.app .shell { grid-template-columns: minmax(0, 1fr); }
 body.app .side, body.app .topbar, body.app .scrim { display: none; }
 body.app main { padding: 12px 12px 40px; max-width: none; }
-body.app table { display: block; overflow-x: auto; white-space: nowrap; }
 body.app .g2, body.app .g3, body.app .g4 { grid-template-columns: 1fr; }
 body.app .notice { padding: 10px 12px; }
+
+/* ================= Điện thoại & mở trong app TMS: bảng thành thẻ, bộ lọc gọn, chạm dễ ================= */
+@media (max-width: 700px) {
+  body { font-size: 15px; }
+  h1 { font-size: 19px; line-height: 1.3; }
+  h2 { font-size: 15.5px; }
+  .sub { font-size: 13px; margin-bottom: 14px; }
+  .head { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 12px; }
+  .head > form.actions, .card > form.actions:not(.inline), form.filters {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+  .head > form.actions .btn, .head > .actions .btn { justify-content: center; }
+  .head > form.actions > label:has(input[type=search]), .head > form.actions > label:has(input[name=q]) { grid-column: 1 / -1; }
+  .actions { gap: 6px; }
+  input, select, textarea { font-size: 16px; min-height: 42px; }
+  input[type=checkbox], input[type=radio] { min-height: 0; width: 20px; height: 20px; }
+  .btn { min-height: 42px; padding: 8px 14px; justify-content: center; }
+  .btn.sm { min-height: 34px; padding: 5px 10px; }
+  .form { grid-template-columns: 1fr; }
+  .card { padding: 12px; border-radius: 12px; margin-bottom: 12px; }
+  .grid { gap: 10px; }
+  .g4, .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .stat { padding: 10px 12px; }
+  .stat .k { font-size: 11px; }
+  .stat .v { font-size: 19px; overflow-wrap: anywhere; }
+  .flash, .warnbox { font-size: 13.5px; }
+  details.act[open] > form { min-width: 0; }
+
+  /* Bảng → thẻ (JS gắn nhãn cột vào từng ô: data-label) */
+  table.cards, table.cards tbody, table.cards tr, table.cards td, table.cards tfoot { display: block; width: 100%; }
+  table.cards thead { display: none; }
+  table.cards tr { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; background: #fff; }
+  table.cards tr:hover td { background: transparent; }
+  table.cards td { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border: 0;
+    padding: 5px 0; text-align: right; overflow-wrap: anywhere; }
+  table.cards td::before { content: attr(data-label); flex: 0 0 38%; text-align: left; color: var(--muted);
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; padding-top: 2px; }
+  table.cards td[data-label=""]::before { display: none; }
+  table.cards td[data-label=""] { justify-content: flex-end; }
+  table.cards td:first-child { font-weight: 600; }
+  table.cards td > .cv { flex: 1 1 auto; min-width: 0; text-align: right; }
+  table.cards td > .cv img { max-width: 100%; }
+  table.cards td > .cv .actions, table.cards td > .cv form.actions { justify-content: flex-end; }
+  table.cards td > .cv input:not([type=checkbox]):not([type=hidden]) { width: 100% !important; margin-bottom: 6px; }
+  .grid[style*="grid-template-columns"] { grid-template-columns: minmax(0, 1fr) !important; }
+  main img, main canvas, main svg:not(.ico) { max-width: 100%; height: auto; }
+  table.cards td.empty { justify-content: center; text-align: center; }
+  table.cards td.empty::before { display: none; }
+  table.cards td .actions, table.cards td form.actions { justify-content: flex-end; }
+  table.cards td > form, table.cards td > details { margin-left: auto; }
+  table.cards tfoot tr { background: var(--brand-soft); }
+  /* Bảng nhiều cột (bảng công theo ngày...) giữ dạng bảng, cuộn ngang */
+  .tscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -12px; padding: 0 12px; }
+  .tscroll table { white-space: nowrap; }
+  table.kv, table.kv tbody, table.kv tr, table.kv th, table.kv td { display: block; width: 100% !important; }
+  table.kv th { padding: 8px 0 0; border: 0; background: none; }
+  table.kv td { padding: 2px 0 8px; }
+}
+body.app main { padding: 10px 10px 40px; }
+body.app .head { margin-top: 2px; }

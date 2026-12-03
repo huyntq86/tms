@@ -103,7 +103,7 @@ class _SummaryCard extends StatelessWidget {
             Row(children: [
               Icon(Icons.local_shipping, color: theme.colorScheme.onPrimary, size: 18),
               const SizedBox(width: 6),
-              Text('Xe mặc định: ${plate ?? 'chưa phân bổ'}'),
+              Flexible(child: Text('Xe mặc định: ${plate ?? 'chưa phân bổ'}')),
             ]),
             const Divider(color: Colors.white24, height: 24),
             Row(children: [
@@ -125,7 +125,10 @@ class _SummaryCard extends StatelessWidget {
 
   Widget _metric(String k, String v) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(k, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        Text(v, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+        FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(v, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700))),
       ]);
 }
 

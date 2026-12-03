@@ -144,8 +144,7 @@ class _AttendanceEditorState extends State<AttendanceEditor> {
         ),
       const SizedBox(height: 8),
       Row(children: [
-        Text('Sản lượng', style: theme.textTheme.titleMedium),
-        const Spacer(),
+        Expanded(child: Text('Sản lượng', style: theme.textTheme.titleMedium)),
         if (a.editable)
           TextButton.icon(onPressed: _busy ? null : _addLine, icon: const Icon(Icons.add), label: const Text('Thêm dòng')),
       ]),

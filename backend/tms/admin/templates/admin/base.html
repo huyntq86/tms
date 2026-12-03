@@ -108,6 +108,43 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') { e.preventDefault(); q.focus(); }
   });
+  // Điện thoại / trong app: bảng thành thẻ (gắn nhãn cột cho từng ô); bảng quá nhiều cột thì cuộn ngang
+  function cardify() {
+    if (window.innerWidth > 700) return;
+    document.querySelectorAll('main table:not(.kv):not(.cards):not(.nocard)').forEach(function (t) {
+      var heads = Array.prototype.map.call(t.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+      if (!heads.length) {
+        var first = t.querySelector('tr');
+        if (first && first.querySelector('th') && !first.querySelector('td')) {
+          heads = Array.prototype.map.call(first.children, function (c) { return c.textContent.trim(); });
+          first.style.display = 'none';
+        }
+      }
+      if (!heads.length || heads.length > 12) {
+        if (!t.parentElement.classList.contains('tscroll')) {
+          var w = document.createElement('div'); w.className = 'tscroll'; t.parentNode.insertBefore(w, t); w.appendChild(t);
+        }
+        return;
+      }
+      t.classList.add('cards');
+      t.querySelectorAll('tbody tr, tfoot tr, tr').forEach(function (tr) {
+        var i = 0;
+        Array.prototype.forEach.call(tr.children, function (cell) {
+          if (cell.tagName === 'TD' && !cell.hasAttribute('data-label')) {
+            cell.setAttribute('data-label', heads[i] || '');
+            // gom nội dung ô vào một khối để chữ, xuống dòng, nhãn giữ nguyên bố cục bên phải
+            if (!cell.classList.contains('empty')) {
+              var box = document.createElement('div'); box.className = 'cv';
+              while (cell.firstChild) box.appendChild(cell.firstChild);
+              cell.appendChild(box);
+            }
+          }
+          i += parseInt(cell.getAttribute('colspan') || '1', 10);
+        });
+      });
+    });
+  }
+  cardify();
   // Đóng menu người dùng khi bấm ra ngoài
   document.addEventListener('click', function (e) {
     document.querySelectorAll('details.usermenu[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });

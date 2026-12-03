@@ -245,7 +245,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             const Icon(Icons.receipt_long),
             const SizedBox(width: 8),
             Expanded(child: Text('Chi phí chuyến', style: theme.textTheme.titleMedium)),
-            Text(formatVnd((e?['total'] ?? '0').toString()), style: const TextStyle(fontWeight: FontWeight.w700)),
+            Flexible(
+                child: Text(formatVnd((e?['total'] ?? '0').toString()),
+                    textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w700))),
           ]),
           if (groups.isNotEmpty) ...[
             const Divider(),
@@ -288,10 +290,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 child: Text('Chưa kê khoản nào. Lo-lo, kiểm hóa, cắt máng, lưu kho bãi... kê ngay khi trả tiền.')),
           if (e != null && (e['invoice_total'] != null)) ...[
             const Divider(),
-            Row(children: [
-              Expanded(child: Text('Có hóa đơn ${formatVnd('${e['invoice_total']}')}')),
-              Text('Ngoài HĐ ${formatVnd('${e['no_invoice_total']}')}'),
-            ]),
+            KeyValue('Có hóa đơn', formatVnd('${e['invoice_total']}')),
+            KeyValue('Ngoài hóa đơn', formatVnd('${e['no_invoice_total']}')),
           ],
           for (final q in ((e?['requests'] as List?) ?? const []).cast<Map<String, dynamic>>())
             ListTile(
@@ -361,10 +361,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           if (isNext)
             Padding(
               padding: const EdgeInsets.only(top: 8, left: 32),
-              child: Row(children: [
+              child: Wrap(spacing: 8, runSpacing: 8, children: [
                 if (st == 'PENDING')
                   OutlinedButton(onPressed: _busy ? null : () => _milestone(lg, 'ARRIVE'), child: const Text('Đã đến')),
-                const SizedBox(width: 8),
                 FilledButton(onPressed: _busy ? null : () => _milestone(lg, 'DONE'), child: const Text('Hoàn thành')),
               ]),
             ),
