@@ -347,8 +347,10 @@
         <label class="inv">MST nhà cung cấp<input id="eTax"></label>
         <label class="wide">Nội dung / ghi chú <span id="noteReq" class="muted"></span><input id="eNote"></label>
         <label class="wide">Ảnh / PDF hóa đơn, biên nhận<input type="file" id="ePhotos" accept="image/*,application/pdf" multiple></label>
-        <div><button class="btn" id="save">Gửi kế toán</button></div>
-      </div></div>`;
+        <div class="wide dp-actions" style="margin-top:0"><button class="btn ghost" id="saveMore">+ Gửi & thêm khoản khác</button>
+        <button class="btn" id="save">Gửi kế toán & xong</button></div>
+      </div></div>
+      <div id="eAdded"></div>`;
     const back = arg.back || (() => show('expenses'));
     $('#back').onclick = back;
     const sync = () => {
@@ -358,7 +360,8 @@
     };
     $('#eDoc').onchange = sync;
     sync();
-    $('#save').onclick = (ev) => run(ev.target, async () => {
+    const added = [];
+    const submit = async () => {
       const inv = val('#eDoc') === '1';
       const tripId = trip ? trip.id : (val('#eTrip') ? Number(val('#eTrip')) : null);
       if (!num('#eTotal')) throw new Error('Nhập tổng tiền');
@@ -370,8 +373,21 @@
       };
       if (inv) Object.assign(body, { invoice_no: val('#eInv') || null, invoice_date: val('#eInvDate') || null,
         supplier_name: val('#eSup') || null, supplier_tax_code: val('#eTax') || null });
-      await post('/expenses', body, { idem: uuid() });
-    }, 'Đã gửi chi phí cho kế toán', back);
+      const r = await post('/expenses', body, { idem: uuid() });
+      added.push(r);
+    };
+    $('#save').onclick = (ev) => run(ev.target, submit, 'Đã gửi chi phí cho kế toán', back);
+    // gửi xong khoản này, xóa ô nhập để kê tiếp khoản khác (giữ chuyến, cont, ngày, nguồn tiền)
+    $('#saveMore').onclick = (ev) => run(ev.target, submit, 'Đã gửi, nhập tiếp khoản khác', () => {
+      ['#eTotal', '#eInv', '#eInvDate', '#eSup', '#eTax', '#eNote'].forEach((k) => { $(k).value = ''; });
+      $('#eVat').value = '0';
+      $('#ePhotos').value = '';
+      $('#eCat').selectedIndex = 0;
+      $('#eAdded').innerHTML = `<div class="dp-sec">Đã gửi ${added.length} khoản trong lần này · ${vnd(added.reduce((a, e) => a + Number(e.total), 0))}</div>` +
+        added.map(expenseRow).join('');
+      $('#eCat').focus();
+      window.scrollTo(0, 0);
+    });
   };
 
   // ---------- đề nghị giải trừ ----------

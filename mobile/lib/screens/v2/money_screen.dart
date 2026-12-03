@@ -229,7 +229,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   int? _containerId;
   final List<String> _photos = [];
   bool _busy = false;
-  final _key = PendingStore.newKey();
+  String _key = PendingStore.newKey();
+  final List<String> _added = []; // các khoản đã gửi trong lần mở form này
 
   @override
   void initState() {
@@ -248,7 +249,23 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     });
   }
 
-  Future<void> _submit() async {
+  /// Xóa phần riêng của khoản vừa gửi, giữ chuyến / cont / nguồn tiền để kê tiếp khoản khác.
+  void _resetForNext() {
+    setState(() {
+      _cat = null;
+      _total.clear();
+      _vat.text = '0';
+      _inv.clear();
+      _tax.clear();
+      _supplier.clear();
+      _note.clear();
+      _invDate = null;
+      _photos.clear();
+      _key = PendingStore.newKey();
+    });
+  }
+
+  Future<void> _submit({bool more = false}) async {
     final total = int.tryParse(_total.text.replaceAll(RegExp(r'[^0-9]'), ''));
     if (_cat == null || total == null || total <= 0) {
       showError(context, Exception('Chọn loại chi phí và nhập số tiền'));
@@ -291,7 +308,13 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
               : _hasInvoice
                   ? 'Đã gửi chi phí chờ kế toán đối chiếu hóa đơn'
                   : 'Đã gửi chi phí ngoài hóa đơn chờ quản lý duyệt');
-      Navigator.pop(context);
+      if (more) {
+        final cat = _cats.where((c) => c['id'] == _cat).map((c) => _short('${c['name']}')).firstOrNull ?? 'Chi phí';
+        _added.add('$cat · ${formatVnd(total.toString())}${_hasInvoice ? '' : ' (ngoài HĐ)'}');
+        _resetForNext();
+      } else {
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -340,6 +363,20 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.tripCode == null ? 'Kê chi phí' : 'Chi phí ${widget.tripCode}')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (_added.isNotEmpty)
+          Card(
+            color: const Color(0xFFE6F4EA),
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Đã gửi ${_added.length} khoản:', style: const TextStyle(fontWeight: FontWeight.w700)),
+                for (final a in _added) Text('✓ $a'),
+                const SizedBox(height: 4),
+                const Text('Nhập tiếp khoản khác bên dưới, hoặc bấm "Gửi & xong".'),
+              ]),
+            ),
+          ),
         SegmentedButton<bool>(
           segments: const [
             ButtonSegment(value: true, icon: Icon(Icons.receipt), label: Text('Có hóa đơn')),
@@ -469,7 +506,23 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
           ),
         ]),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _busy ? null : _submit, child: const Text('Gửi chi phí')),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _busy ? null : () => _submit(more: true),
+              icon: const Icon(Icons.add),
+              label: const Text('Gửi & thêm khoản khác', textAlign: TextAlign.center),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton(
+                onPressed: _busy ? null : () => _submit(),
+                child: Text(_added.isEmpty ? 'Gửi chi phí' : 'Gửi & xong')),
+          ),
+        ]),
+        if (_added.isNotEmpty)
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Xong, không kê thêm')),
       ]),
     );
   }
