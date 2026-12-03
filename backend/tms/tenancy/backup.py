@@ -56,6 +56,30 @@ def _run(cmd: list[str], timeout: int = 3600) -> None:
         raise BackupError((r.stderr or r.stdout or "lỗi không rõ").strip()[-800:])
 
 
+def _server_major(t: Tenant | dict) -> int | None:
+    from sqlalchemy import create_engine, text
+
+    eng = create_engine(registry.tenant_db_url(t))
+    try:
+        with eng.connect() as c:
+            return int(c.scalar(text("SHOW server_version_num"))) // 10000
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        eng.dispose()
+
+
+def _bin(name: str, t: Tenant | dict) -> str:
+    """Công cụ PostgreSQL đúng phiên bản máy chủ CSDL nếu có (/usr/lib/postgresql/<bản>/bin), không thì bản mặc định."""
+    major = _server_major(t)
+    p = f"/usr/lib/postgresql/{major}/bin/{name}" if major else ""
+    return p if p and os.path.exists(p) else name
+
+
+# Lệnh do pg_dump bản mới sinh ra mà máy chủ bản cũ không hiểu: bỏ khi khôi phục
+_NEWER_SETTINGS = re.compile(r"^SET (transaction_timeout|idle_session_timeout)\b.*$", re.M)
+
+
 def _schema_rev(t: Tenant | dict) -> str | None:
     from sqlalchemy import create_engine, text
 
@@ -104,7 +128,7 @@ def create_backup(code: str, kind: str = "manual", actor: str = "system") -> dic
     final = os.path.join(tenant_dir(code), name)
     with tempfile.TemporaryDirectory(dir=tenant_dir(code)) as tmp:
         dump = os.path.join(tmp, "db.dump")
-        _run(["pg_dump", "--format=custom", "--no-owner", "--no-privileges", f"--file={dump}",
+        _run([_bin("pg_dump", t), "--format=custom", "--no-owner", "--no-privileges", f"--file={dump}",
               f"--dbname={_libpq_url(t)}"])
         meta = {"tax_code": t.tax_code, "name": t.name, "created_at": utcnow().isoformat(), "kind": kind,
                 "schema_rev": _schema_rev(t), "by": actor}
@@ -154,8 +178,15 @@ def restore_backup(code: str, name: str, actor: str) -> dict:
         if meta.get("tax_code") != t.tax_code:
             raise BackupError("Tệp sao lưu thuộc công ty khác")
         registry.drop_cached(code)  # đóng kết nối đang mở của app công ty
-        _run(["pg_restore", "--clean", "--if-exists", "--no-owner", "--no-privileges", "--single-transaction",
-              f"--dbname={_libpq_url(t)}", os.path.join(tmp, "db.dump")])
+        sql = os.path.join(tmp, "restore.sql")
+        _run([_bin("pg_restore", t), "--clean", "--if-exists", "--no-owner", "--no-privileges", f"--file={sql}",
+              os.path.join(tmp, "db.dump")])
+        with open(sql, encoding="utf-8") as f:
+            script = _NEWER_SETTINGS.sub("", f.read())
+        with open(sql, "w", encoding="utf-8") as f:
+            f.write(script)
+        _run([_bin("psql", t), "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", f"--dbname={_libpq_url(t)}",
+              f"--file={sql}"])
         up = registry.tenant_upload_dir(t)
         src_up = os.path.join(tmp, "uploads")
         if os.path.isdir(src_up):
