@@ -102,6 +102,20 @@ def check_csrf():
             abort(400, "CSRF token không hợp lệ, vui lòng tải lại trang")
 
 
+# Trang web tài xế được mở (khi bật "Cho phép tài xế dùng web"); mọi trang khác chuyển về cổng tài xế.
+DRIVER_WEB_ENDPOINTS = {"admin.driver_portal", "admin.driver_token", "admin.notifications", "admin.password",
+                        "admin.attachment"}
+
+
+def driver_web_enabled() -> bool:
+    from ..services import settings_service
+
+    try:
+        return bool(settings_service.get("driver.web_login"))
+    except Exception:  # noqa: BLE001 - CSDL chưa có khóa cài đặt
+        return True
+
+
 def page(*perms):
     """Yêu cầu đăng nhập + quyền; lỗi nghiệp vụ khi POST -> flash rồi quay lại."""
 
@@ -111,9 +125,12 @@ def page(*perms):
             if g.user is None:
                 return redirect(url_for("admin.login", next=request.script_root + request.full_path))
             if g.user.role == Role.DRIVER:
-                session.clear()
-                flash("Tài xế vui lòng dùng ứng dụng di động", "error")
-                return redirect(url_for("admin.login"))
+                if not driver_web_enabled():
+                    session.clear()
+                    flash("Tài xế vui lòng dùng ứng dụng di động", "error")
+                    return redirect(url_for("admin.login"))
+                if request.endpoint not in DRIVER_WEB_ENDPOINTS:  # tài xế chỉ vào cổng tài xế
+                    return redirect(url_for("admin.driver_portal"))
             if perms and not any(has_perm(g.user, p) for p in perms):
                 abort(403)
             check_csrf()
@@ -149,6 +166,9 @@ def menu_sections(user) -> list[dict]:
         path = url_for(ep)
         return module_for_path(path[len(root):] if root and path.startswith(root) else path) not in off
 
+    if user.role == Role.DRIVER:
+        return [{"title": "Tài xế", "icon": "truck",
+                 "items": [("Cổng tài xế", "admin.driver_portal"), ("Thông báo", "admin.notifications")]}]
     out = []
     for title, icon, items in MENU_GROUPS:
         rows = [(label, ep) for label, ep, perms in items

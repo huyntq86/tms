@@ -46,6 +46,7 @@ from . import bp
 from .support import (
     a_int,
     check_csrf,
+    driver_web_enabled,
     f_date,
     f_decimal,
     f_int,
@@ -68,7 +69,7 @@ def login():
         check_csrf()
         try:
             user = auth_service.authenticate(f_str("username") or "", request.form.get("password") or "")
-            if user.role == Role.DRIVER:
+            if user.role == Role.DRIVER and not driver_web_enabled():
                 raise AppError("Tài xế vui lòng đăng nhập bằng ứng dụng di động", status=403)
             sess = AuthSession(sid=new_sid(), user_id=user.id, user_agent="web")
             db.session.add(sess)
@@ -80,6 +81,8 @@ def login():
             nxt = request.args.get("next") or ""
             if not nxt.startswith(request.script_root + "/admin/") and nxt != request.script_root + "/admin":
                 nxt = url_for("admin.dashboard")
+            if user.role == Role.DRIVER:
+                nxt = url_for("admin.driver_portal")
             if user.must_change_password:
                 flash("Vui lòng đổi mật khẩu trước khi tiếp tục", "info")
                 return redirect(url_for("admin.password"))

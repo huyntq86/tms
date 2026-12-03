@@ -45,14 +45,6 @@ def test_pages_render_by_role(app, seeded, api, on_day, username):
     assert client.get(f"/admin/periods/{att['period_id']}").status_code == 200
 
 
-def test_driver_cannot_use_web(app, seeded):
-    client = app.test_client()
-    r = client.get("/admin/login")
-    token = re.search(rb'name="_csrf" value="([^"]+)"', r.data).group(1).decode()
-    r = client.post("/admin/login", data={"_csrf": token, "username": "taixe1", "password": "Demo@123"})
-    assert r.status_code == 200 and "ứng dụng di động".encode() in r.data
-
-
 def test_csrf_required(app, seeded):
     client = app.test_client()
     _web_login(client, "ketoan")

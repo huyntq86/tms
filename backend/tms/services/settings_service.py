@@ -58,6 +58,8 @@ SPEC: dict[str, tuple] = {
     "shift.odo_jump_km": (1500, "int", "Ca làm việc",
                           "Km đầu ca chênh với km cuối ca trước của xe quá X km thì cần xem", None),
     "shift.forgot_checkout_hours": (14, "int", "Ca làm việc", "Nhắc quên check-out sau X giờ", None),
+    "driver.web_login": (True, "bool", "Ca làm việc",
+                         "Cho phép tài xế đăng nhập web (cổng tài xế: ca, chuyến, chi phí, giải trừ)", None),
     "shift.ping_minutes": (3, "int", "Ca làm việc", "App gửi vị trí mỗi X phút khi đang chạy chuyến", None),
     "shift.location_retention_days": (90, "int", "Ca làm việc", "Số ngày giữ dữ liệu vị trí", None),
     # ---- Lương (Q25, Q26) ----
