@@ -61,6 +61,69 @@ class P:
     TASK_MANAGE = "task.manage"           # giao / quản lý công việc của người khác
 
 
+# Quyền "định danh" của tài xế (dùng để nhận biết người thao tác là tài xế): không cấp cho vai trò khác
+IDENTITY_PERMS = {P.ATT_OWN, P.PAYROLL_OWN}
+ALL_PERMS = {v for k, v in vars(P).items() if k.isupper() and isinstance(v, str)}
+
+# Nhóm và tên tiếng Việt của từng quyền (màn hình Phân quyền)
+PERM_GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
+    ("Điều độ & vận hành", [
+        (P.DISPATCH, "Tạo / giao lệnh điều độ, đơn hàng, container"),
+        (P.TRIP_APPROVE, "Duyệt chuyến hoàn thành, đặt tiền chuyến tay, giao khi tài xế chưa check-in"),
+        (P.TRACK_VIEW, "Xem bản đồ, theo dõi tài xế"),
+        (P.SHIFT_REVIEW, "Duyệt ca tài xế (check-in bất thường)"),
+        (P.DUTY, "Ca trực điều độ, giao ca"),
+        (P.OPS_CATALOG, "Danh mục vận hành: khách hàng, đối tác, hãng tàu, địa điểm"),
+        (P.FLEET_MANAGE, "Đội xe: romooc, giấy tờ xe, bảo trì"),
+        (P.MASTER_MANAGE, "Hồ sơ tài xế, xe, phân bổ xe"),
+    ]),
+    ("Chấm công & lương tài xế", [
+        (P.ATT_VIEW, "Xem chấm công"),
+        (P.ATT_REVIEW, "Duyệt / trả lại chấm công"),
+        (P.ATT_REVOKE, "Thu hồi chấm công đã duyệt"),
+        (P.LEAVE_APPROVE, "Duyệt nghỉ phép"),
+        (P.PERIOD_VIEW, "Xem kỳ lương"),
+        (P.PERIOD_MANAGE, "Tạo kỳ, tổng hợp, tính lương"),
+        (P.PERIOD_APPROVE, "Duyệt kỳ lương"),
+        (P.PERIOD_CLOSE, "Chốt kỳ lương"),
+        (P.PAYROLL_VIEW, "Xem bảng lương tài xế"),
+        (P.ADJ_CREATE, "Lập điều chỉnh lương"),
+        (P.ADJ_APPROVE, "Duyệt điều chỉnh lương"),
+        (P.PAYITEM_CREATE, "Lập thưởng / phạt"),
+        (P.PAYITEM_APPROVE, "Duyệt thưởng / phạt"),
+        (P.PAYRULES, "Giá chuyến, phụ phí, hồ sơ lương, phụ cấp, cấu hình lương"),
+    ]),
+    ("Tiền, chi phí & giải trừ", [
+        (P.ADV_APPROVE, "Duyệt tạm ứng"),
+        (P.CASH, "Chi tạm ứng, thu hoàn ứng (thủ quỹ)"),
+        (P.EXPENSE_VIEW, "Xem chi phí chuyến"),
+        (P.EXPENSE_REVIEW, "Kiểm tra chi phí (hợp lệ / loại)"),
+        (P.EXPENSE_MGR, "Quản lý duyệt chi phí ngoài hóa đơn"),
+        (P.SETTLEMENT, "Giải trừ chi phí, công nợ tạm ứng"),
+    ]),
+    ("Báo cáo", [
+        (P.REPORT_VIEW, "Xem báo cáo"),
+        (P.REPORT_EXPORT, "Xuất báo cáo, file chuyển khoản"),
+        (P.PROFIT_VIEW, "Xem doanh thu / lãi lỗ, dashboard chi phí"),
+    ]),
+    ("Nhân sự & công việc", [
+        (P.HR_VIEW, "Xem hồ sơ nhân sự, hợp đồng"),
+        (P.HR_MANAGE, "Sửa hồ sơ, hợp đồng, bảng công nhân viên"),
+        (P.HR_PAYROLL, "Lương nhân viên, bảo hiểm, thuế TNCN"),
+        (P.TASK_MANAGE, "Giao / quản lý công việc của người khác"),
+    ]),
+    ("Danh mục & hệ thống", [
+        (P.CATALOG_VIEW, "Xem danh mục, bảng giá"),
+        (P.CATALOG_MANAGE, "Sửa loại container, khu vực"),
+        (P.PRICING_MANAGE, "Sửa đơn giá theo loại container"),
+        (P.IMPORT, "Nhập Excel"),
+        (P.SETTINGS, "Cấu hình, giao diện, thông báo hệ thống"),
+        (P.USER_MANAGE, "Quản lý tài khoản và phân quyền"),
+        (P.AUDIT_VIEW, "Xem nhật ký hệ thống"),
+    ]),
+]
+PERM_LABELS = {k: v for _, rows in PERM_GROUPS for k, v in rows}
+
 ROLE_PERMS: dict[str, set[str]] = {
     Role.DRIVER: {P.ATT_OWN, P.PAYROLL_OWN, P.CATALOG_VIEW},
     Role.HR: {
@@ -92,23 +155,65 @@ ROLE_PERMS: dict[str, set[str]] = {
         P.ADJ_APPROVE, P.REPORT_VIEW, P.REPORT_EXPORT, P.ADV_APPROVE, P.PAYITEM_APPROVE, P.EXPENSE_VIEW,
         P.HR_VIEW, P.EXPENSE_MGR, P.PROFIT_VIEW,
     },
-    # Admin: tài khoản, quyền, danh mục; không mặc nhiên sửa lương đã chốt
-    Role.ADMIN: {
-        P.USER_MANAGE, P.MASTER_MANAGE, P.CATALOG_VIEW, P.CATALOG_MANAGE, P.AUDIT_VIEW, P.ATT_VIEW,
-        P.PERIOD_VIEW, P.REPORT_VIEW, P.IMPORT, P.OPS_CATALOG, P.FLEET_MANAGE, P.SETTINGS, P.TRACK_VIEW,
-        P.HR_VIEW, P.HR_MANAGE, P.TASK_MANAGE,
-        # xem toàn bộ vận hành: điều độ, chi phí tài xế, lãi lỗ (không duyệt tiền: tách quyền với kế toán / quản lý)
-        P.DISPATCH, P.EXPENSE_VIEW, P.PROFIT_VIEW,
-    },
 }
+
+# Quản trị là quyền cao nhất: mọi quyền trừ quyền định danh tài xế; không chỉnh được (tránh tự khóa mình)
+ROLE_PERMS[Role.ADMIN] = ALL_PERMS - IDENTITY_PERMS
+FIXED_ROLES = {Role.ADMIN, Role.DRIVER}
 
 # Vai trò được thấy toàn bộ tài xế; Quản lý / điều độ / trưởng ca bị giới hạn theo đội; Tài xế chỉ thấy mình.
 ALL_SCOPE_ROLES = {Role.ACCOUNTANT, Role.CLOSER, Role.ADMIN, Role.CASHIER, Role.HR}
 TEAM_SCOPE_ROLES = {Role.MANAGER, Role.DISPATCHER, Role.SHIFT_LEAD}
 
 
+def _overrides() -> dict[str, dict[str, bool]]:
+    """Phân quyền tùy chỉnh của công ty (bảng role_permissions), đọc một lần cho mỗi request."""
+    from flask import has_app_context
+
+    if has_app_context():
+        cached = g.get("_role_overrides")
+        if cached is not None:
+            return cached
+    out: dict[str, dict[str, bool]] = {}
+    try:
+        from ..models import RolePermission
+
+        # đọc trong giao dịch hiện tại (thấy cả thay đổi vừa lưu); savepoint để lỗi không làm hỏng giao dịch
+        with db.session.begin_nested():
+            rows = db.session.execute(select(RolePermission.role, RolePermission.perm, RolePermission.allowed)).all()
+        for role, perm, allowed in rows:
+            out.setdefault(role, {})[perm] = allowed
+    except Exception:  # noqa: BLE001 - CSDL chưa có bảng (trước migration 0007): dùng mặc định
+        out = {}
+    if has_app_context():
+        g._role_overrides = out
+    return out
+
+
+def reset_perm_cache() -> None:
+    from flask import has_app_context
+
+    if has_app_context():
+        g.pop("_role_overrides", None)
+
+
+def role_perms(role: str) -> set[str]:
+    """Quyền hiệu lực của vai trò = mặc định ± tùy chỉnh của công ty (Quản trị, Tài xế cố định)."""
+    base = set(ROLE_PERMS.get(role, set()))
+    if role in FIXED_ROLES:
+        return base
+    for perm, allowed in _overrides().get(role, {}).items():
+        if perm in IDENTITY_PERMS or perm not in ALL_PERMS:
+            continue
+        if allowed:
+            base.add(perm)
+        else:
+            base.discard(perm)
+    return base
+
+
 def has_perm(user: User | None, perm: str) -> bool:
-    return bool(user) and perm in ROLE_PERMS.get(user.role, set())
+    return bool(user) and perm in role_perms(user.role)
 
 
 def require_perm(user: User, *perms: str) -> None:

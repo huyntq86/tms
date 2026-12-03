@@ -100,8 +100,8 @@ def _approver_level(amount: Decimal) -> str:
     return "TOP"
 
 
-LEVEL_ROLES = {"LEAD": (Role.SHIFT_LEAD, Role.MANAGER, Role.CLOSER), "MANAGER": (Role.MANAGER, Role.CLOSER),
-               "TOP": (Role.CLOSER,)}
+LEVEL_ROLES = {"LEAD": (Role.SHIFT_LEAD, Role.MANAGER, Role.CLOSER, Role.ADMIN),
+               "MANAGER": (Role.MANAGER, Role.CLOSER, Role.ADMIN), "TOP": (Role.CLOSER, Role.ADMIN)}
 
 
 def request_advance(user: User, amount: Decimal, purpose: str, reason: str | None = None, trip_id: int | None = None,

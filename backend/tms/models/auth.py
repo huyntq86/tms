@@ -73,6 +73,19 @@ class ManagerScope(Model):
     team = relationship("Team")
 
 
+class RolePermission(Model):
+    """Phân quyền tùy chỉnh của công ty: thêm (allowed=True) / bỏ (False) một quyền so với mặc định của vai trò."""
+
+    __tablename__ = "role_permissions"
+    __table_args__ = (UniqueConstraint("role", "perm"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
+    perm: Mapped[str] = mapped_column(String(40))
+    allowed: Mapped[bool] = mapped_column(default=True)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class AuthSession(Model):
     """Một phiên đăng nhập (họ refresh token). Access token mang sid để có thể thu hồi."""
 

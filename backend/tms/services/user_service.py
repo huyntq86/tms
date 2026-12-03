@@ -147,3 +147,45 @@ def _check_user_quota():
         n = db.session.scalar(select(func.count()).select_from(User).where(User.status == UserStatus.ACTIVE))
         if n >= limit:
             raise Unprocessable(f"Đã đạt giới hạn {limit} tài khoản của gói dịch vụ. Liên hệ nhà cung cấp để nâng gói.")
+
+
+# ------------------------------------------------------------------ phân quyền theo vai trò
+
+def save_role_perms(actor: User, granted: dict[str, set[str]]) -> int:
+    """Lưu ma trận quyền: chỉ ghi phần khác mặc định. Quản trị / tài xế cố định; quyền định danh tài xế bỏ qua."""
+    from sqlalchemy import delete
+
+    from ..common.rbac import (
+        ALL_PERMS,
+        FIXED_ROLES,
+        IDENTITY_PERMS,
+        ROLE_PERMS,
+        P,
+        require_perm,
+        reset_perm_cache,
+    )
+    from ..models import RolePermission
+
+    require_perm(actor, P.USER_MANAGE)
+    before = {(r.role, r.perm): r.allowed for r in db.session.scalars(select(RolePermission))}
+    db.session.execute(delete(RolePermission))
+    n = 0
+    for role in Role.ALL:
+        if role in FIXED_ROLES:
+            continue
+        default = ROLE_PERMS.get(role, set())
+        want = {p for p in granted.get(role, set()) if p in ALL_PERMS and p not in IDENTITY_PERMS}
+        want |= default & IDENTITY_PERMS
+        for perm in sorted((want - default) | (default - want)):
+            if perm in IDENTITY_PERMS:
+                continue
+            db.session.add(RolePermission(role=role, perm=perm, allowed=perm in want, updated_by=actor.id))
+            n += 1
+    db.session.flush()
+    after = {(r.role, r.perm): r.allowed for r in db.session.scalars(select(RolePermission))}
+    audit("rbac.update", "role_permissions", 0,
+          before={f"{k[0]}:{k[1]}": v for k, v in before.items()},
+          after={f"{k[0]}:{k[1]}": v for k, v in after.items()})
+    db.session.commit()
+    reset_perm_cache()
+    return n

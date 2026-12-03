@@ -1,0 +1,33 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf with context %}
+{% block title %}Phân quyền vai trò{% endblock %}
+{% block head %}<style>
+.pm-wrap { overflow-x: auto; }
+.pm { min-width: 980px; }
+.pm th.role { text-align: center; font-size: 12px; white-space: normal; min-width: 78px; }
+.pm td.c { text-align: center; }
+.pm td.c input { width: 18px; height: 18px; accent-color: var(--brand); }
+.pm tr.grp td { background: #f3f5f2; font-weight: 700; }
+.pm td.c.chg { background: #fff4e0; }
+.pm td.lbl small { color: var(--muted); font-family: ui-monospace, monospace; font-size: 11px; }
+.pm thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+</style>{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Phân quyền vai trò</h1>
+<p class="sub">Đánh dấu chức năng mỗi vai trò được dùng. <strong>Quản trị</strong> là quyền cao nhất, luôn có mọi quyền (không chỉnh được để tránh tự khóa). <strong>Tài xế</strong> chỉ dùng app / cổng tài xế. Ô nền vàng là khác mặc định. Quyền theo đội: Quản lý, Điều độ, Trưởng ca chỉ thấy tài xế thuộc đội được giao ở trang Tài khoản.</p></div>
+<div class="actions"><a class="btn ghost" href="{{ url_for('admin.users') }}">Tài khoản</a></div></div>
+<form method="post">{{ csrf() }}
+<div class="card pm-wrap"><table class="pm">
+<thead><tr><th>Chức năng</th>{% for r in roles %}<th class="role">{{ Role.LABELS[r] }}<div class="muted">{{ counts.get(r, 0) }} TK</div></th>{% endfor %}</tr></thead>
+{% for gname, rows in groups %}<tr class="grp"><td colspan="{{ roles | length + 1 }}">{{ gname }}</td></tr>
+{% for perm, label in rows %}<tr><td class="lbl">{{ label }}<br><small>{{ perm }}</small></td>
+{% for r in roles %}{% set on = perm in eff[r] %}{% set dflt = perm in defaults.get(r, ()) %}
+<td class="c {{ 'chg' if on != dflt }}" title="{{ Role.LABELS[r] }} · {{ label }}{{ ' (mặc định: ' ~ ('có' if dflt else 'không') ~ ')' }}">
+{% if r in fixed %}<input type="checkbox" {{ 'checked' if on }} disabled>
+{% else %}<input type="checkbox" name="p" value="{{ r }}|{{ perm }}" {{ 'checked' if on }}>{% endif %}</td>
+{% endfor %}</tr>{% endfor %}{% endfor %}
+</table></div>
+<div class="actions"><button class="btn">Lưu phân quyền</button></div>
+</form>
+<form method="post" style="margin-top:12px" onsubmit="return confirm('Khôi phục toàn bộ phân quyền mặc định?')">{{ csrf() }}<input type="hidden" name="action" value="reset"><button class="btn ghost danger">Khôi phục mặc định</button></form>
+{% endblock %}

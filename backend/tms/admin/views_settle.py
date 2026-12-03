@@ -107,3 +107,38 @@ def _short_money(v) -> str:
     if v >= 1e3:
         return f"{v / 1e3:.0f} k"
     return f"{v:.0f}"
+
+
+# ================================================================== phân quyền theo vai trò
+
+@bp.route("/permissions", methods=["GET", "POST"])
+@page(P.USER_MANAGE)
+def permissions():
+    from sqlalchemy import func, select
+
+    from ..common.rbac import FIXED_ROLES, IDENTITY_PERMS, PERM_GROUPS, ROLE_PERMS, role_perms
+    from ..extensions import db
+    from ..models import Role, User
+    from ..services import user_service
+
+    roles = [r for r in (Role.ADMIN, Role.MANAGER, Role.CLOSER, Role.ACCOUNTANT, Role.CASHIER, Role.SHIFT_LEAD,
+                         Role.DISPATCHER, Role.HR, Role.DRIVER)]
+    if request.method == "POST":
+        if request.form.get("action") == "reset":
+            user_service.save_role_perms(g.user, {r: set(ROLE_PERMS.get(r, set())) for r in roles})
+            flash("Đã khôi phục phân quyền mặc định", "success")
+        else:
+            granted = {r: set() for r in roles}
+            for key in request.form.getlist("p"):
+                role, _, perm = key.partition("|")
+                if role in granted:
+                    granted[role].add(perm)
+            n = user_service.save_role_perms(g.user, granted)
+            flash(f"Đã lưu phân quyền ({n} thay đổi so với mặc định). Người dùng thấy quyền mới ở lần tải trang kế tiếp.",
+                  "success")
+        return redirect(url_for("admin.permissions"))
+    counts = dict(db.session.execute(select(User.role, func.count()).where(User.status == "ACTIVE")
+                                     .group_by(User.role)).all())
+    eff = {r: role_perms(r) for r in roles}
+    return render_template("admin/permissions.html", roles=roles, groups=PERM_GROUPS, eff=eff, defaults=ROLE_PERMS,
+                           fixed=FIXED_ROLES, identity=IDENTITY_PERMS, counts=counts, Role=Role)

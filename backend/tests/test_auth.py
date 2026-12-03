@@ -69,7 +69,8 @@ def test_rbac_driver_cannot_manage(api):
         "work_type_id": 1, "area_id": 1, "price": 1, "valid_from": "2030-01-01"}).status_code == 403
     assert api.post("quanly", "/api/v1/pricing-rules", json={
         "work_type_id": 1, "area_id": 1, "price": 1, "valid_from": "2030-01-01"}).status_code == 403
-    assert api.get("admin", "/api/v1/payroll-periods/1/export").status_code == 403
+    # Quản trị là quyền cao nhất: không bị chặn vì thiếu quyền (kỳ không tồn tại thì 404)
+    assert api.get("admin", "/api/v1/payroll-periods/1/export").status_code in (200, 404)
 
 
 def test_audit_log_has_no_secrets(api):

@@ -58,9 +58,9 @@ def _role_label(role: str) -> str:
 
 
 def ROLE_PERMS_OF(role: str) -> set:  # noqa: N802
-    from .rbac import ROLE_PERMS
+    from .rbac import role_perms
 
-    return ROLE_PERMS.get(role, set())
+    return role_perms(role)
 
 
 def _tenant() -> dict | None:

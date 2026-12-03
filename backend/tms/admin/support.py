@@ -70,6 +70,7 @@ MENU_GROUPS = [
         ("Giao diện & thông báo", "admin.branding", (P.SETTINGS,)),
         ("Cấu hình", "admin.settings", (P.SETTINGS, P.PAYRULES)),
         ("Tài khoản", "admin.users", (P.USER_MANAGE,)),
+        ("Phân quyền vai trò", "admin.permissions", (P.USER_MANAGE,)),
         ("Nhật ký", "admin.audit", (P.AUDIT_VIEW,)),
     ]),
 ]

@@ -114,8 +114,11 @@ def test_admin_sees_operations(api):
     keys = {i["key"] for i in api.get("admin", "/api/v1/me/menu").get_json()["items"]}
     assert {"dispatch_new", "orders", "trips", "expenses", "settlement_requests", "profit"} <= keys
     assert api.get("admin", "/api/v1/reports/profit").status_code == 200
-    # admin không duyệt tiền
-    assert "expense.review" not in api.get("admin", "/api/v1/auth/me").get_json()["permissions"]
+    # Quản trị là quyền cao nhất: có mọi quyền trừ quyền định danh tài xế
+    from tms.common.rbac import ALL_PERMS, IDENTITY_PERMS
+
+    perms = set(api.get("admin", "/api/v1/auth/me").get_json()["permissions"])
+    assert perms == ALL_PERMS - IDENTITY_PERMS
 
 
 def test_dispatch_options_for_native_form(api):

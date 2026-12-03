@@ -261,7 +261,7 @@ def create_pay_item(user: User, employee_id: int, period_id: int, kind: str, amo
 
 
 def decide_pay_item(user: User, item_id: int, approve: bool) -> HrPayItem:
-    if not (has_perm(user, P.PAYITEM_APPROVE) or user.role == Role.ACCOUNTANT):
+    if not (has_perm(user, P.PAYITEM_APPROVE) or user.role in (Role.ACCOUNTANT, Role.ADMIN)):
         raise Forbidden("Bạn không có quyền duyệt")
     it = db.session.get(HrPayItem, item_id)
     if not it:
