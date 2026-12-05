@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% block title %}Dashboard chi phí{% endblock %}
+{% block title %}Tổng hợp chi phí{% endblock %}
 {% macro tile(k, v, sub=None, cls='') %}<div class="card stat"><div class="k">{{ k }}</div><div class="v {{ cls }}">{{ v }}</div>{% if sub %}<div class="muted">{{ sub }}</div>{% endif %}</div>{% endmacro %}
 {% macro hbars(rows, unit='đ', empty='Chưa có dữ liệu') %}
 {% set mx = (rows | map(attribute=1) | max) if rows else 0 %}
@@ -33,7 +33,7 @@
 {% block content %}
 {% set t = d.tot %}
 <div class="dash">
-<div class="head"><div><h1>Dashboard chi phí & giải trừ</h1>
+<div class="head"><div><h1>Tổng hợp chi phí & giải trừ</h1>
 <p class="sub">Chi phí tài xế kê theo ngày chi {{ d_from | dmy }} – {{ d_to | dmy }}: tiến độ kiểm tra, giải trừ, công nợ tạm ứng và hiệu quả chuyến.</p></div>
 <form method="get" class="actions">
 <a class="btn sm ghost" href="?range=7">7 ngày</a><a class="btn sm ghost" href="?range=30">30 ngày</a><a class="btn sm ghost" href="?range=month">Tháng này</a><a class="btn sm ghost" href="?range=last_month">Tháng trước</a>

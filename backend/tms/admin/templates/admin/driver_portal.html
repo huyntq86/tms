@@ -145,6 +145,7 @@
     view.innerHTML = '<div class="card muted">Đang tải…</div>';
     try {
       await views[name](arg);
+      if (window.tmsMoney) window.tmsMoney.prepare(view);
     } catch (e) {
       view.innerHTML = `<div class="flash error">${esc(e.message || e)}</div><button class="btn ghost" id="dpRetry">Thử lại</button>`;
       $('#dpRetry').onclick = () => show(name, arg);
@@ -175,11 +176,11 @@
         <div class="muted">Xe ${esc(sh.plate || '—')}${sh.trailer ? ' · Romooc ' + esc(sh.trailer) : ''} · Vào ca ${hm(sh.checkin_at)}${sh.odo_start != null ? ' · Km đầu ' + sh.odo_start : ''}</div></div>
         ${badge(sh.status, sh.status_label)}</div>
         <div class="form dp-form" style="margin-top:12px"><label>Km cuối ca<input id="odoEnd" inputmode="numeric"></label>
-        <label>Ghi chú<input id="outNote"></label><div><button class="btn warn" id="btnOut">Check-out kết thúc ca</button></div></div></div>`;
+        <label>Ghi chú<input id="outNote"></label><div><button class="btn warn" id="btnOut">Kết thúc ca</button></div></div></div>`;
     } else {
       const o = await get('/me/shift/options');
-      html += (tripMode ? `<details class="card" style="margin-top:14px"><summary><strong>Check-in ca (không bắt buộc)</strong> <span class="muted">· công ty giao việc theo chuyến, nhận lệnh và báo mốc ngay trên từng chuyến</span></summary>` : '<div class="card">') +
-        `<h2 style="margin-top:${tripMode ? '12px' : '0'}">Check-in nhận xe đầu ca</h2>
+      html += (tripMode ? `<details class="card" style="margin-top:14px"><summary><strong>Vào ca (không bắt buộc)</strong> <span class="muted">· công ty giao việc theo chuyến, nhận lệnh và báo mốc ngay trên từng chuyến</span></summary>` : '<div class="card">') +
+        `<h2 style="margin-top:${tripMode ? '12px' : '0'}">Vào ca – nhận xe đầu ca</h2>
         <div class="form dp-form">
           <label>Xe<select id="ciVeh">${o.vehicles.map((v) => `<option value="${v.id}" ${v.id === o.default_vehicle_id ? 'selected' : ''}>${esc(v.plate)}</option>`).join('')}</select></label>
           <label>Romooc<select id="ciTrl"><option value="">—</option>${o.trailers.map((t) => `<option value="${t.id}">${esc(t.plate)}</option>`).join('')}</select></label>
@@ -187,7 +188,7 @@
           <label>Ghi chú<input id="ciNote"></label>
           <label>Ảnh xe / đồng hồ km<input type="file" id="ciPhotos" accept="image/*" multiple></label>
           ${o.consent_given ? '' : '<label class="chk wide"><input type="checkbox" id="ciConsent"> Tôi đồng ý chia sẻ vị trí trong giờ làm việc</label>'}
-          <div><button class="btn" id="btnIn">Check-in</button></div>
+          <div><button class="btn" id="btnIn">Vào ca</button></div>
         </div>
         <p class="muted" style="margin-bottom:0">Trình duyệt chỉ gửi được vị trí khi trang chạy HTTPS; truy cập bằng địa chỉ IP thì ca sẽ ghi nhận không có vị trí (trưởng ca duyệt).</p>` + (tripMode ? '</details>' : '</div>');
     }
@@ -198,7 +199,7 @@
       $('#btnOut').onclick = (ev) => run(ev.target, async () => {
         const odo = num('#odoEnd');
         await post('/me/shift/check-out', { ...(await where()), odo, note: val('#outNote') || null }, { idem: uuid() });
-      }, 'Đã check-out', () => show('home'));
+      }, 'Đã kết thúc ca', () => show('home'));
     } else {
       $('#btnIn').onclick = (ev) => run(ev.target, async () => {
         const c = $('#ciConsent');
@@ -207,7 +208,7 @@
           note: val('#ciNote') || null, consent: c ? c.checked : true, photo_ids: await upload($('#ciPhotos')), ...(await where()),
         };
         await post('/me/shift/check-in', body, { idem: uuid() });
-      }, 'Đã check-in', () => show('home'));
+      }, 'Đã vào ca', () => show('home'));
     }
   };
 
@@ -339,7 +340,7 @@
         <label>Ngày chi<input type="date" id="eDate" value="${today()}"></label>
         <label>Chứng từ<select id="eDoc"><option value="1">Có hóa đơn</option><option value="0">Ngoài hóa đơn (quản lý duyệt)</option></select></label>
         <label>Nguồn tiền<select id="eSrc"><option value="ADVANCE">Tiền tạm ứng</option><option value="DRIVER_OWN">Tài xế tự ứng</option></select></label>
-        <label>Tổng tiền (gồm VAT)<input id="eTotal" inputmode="numeric"></label>
+        <label>Tổng tiền (gồm VAT)<input id="eTotal" data-money></label>
         <label>VAT %<input id="eVat" value="0" inputmode="decimal"></label>
         <label class="inv">Số hóa đơn<input id="eInv"></label>
         <label class="inv">Ngày hóa đơn<input type="date" id="eInvDate"></label>
@@ -416,14 +417,14 @@
       ${open.map((e) => `<label class="chk" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-eid="${e.id}" data-amt="${e.total}" checked>
         <span>${esc(e.category)} · ${e.has_invoice ? 'Có HĐ ' + esc(e.invoice_no || '') : 'Ngoài HĐ'} · <strong>${vnd(e.total)}</strong></span></label>`).join('')}
       <div class="form dp-form" style="margin-top:10px">
-        <label>Số tiền đề nghị<input id="rAmt" inputmode="numeric" value="${sum}"></label>
+        <label>Số tiền đề nghị<input id="rAmt" data-money value="${sum}"></label>
         <label>Số cont<input id="rCont" value="${esc(trip.containers.map((c) => c.no).filter(Boolean).join(', '))}"></label>
         <label class="wide">Ghi chú<input id="rNote"></label>
         <label class="wide">Ảnh phiếu giải trừ đã ký, chứng từ kèm theo<input type="file" id="rPhotos" accept="image/*,application/pdf" multiple></label>
         <div><button class="btn" id="send">Gửi kế toán</button></div></div></div>`;
     $('#back').onclick = () => show('trip', trip.id);
     view.querySelectorAll('[data-eid]').forEach((c) => { c.onchange = () => {
-      $('#rAmt').value = [...view.querySelectorAll('[data-eid]:checked')].reduce((a, x) => a + Number(x.dataset.amt), 0);
+      $('#rAmt').value = window.tmsMoney.format([...view.querySelectorAll('[data-eid]:checked')].reduce((a, x) => a + Number(x.dataset.amt), 0));
     }; });
     $('#send').onclick = (ev) => run(ev.target, async () => {
       const ids = [...view.querySelectorAll('[data-eid]:checked')].map((x) => Number(x.dataset.eid));
@@ -455,7 +456,7 @@
     const r = await get('/advances?limit=100');
     view.innerHTML = `<div class="card"><h2 style="margin-top:0">Xin tạm ứng</h2><div class="form dp-form">
       <label>Mục đích<select id="aPur"><option value="TRIP_COST">Chi phí chuyến (nâng hạ, cầu đường…)</option><option value="SALARY">Ứng lương</option></select></label>
-      <label>Số tiền (đ)<input id="aAmt" inputmode="numeric"></label><label class="wide">Lý do<input id="aReason"></label>
+      <label>Số tiền (đ)<input id="aAmt" data-money></label><label class="wide">Lý do<input id="aReason"></label>
       <div><button class="btn" id="aSend">Gửi đề nghị</button></div></div></div>` +
       (r.items.map((a) => `<div class="card"><div class="dp-row"><div><strong>${esc(a.code)}</strong> · ${a.purpose === 'SALARY' ? 'Ứng lương' : 'Chi phí chuyến'}
         <div class="muted">${hm(a.created_at)}${a.reason ? ' · ' + esc(a.reason) : ''}${a.decision_note ? ' · ' + esc(a.decision_note) : ''}</div>

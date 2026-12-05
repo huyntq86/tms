@@ -12,12 +12,12 @@
 {% if open_exps %}<div class="form" style="margin-top:10px"><label>Chênh lệch còn lại<select name="resolution"><option value="CARRY">Treo sang lần sau</option><option value="CASH">Thu / chi tiền mặt</option><option value="PAYROLL">Trừ / cộng vào lương kỳ này</option></select></label><label>Ghi chú<input name="note"></label><div><button class="btn">Giải trừ</button></div></div>{% endif %}
 </form>{% endif %}
 {% if has_perm(P.CASH) %}<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="cash"><h2 class="wide">Thu hoàn ứng / chi bù</h2>
-<label>Loại<select name="direction"><option value="REFUND">Tài xế nộp lại tiền thừa</option><option value="PAYOUT">Công ty chi bù cho tài xế</option></select></label><label>Số tiền<input name="amount" required></label><label class="wide">Ghi chú<input name="note" required></label><div><button class="btn">Ghi nhận</button></div></form>{% endif %}
+<label>Loại<select name="direction"><option value="REFUND">Tài xế nộp lại tiền thừa</option><option value="PAYOUT">Công ty chi bù cho tài xế</option></select></label><label>Số tiền<input data-money name="amount" required></label><label class="wide">Ghi chú<input name="note" required></label><div><button class="btn">Ghi nhận</button></div></form>{% endif %}
 </div>
 <div class="grid g2">
 <div class="card"><h2>Sổ công nợ</h2><table><thead><tr><th>Ngày</th><th>Nội dung</th><th class="num">Số tiền</th></tr></thead>
 {% for e in entries %}<tr><td>{{ e.entry_date | dmy }}</td><td>{{ e.description }}</td><td class="num">{{ e.amount | vnd }}</td></tr>{% else %}<tr><td colspan="3" class="empty">Chưa có</td></tr>{% endfor %}</table></div>
 <div class="card"><h2>Phiếu giải trừ</h2><table><thead><tr><th>Mã</th><th>Ngày</th><th class="num">Chi phí</th><th class="num">Trước</th><th class="num">Sau</th><th>Xử lý</th></tr></thead>
-{% for s in sets %}<tr><td class="mono">{{ s.code }}</td><td>{{ s.settle_date | dmy }}</td><td class="num">{{ s.expense_total | vnd }}</td><td class="num">{{ s.balance_before | vnd }}</td><td class="num">{{ s.balance_after | vnd }}</td><td>{{ s.resolution }}</td></tr>{% else %}<tr><td colspan="6" class="empty">Chưa có</td></tr>{% endfor %}</table></div>
+{% for s in sets %}<tr><td class="mono">{{ s.code }}</td><td>{{ s.settle_date | dmy }}</td><td class="num">{{ s.expense_total | vnd }}</td><td class="num">{{ s.balance_before | vnd }}</td><td class="num">{{ s.balance_after | vnd }}</td><td>{{ {'CARRY': 'Treo công nợ', 'CASH': 'Tiền mặt', 'PAYROLL': 'Trừ / cộng lương'}.get(s.resolution, s.resolution) }}</td></tr>{% else %}<tr><td colspan="6" class="empty">Chưa có</td></tr>{% endfor %}</table></div>
 </div>
 {% endblock %}

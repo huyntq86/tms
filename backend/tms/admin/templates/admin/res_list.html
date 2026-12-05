@@ -7,6 +7,7 @@
   {%- elif f.kind == 'fk' -%}<select name="{{ f.name }}">{% if not f.required %}<option value="">—</option>{% endif %}{% for id, lbl in opts[f.name] %}<option value="{{ id }}" {{ 'selected' if v == id }}>{{ lbl }}</option>{% endfor %}</select>
   {%- elif f.kind == 'date' -%}<input type="date" name="{{ f.name }}" value="{{ v or '' }}" {{ 'required' if f.required }}>
   {%- elif f.kind == 'time' -%}<input type="time" name="{{ f.name }}" value="{{ v or '' }}">
+  {%- elif f.kind == 'money' -%}<input name="{{ f.name }}" data-money value="{{ v if v is not none else (f.default if f.default is not none else '') }}" {{ 'required' if f.required }}>
   {%- elif f.kind in ('int', 'float', 'decimal') -%}<input name="{{ f.name }}" inputmode="decimal" value="{{ v if v is not none else (f.default if f.default is not none else '') }}" {{ 'required' if f.required }}>
   {%- elif f.kind == 'text' -%}<textarea name="{{ f.name }}" rows="2">{{ v or '' }}</textarea>
   {%- else -%}<input name="{{ f.name }}" value="{{ v or '' }}" {{ 'required' if f.required }} {{ 'readonly' if f.immutable and edit }}>
@@ -33,10 +34,10 @@
   <table>
     <thead><tr>{% for f in r.fields if f.list %}<th>{{ f.label }}</th>{% endfor %}<th></th></tr></thead>
     {% for row in rows %}<tr>
-      {% for f in r.fields if f.list %}<td class="{{ 'num' if f.kind in ('decimal','int','float') }}">
+      {% for f in r.fields if f.list %}<td class="{{ 'num' if f.kind in ('decimal','money','int','float') }}">
         {%- if f.kind == 'bool' %}{{ '✓' if row[f.name] else '' }}
         {%- elif f.kind in ('choice','fk') %}{{ row[f.name ~ '_label'] or row[f.name.removesuffix('_id') ~ '_label'] or '—' }}
-        {%- elif f.kind == 'decimal' %}{{ row[f.name] | vnd }}
+        {%- elif f.kind in ('decimal', 'money') %}{{ row[f.name] | vnd }}
         {%- elif f.kind == 'date' %}{{ row[f.name] | dmy if row[f.name] else '—' }}
         {%- else %}{{ row[f.name] if row[f.name] is not none else '—' }}{% endif %}</td>{% endfor %}
       <td>{% if r.name == 'employees' %}<a href="{{ url_for('admin.hr_employee', emp_id=row.id) }}">Hồ sơ</a> · {% endif %}{% if can_edit %}<a href="{{ url_for('admin.res_list', name=r.name, edit=row.id, **filters) }}">Sửa</a>

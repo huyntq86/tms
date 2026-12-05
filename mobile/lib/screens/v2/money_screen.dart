@@ -77,7 +77,11 @@ class _MoneyScreenState extends State<MoneyScreen> {
               onChanged: (v) => setS(() => purpose = v ?? 'TRIP_COST'),
             ),
             const SizedBox(height: 8),
-            TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Số tiền (đ)')),
+            TextField(
+                controller: amount,
+                keyboardType: TextInputType.number,
+                inputFormatters: [MoneyInputFormatter()],
+                decoration: const InputDecoration(labelText: 'Số tiền', suffixText: 'đ', hintText: 'VD 1.500.000')),
             const SizedBox(height: 8),
             TextField(controller: reason, decoration: const InputDecoration(labelText: 'Lý do')),
           ]),
@@ -419,9 +423,13 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
           ),
         ],
         const SizedBox(height: 10),
-        TextField(controller: _total, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Tổng tiền đã trả (gồm VAT)')),
+        TextField(
+            controller: _total,
+            keyboardType: TextInputType.number,
+            inputFormatters: [MoneyInputFormatter()],
+            decoration: const InputDecoration(labelText: 'Tổng tiền đã trả (gồm VAT)', suffixText: 'đ', hintText: 'VD 350.000')),
         const SizedBox(height: 10),
-        TextField(controller: _vat, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Thuế VAT % (0, 8, 10)')),
+        TextField(controller: _vat, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Thuế VAT (%): 0, 8 hoặc 10')),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
           value: _source,

@@ -165,7 +165,7 @@ def my_shift():
 @bp.get("/me/shift/options")
 @api_auth(P.ATT_OWN)
 def shift_options():
-    """Danh sách xe / romooc khả dụng để check-in; mặc định xe được phân bổ."""
+    """Danh sách xe / romooc khả dụng để vào ca; mặc định xe được phân bổ."""
     from ...services import fleet_service
 
     driver = current_driver(current_user())

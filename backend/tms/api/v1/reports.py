@@ -15,7 +15,7 @@ def attendance_report():
         date_from = date.fromisoformat(request.args["date_from"])
         date_to = date.fromisoformat(request.args["date_to"])
     except (KeyError, ValueError) as exc:
-        raise Unprocessable("Cần date_from và date_to dạng YYYY-MM-DD") from exc
+        raise Unprocessable("Chọn khoảng ngày hợp lệ (từ ngày – đến ngày)") from exc
 
     def opt_int(name):
         return int(request.args[name]) if request.args.get(name) else None

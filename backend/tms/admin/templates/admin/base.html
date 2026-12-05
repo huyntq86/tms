@@ -151,5 +151,44 @@
   });
 })();
 </script>
+<script>
+/* Ô nhập tiền (data-money): tự thêm dấu chấm phân cách hàng nghìn khi gõ (1.500.000), gửi đi số thuần */
+(function () {
+  function fmt(raw) {
+    raw = String(raw == null ? '' : raw).trim();
+    if (/^-?\d+\.\d{1,2}$/.test(raw)) raw = raw.split('.')[0];   // số từ máy chủ dạng 1500000.00
+    var neg = raw.charAt(0) === '-';
+    var d = raw.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
+    if (!d) return neg ? '-' : '';
+    return (neg ? '-' : '') + d.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+  function apply(el) {
+    var pos = el.selectionStart == null ? el.value.length : el.selectionStart;
+    var digitsBefore = el.value.slice(0, pos).replace(/[^\d]/g, '').length;
+    var v = fmt(el.value);
+    if (v === el.value) return;
+    el.value = v;
+    var i = 0, seen = 0;
+    while (i < v.length && seen < digitsBefore) { if (/\d/.test(v.charAt(i))) seen++; i++; }
+    try { el.setSelectionRange(i, i); } catch (e) { /* ô không hỗ trợ con trỏ */ }
+  }
+  function prepare(root) {
+    (root || document).querySelectorAll('input[data-money]').forEach(function (el) {
+      el.setAttribute('inputmode', 'numeric');
+      el.setAttribute('autocomplete', 'off');
+      if (!el.placeholder) el.placeholder = 'VD 1.500.000';
+      if (el.value) el.value = fmt(el.value);
+    });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.matches && e.target.matches('input[data-money]')) apply(e.target);
+  });
+  document.addEventListener('submit', function (e) {
+    e.target.querySelectorAll('input[data-money]').forEach(function (el) { el.value = el.value.replace(/[.\s]/g, ''); });
+  }, true);
+  window.tmsMoney = { format: fmt, prepare: prepare };
+  if (document.readyState !== 'loading') prepare(); else document.addEventListener('DOMContentLoaded', function () { prepare(); });
+})();
+</script>
 </body>
 </html>

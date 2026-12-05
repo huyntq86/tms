@@ -5,7 +5,7 @@
 <div class="head">
   <div>
     <h1>{{ a.driver.full_name }} · {{ a.work_date | dmy }}</h1>
-    <p class="sub" style="margin:0">#{{ a.id }} · {{ a.driver.driver_code }} · Check-in {{ a.checkin_at | dt }} · {{ att_badge(a.status) }} · phiên bản {{ a.version }}</p>
+    <p class="sub" style="margin:0">#{{ a.id }} · {{ a.driver.driver_code }} · Chấm công lúc {{ a.checkin_at | dt }} · {{ att_badge(a.status) }} · phiên bản {{ a.version }}</p>
   </div>
   <a class="btn ghost" href="{{ url_for('admin.attendances', period_id=a.period_id) }}">← Danh sách</a>
 </div>

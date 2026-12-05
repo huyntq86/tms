@@ -186,7 +186,7 @@ def shift_watch() -> int:
     for s in db.session.scalars(select(DriverShift).where(DriverShift.status == ShiftStatus.OPEN,
                                                           DriverShift.checkin_at < now - timedelta(hours=hours))):
         n += ns.notify([s.driver.user_id] + ns.team_staff(s.driver_id, (Role.SHIFT_LEAD,)), "shift.forgot",
-                       f"{s.driver.full_name} chưa check-out sau {hours} giờ", link=f"/admin/shifts/{s.id}",
+                       f"{s.driver.full_name} chưa kết thúc ca sau {hours} giờ", link=f"/admin/shifts/{s.id}",
                        dedup_key=f"forgot:{s.id}")
     return n
 

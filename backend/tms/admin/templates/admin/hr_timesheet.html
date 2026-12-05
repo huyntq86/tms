@@ -2,7 +2,7 @@
 {% from "admin/_macros.html" import csrf with context %}
 {% block title %}Bảng công nhân viên{% endblock %}
 {% block content %}
-<div class="head"><div><h1>Bảng công nhân viên</h1><p class="sub">Nhân viên văn phòng (tài xế tính công từ ca check-in). Để trống = chưa nhập. Giờ làm thêm tính theo % trong Cấu hình &gt; Nhân sự.</p></div>{% include "admin/_period_pick.html" %}</div>
+<div class="head"><div><h1>Bảng công nhân viên</h1><p class="sub">Nhân viên văn phòng (tài xế tính công từ ca làm việc). Để trống = chưa nhập. Giờ làm thêm tính theo % trong Cấu hình &gt; Nhân sự.</p></div>{% include "admin/_period_pick.html" %}</div>
 {% if p %}<form method="post" class="card">{{ csrf() }}<input type="hidden" name="period_id" value="{{ p.id }}">
 <table><thead><tr><th>Nhân viên</th><th>Công chuẩn</th><th>Ngày công</th><th>Nghỉ có lương</th><th>Nghỉ không lương</th><th>OT thường (giờ)</th><th>OT ngày nghỉ</th><th>OT lễ</th><th>Ghi chú</th></tr></thead>
 {% for r in rows %}{% set t = r.ts %}<tr><td><input type="hidden" name="employee_id" value="{{ r.employee.id }}">{{ r.employee.code }} · {{ r.employee.full_name }}{% if not r.contract %}<br><small class="neg">Chưa có HĐ</small>{% endif %}</td>

@@ -399,7 +399,7 @@ def availability():
         trl = db.session.get(Trailer, tid) if tid else None
         problems = dispatch_service.availability_problems(d, veh, trl)
         if dispatch_service.need_shift() and not sh:
-            problems.append("Chưa check-in ca")
+            problems.append("Chưa vào ca")
         out.append({"driver_id": d.id, "code": d.driver_code, "name": d.full_name, "on_shift": bool(sh),
                     "free": not active, "vehicle_id": vid, "plate": veh.license_plate if veh else None,
                     "trailer_id": tid, "trailer": trl.plate if trl else None, "active_trips": active,

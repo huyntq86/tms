@@ -205,7 +205,7 @@ def dashboard():
 @page(P.ATT_REVIEW, P.ATT_VIEW)
 def attendances():
     period = _period_from_args()
-    # Mặc định hiện mọi phiếu (kể cả tài xế vừa check-in, chưa gửi duyệt); lọc "Chờ duyệt" bằng tham số status
+    # Mặc định hiện mọi phiếu (kể cả tài xế vừa vào ca, chưa gửi duyệt); lọc "Chờ duyệt" bằng tham số status
     status = request.args.get("status", "")
     stmt = attendance_service.history_stmt(
         g.user, status=status or None, driver_id=a_int("driver_id"), period_id=period.id if period else None)

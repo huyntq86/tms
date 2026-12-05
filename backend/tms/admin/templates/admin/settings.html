@@ -5,13 +5,15 @@
 <h1>Cấu hình nghiệp vụ</h1><p class="sub">Các lựa chọn chính sách (cách tính tiền chuyến, ca, tạm ứng, lương). Mỗi thay đổi được ghi nhật ký; chỉ ảnh hưởng tính toán từ lúc lưu.</p>
 <form method="post">{{ csrf() }}
 {% for group, items in groups.items() %}<div class="card"><h2>{{ group }}</h2><table>
-{% for it in items %}<tr><td style="width:46%"><strong class="mono">{{ it.key }}</strong><br><span class="muted">{{ it.description }}</span></td><td>
+{% for it in items if it.key not in ('brand.logo_ver',) %}<tr><td style="width:46%"><strong>{{ it.description }}</strong></td><td>
 {% if it.kind == 'bool' %}<input type="hidden" name="{{ it.key }}" value="off"><input type="checkbox" name="{{ it.key }}" {{ 'checked' if it.value }} style="width:auto" {{ 'disabled' if not has_perm(P.SETTINGS) }}>
-{% elif it.kind == 'choice' %}<select name="{{ it.key }}">{% for c in it.choices %}<option value="{{ c }}" {{ 'selected' if it.value == c }}>{{ c }}</option>{% endfor %}</select>
+{% elif it.kind == 'choice' %}<select name="{{ it.key }}">{% for c in it.choices %}<option value="{{ c }}" {{ 'selected' if it.value == c }}>{{ choice_label(it.key, c) }}</option>{% endfor %}</select>
+{% elif it.key == 'trip.photo_required_legs' %}<input type="hidden" name="{{ it.key }}" value="">{% for code, label in LegType.LABELS.items() %}<label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" name="{{ it.key }}" value="{{ code }}" style="width:auto" {{ 'checked' if code in it.value }}> {{ label }}</label>{% endfor %}
 {% elif it.kind == 'list' %}<input name="{{ it.key }}" value="{{ it.value|join(', ') }}">
 {% elif it.kind == 'brackets' %}<textarea name="{{ it.key }}" rows="4" class="mono" placeholder="5000000, 5&#10;10000000, 10&#10;0, 35">{% for a, b in it.value %}{{ a }}, {{ b }}
 {% endfor %}</textarea><br><span class="muted">Mỗi dòng: mức thu nhập tính thuế trên của bậc, thuế suất %. Bậc cuối ghi mức trên = 0.</span><br>
 {% elif it.kind == 'json' %}<textarea name="{{ it.key }}" rows="3" class="mono">{{ it.value|tojson }}</textarea>
+{% elif it.kind == 'money' %}<input name="{{ it.key }}" value="{{ it.value }}" data-money>
 {% else %}<input name="{{ it.key }}" value="{{ it.value }}">{% endif %}
 <span class="muted">mặc định: {{ it.default|tojson }}</span></td></tr>{% endfor %}</table></div>{% endfor %}
 {% if has_perm(P.SETTINGS) %}<button class="btn">Lưu cấu hình</button>{% endif %}

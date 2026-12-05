@@ -127,7 +127,7 @@ def lookup_price():
         ar = int(request.args["area_id"])
         day = date.fromisoformat(request.args["date"]) if request.args.get("date") else business_date()
     except (KeyError, ValueError) as exc:
-        raise Unprocessable("Cần work_type_id, area_id và date hợp lệ") from exc
+        raise Unprocessable("Chọn loại công, khu vực và ngày hợp lệ") from exc
     rule = catalog_service.resolve_price(wt, ar, day)
     if not rule:
         raise NotFound("Chưa có đơn giá hiệu lực cho ngày này", code="PRICE_NOT_FOUND")

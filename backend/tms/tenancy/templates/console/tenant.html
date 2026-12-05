@@ -16,7 +16,7 @@
 {% if job and job.note and job.status != 'ACTIVE' %}<pre class="mono" style="white-space:pre-wrap;font-size:11.5px;background:#f6f6f4;padding:8px;border-radius:6px;margin-top:6px">{{ job.note }}</pre>{% endif %}</td></tr>
 {% else %}<tr><th>Web quản trị</th><td class="mono">{{ main_base or "https://<tên miền chung>" }}/t/{{ t.tax_code }}/admin</td></tr>{% endif %}
 <tr><th>App tài xế</th><td>App TMS, nhập MST <span class="mono">{{ t.tax_code }}</span> (API <span class="mono">/t/{{ t.tax_code }}/api/v1</span>)</td></tr>
-<tr><th>Database</th><td class="mono">{{ t.db_name }}<br><small class="muted">{{ db_url }}</small></td></tr>
+<tr><th>Cơ sở dữ liệu</th><td class="mono">{{ t.db_name }}<br><small class="muted">{{ db_url }}</small></td></tr>
 <tr><th>Thư mục ảnh chứng từ</th><td class="mono">{{ upload_dir }}</td></tr>
 <tr><th>Phiên bản dữ liệu</th><td class="mono">{{ st.rev or t.schema_rev or '—' }}</td></tr>
 <tr><th>Tài khoản · tài xế</th><td>{{ st.users or 0 }}{% if t.max_users %}/{{ t.max_users }}{% endif %} · {{ st.drivers or 0 }}</td></tr>

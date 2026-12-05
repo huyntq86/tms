@@ -250,7 +250,7 @@ class ShiftStatus:
 
 
 class DriverShift(TimestampMixin, Model):
-    """Ca làm việc của tài xế: check-in / check-out."""
+    """Ca làm việc của tài xế: vào ca / kết thúc ca."""
 
     __tablename__ = "driver_shifts"
     __table_args__ = (Index("ix_shift_driver_date", "driver_id", "business_date"),)
@@ -301,7 +301,7 @@ class LocationPing(Model):
     __table_args__ = (Index("ix_ping_driver_at", "driver_id", "at"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     driver_id: Mapped[int] = mapped_column(ForeignKey("drivers.id"))
-    # NULL: vị trí thu theo chuyến (chế độ giao theo chuyến, tài xế không check-in ca)
+    # NULL: vị trí thu theo chuyến (chế độ giao theo chuyến, tài xế không vào ca)
     shift_id: Mapped[int | None] = mapped_column(ForeignKey("driver_shifts.id", ondelete="CASCADE"))
     trip_id: Mapped[int | None] = mapped_column(ForeignKey("trips.id"))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

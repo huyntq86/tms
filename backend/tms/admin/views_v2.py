@@ -596,6 +596,8 @@ def settings():
                 continue
             if it["kind"] == "bool":
                 v = "on" in request.form.getlist(k)
+            elif it["kind"] == "list" and k == "trip.photo_required_legs":  # ô chọn theo loại chặng
+                v = [x for x in request.form.getlist(k) if x]
             elif it["kind"] == "list":
                 v = [x.strip() for x in (request.form.get(k) or "").split(",") if x.strip()]
             elif it["kind"] == "brackets":
@@ -610,7 +612,7 @@ def settings():
                 try:
                     v = json.loads(request.form.get(k) or "null")
                 except ValueError as exc:
-                    raise AppError(f"{k}: JSON không hợp lệ", status=422) from exc
+                    raise AppError(f"{it['description']}: dữ liệu không đúng định dạng", status=422) from exc
             else:
                 v = request.form.get(k)
             if v != it["value"]:

@@ -69,9 +69,9 @@ ALL_PERMS = {v for k, v in vars(P).items() if k.isupper() and isinstance(v, str)
 PERM_GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
     ("Điều độ & vận hành", [
         (P.DISPATCH, "Tạo / giao lệnh điều độ, đơn hàng, container"),
-        (P.TRIP_APPROVE, "Duyệt chuyến hoàn thành, đặt tiền chuyến tay, giao khi tài xế chưa check-in"),
+        (P.TRIP_APPROVE, "Duyệt chuyến hoàn thành, đặt tiền chuyến tay, giao khi tài xế chưa vào ca"),
         (P.TRACK_VIEW, "Xem bản đồ, theo dõi tài xế"),
-        (P.SHIFT_REVIEW, "Duyệt ca tài xế (check-in bất thường)"),
+        (P.SHIFT_REVIEW, "Duyệt ca tài xế (vào ca bất thường)"),
         (P.DUTY, "Ca trực điều độ, giao ca"),
         (P.OPS_CATALOG, "Danh mục vận hành: khách hàng, đối tác, hãng tàu, địa điểm"),
         (P.FLEET_MANAGE, "Đội xe: romooc, giấy tờ xe, bảo trì"),

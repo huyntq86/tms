@@ -127,7 +127,7 @@ class _AttendanceEditorState extends State<AttendanceEditor> {
               StatusChip(a.status),
             ]),
             const SizedBox(height: 6),
-            KeyValue('Check-in', formatDateTime(a.checkinAt)),
+            KeyValue('Chấm công lúc', formatDateTime(a.checkinAt)),
             KeyValue('Xe', a.actualPlate),
             if (a.vehicleChanged) KeyValue('Đổi từ xe', '${a.defaultPlate} · ${a.vehicleChangeReason ?? ''}'),
           ]),

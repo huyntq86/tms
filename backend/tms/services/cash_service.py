@@ -80,7 +80,7 @@ def record_cash(user: User, driver_id: int, amount: Decimal, direction: str, not
     if amount <= 0:
         raise Unprocessable("Số tiền phải dương")
     if direction not in ("REFUND", "PAYOUT"):
-        raise Unprocessable("direction = REFUND / PAYOUT")
+        raise Unprocessable("Chọn chiều: tài xế hoàn tiền hoặc công ty chi thêm")
     signed = -amount if direction == "REFUND" else amount
     kind = "CASH_REFUND" if direction == "REFUND" else "CASH_PAYOUT"
     _ledger(d.id, kind, signed, note or kind, "CASH", 0, user)
@@ -111,7 +111,7 @@ def request_advance(user: User, amount: Decimal, purpose: str, reason: str | Non
     if amount <= 0:
         raise Unprocessable("Số tiền phải dương", field_errors={"amount": ["> 0"]})
     if purpose not in ("TRIP_COST", "SALARY"):
-        raise Unprocessable("Mục đích: TRIP_COST (chi phí chuyến) / SALARY (ứng lương)")
+        raise Unprocessable("Chọn mục đích: chi phí chuyến hoặc ứng lương")
     if trip_id:
         t = db.session.get(Trip, trip_id)
         if not t or (t.driver_id != d.id):
@@ -146,7 +146,8 @@ def decide_advance(user: User, adv_id: int, approve: bool, note: str | None = No
         raise Forbidden("Không tự duyệt đề nghị của mình")
     level = _approver_level(Decimal(adv.amount))
     if approve and user.role not in LEVEL_ROLES[level]:
-        raise Forbidden(f"Số tiền vượt hạn mức duyệt của bạn (cần {', '.join(LEVEL_ROLES[level])})",
+        raise Forbidden(f"Số tiền vượt hạn mức duyệt của bạn (cần "
+                        f"{', '.join(Role.LABELS.get(r, r) for r in LEVEL_ROLES[level])} duyệt)",
                         code="OVER_LIMIT")
     if not approve and not (note or "").strip():
         raise Unprocessable("Từ chối phải có lý do", field_errors={"note": ["Bắt buộc"]})
@@ -171,7 +172,7 @@ def pay_advance(user: User, adv_id: int, method: str, ref: str | None = None) ->
     if adv.status != AdvStatus.APPROVED:
         raise Conflict("Chỉ chi tạm ứng đã duyệt", code="INVALID_STATE")
     if method not in ("CASH", "TRANSFER"):
-        raise Unprocessable("Hình thức chi: CASH / TRANSFER")
+        raise Unprocessable("Chọn hình thức chi: tiền mặt hoặc chuyển khoản")
     adv.status, adv.paid_by, adv.paid_at, adv.pay_method, adv.pay_ref = AdvStatus.PAID, user.id, utcnow(), method, ref
     if adv.purpose == "TRIP_COST":
         _ledger(adv.driver_id, "ADVANCE_PAID", Decimal(adv.amount), f"Tạm ứng {adv.code}", "ADVANCE", adv.id, user)
@@ -379,7 +380,7 @@ def create_settlement(user: User, driver_id: int, expense_ids: list[int], resolu
     if not d:
         raise NotFound("Không tìm thấy tài xế")
     if resolution not in ("CARRY", "CASH", "PAYROLL"):
-        raise Unprocessable("Cách xử lý chênh lệch: CARRY / CASH / PAYROLL")
+        raise Unprocessable("Chọn cách xử lý chênh lệch: treo công nợ, tiền mặt hoặc trừ lương")
     exps = [db.session.get(Expense, i) for i in expense_ids]
     if not exps or any(e is None for e in exps):
         raise Unprocessable("Chọn chi phí cần giải trừ", field_errors={"expense_ids": ["Bắt buộc"]})
@@ -395,7 +396,7 @@ def create_settlement(user: User, driver_id: int, expense_ids: list[int], resolu
     if resolution == "PAYROLL":
         period = period_service.get_or_create_period_for(business_date())
         if period.status == PeriodStatus.CLOSED:
-            raise Conflict("Kỳ lương tháng này đã chốt; chọn CASH hoặc CARRY", code="PERIOD_CLOSED")
+            raise Conflict("Kỳ lương tháng này đã chốt; chọn tiền mặt hoặc treo công nợ", code="PERIOD_CLOSED")
         s.payroll_period_id = period.id
     db.session.add(s)
     db.session.flush()
@@ -585,7 +586,7 @@ def create_pay_item(user: User, driver_id: int, period_id: int, kind: str, amoun
     if p.status == PeriodStatus.CLOSED:
         raise Conflict("Kỳ đã chốt", code="PERIOD_CLOSED")
     if kind not in ("BONUS", "PENALTY", "ADD", "DEDUCT"):
-        raise Unprocessable("Loại: BONUS / PENALTY / ADD / DEDUCT")
+        raise Unprocessable("Chọn loại: thưởng, phạt, cộng thêm hoặc khấu trừ")
     amount = Decimal(str(amount))
     if amount <= 0 or not (reason or "").strip():
         raise Unprocessable("Số tiền > 0 và lý do bắt buộc")

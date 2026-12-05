@@ -16,7 +16,7 @@
 {% if editable %}
 <form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="container"><h2 class="wide">Thêm container</h2>
 <label>Cỡ / loại *<input name="size_type" value="40HC" required></label><label>Số lượng<input name="count" value="1"></label>
-<label>Số cont (ISO 6346)<input name="container_no"></label><label>Seal<input name="seal_no"></label><label>Trọng lượng (kg)<input name="weight_kg"></label>
+<label>Số cont (4 chữ + 7 số)<input name="container_no"></label><label>Seal<input name="seal_no"></label><label>Trọng lượng (kg)<input name="weight_kg"></label>
 {% for k, lbl in [('loc_a_id', 'Điểm lấy (rỗng/hàng)'), ('loc_b_id', 'Kho đóng / giao hàng'), ('loc_c_id', 'Điểm hạ / trả rỗng')] %}
 <label>{{ lbl }}<select name="{{ k }}"><option value="">—</option>{% for l in locations %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}</select></label>{% endfor %}
 <div><button class="btn">Thêm</button></div></form>

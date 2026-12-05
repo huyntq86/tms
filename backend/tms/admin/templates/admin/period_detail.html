@@ -98,7 +98,7 @@
     {{ csrf() }}<input type="hidden" name="target_period_id" value="{{ p.id }}">
     <label>Tài xế<select name="driver_id" required>{% for d in drivers %}<option value="{{ d.id }}">{{ d.driver_code }} · {{ d.full_name }}</option>{% endfor %}</select></label>
     <label>Kỳ gốc (đã chốt)<select name="source_period_id" required>{% for c in closed_periods %}<option value="{{ c.id }}">{{ c.code }}</option>{% endfor %}</select></label>
-    <label>Số tiền (âm = trừ)<input type="number" name="amount" step="1" required></label>
+    <label>Số tiền (âm = trừ)<input data-money name="amount" required></label>
     <label class="wide">Lý do<input name="reason" required maxlength="500"></label>
     <div><button class="btn" {{ 'disabled' if not closed_periods }}>Tạo khoản điều chỉnh</button></div>
   </form>

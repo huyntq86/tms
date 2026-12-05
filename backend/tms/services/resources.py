@@ -12,6 +12,7 @@ from ..common.audit import audit, snapshot
 from ..common.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ..common.rbac import P, has_perm
 from ..common.serializers import money
+from ..common.wording import parse_money_text
 from ..extensions import db
 from ..models import (
     AllowanceType,
@@ -54,7 +55,7 @@ from ..models.hr import (
 class F:
     name: str
     label: str
-    kind: str = "str"  # str, text, int, float, decimal, date, bool, choice, fk, time
+    kind: str = "str"  # str, text, int, float, decimal, money (tiền, nhập có dấu chấm), date, bool, choice, fk, time
     required: bool = False
     choices: dict | None = None
     fk_model: type | None = None
@@ -207,7 +208,7 @@ RESOURCES: dict[str, Resource] = {r.name: r for r in [
         F("area_id", "Vùng tính giá", "fk", fk_model=WorkingArea), F("customer_id", "Khách hàng (kho)", "fk",
                                                                       fk_model=Customer, list=False),
         F("address", "Địa chỉ", list=False), F("lat", "Vĩ độ", "float"), F("lng", "Kinh độ", "float"),
-        F("radius_m", "Bán kính (m)", "int", default=300), F("allow_checkin", "Cho check-in ca", "bool"),
+        F("radius_m", "Bán kính (m)", "int", default=300), F("allow_checkin", "Cho phép vào ca tại đây", "bool"),
         F("active", "Đang dùng", "bool", default=True),
     ], P.CATALOG_VIEW, P.OPS_CATALOG, search=("code", "name", "address"), filters=("kind",)),
     Resource("trailers", "Romooc", Trailer, [
@@ -228,7 +229,7 @@ RESOURCES: dict[str, Resource] = {r.name: r for r in [
         F("kind", "Loại", "choice", choices={"PLANNED": "Định kỳ", "REPAIR": "Sửa chữa"}, default="REPAIR"),
         F("opened_on", "Ngày vào", "date", required=True), F("closed_on", "Ngày xong", "date"),
         F("odometer_km", "Km", "int"), F("description", "Nội dung", required=True), F("vendor", "Nơi sửa"),
-        F("cost", "Chi phí", "decimal"),
+        F("cost", "Chi phí", "money"),
         F("status", "Trạng thái", "choice", choices={"OPEN": "Đang sửa", "DONE": "Xong"}, default="OPEN"),
     ], P.FLEET_MANAGE, P.FLEET_MANAGE, search=("description", "vendor"), filters=("status",),
         hooks={"before": _maint_hook}),
@@ -238,7 +239,7 @@ RESOURCES: dict[str, Resource] = {r.name: r for r in [
         F("report_group", "Nhóm báo cáo", "choice", choices={
             "LIFT_ON": "Nâng", "LIFT_OFF": "Hạ", "TOLL": "Cầu đường", "FUEL": "Nhiên liệu", "YARD": "Bến bãi",
             "CLEAN": "Vệ sinh cont", "REPAIR": "Sửa xe", "OTHER": "Khác"}),
-        F("max_amount", "Tối đa / lần", "decimal"), F("active", "Đang dùng", "bool", default=True),
+        F("max_amount", "Tối đa / lần", "money"), F("active", "Đang dùng", "bool", default=True),
     ], P.CATALOG_VIEW, P.PAYRULES, search=("code", "name")),
     Resource("allowance-types", "Loại phụ cấp", AllowanceType, [
         F("code", "Mã", required=True, upper=True, immutable=True), F("name", "Tên", required=True),
@@ -258,7 +259,7 @@ RESOURCES: dict[str, Resource] = {r.name: r for r in [
         F("km_from", "Từ km", "float", list=False), F("km_to", "Đến km (không gồm)", "float", list=False),
         F("weight_from_kg", "Từ tải trọng (kg)", "int", list=False),
         F("weight_to_kg", "Đến tải trọng (kg, không gồm)", "int", list=False),
-        F("price", "Đơn giá", "decimal", required=True), F("valid_from", "Hiệu lực từ", "date", required=True),
+        F("price", "Đơn giá", "money", required=True), F("valid_from", "Hiệu lực từ", "date", required=True),
         F("valid_to", "Đến (không gồm)", "date"), F("note", "Ghi chú", list=False),
         F("active", "Đang dùng", "bool", default=True),
     ], P.CATALOG_VIEW, P.PAYRULES, filters=("rate_kind", "scope", "job_type", "basis"),
@@ -266,7 +267,7 @@ RESOURCES: dict[str, Resource] = {r.name: r for r in [
     Resource("surcharge-rules", "Quy tắc phụ phí", SurchargeRule, [
         F("code", "Mã", required=True, upper=True, immutable=True), F("name", "Tên", required=True),
         F("kind", "Loại", "choice", required=True, choices=SurchargeKind.LABELS),
-        F("amount", "Số tiền", "decimal", required=True),
+        F("amount", "Số tiền", "money", required=True),
         F("threshold_minutes", "Ngưỡng chờ (phút)", "int"), F("block_minutes", "Mỗi block (phút)", "int"),
         F("start_time", "Từ giờ", "time"), F("end_time", "Đến giờ", "time"),
         F("min_weight_kg", "Từ trọng lượng (kg)", "int"),
@@ -276,15 +277,15 @@ RESOURCES: dict[str, Resource] = {r.name: r for r in [
     Resource("salary-profiles", "Hồ sơ lương", SalaryProfile, [
         F("driver_id", "Tài xế", "fk", required=True, **DRIVER_FK),
         F("valid_from", "Hiệu lực từ", "date", required=True),
-        F("base_salary", "Lương cơ bản", "decimal", required=True), F("standard_days", "Công chuẩn", "float",
+        F("base_salary", "Lương cơ bản", "money", required=True), F("standard_days", "Công chuẩn", "float",
                                                                        default=26),
-        F("insurance_salary", "Lương đóng BH", "decimal", default=0),
+        F("insurance_salary", "Lương đóng BH", "money", default=0),
         F("dependants", "Người phụ thuộc", "int", default=0), F("note", "Ghi chú", list=False),
     ], P.PAYRULES, P.PAYRULES, filters=("driver_id",)),
     Resource("driver-allowances", "Phụ cấp tài xế", DriverAllowance, [
         F("driver_id", "Tài xế", "fk", required=True, **DRIVER_FK),
         F("allowance_type_id", "Loại phụ cấp", "fk", required=True, fk_model=AllowanceType),
-        F("amount", "Số tiền / tháng", "decimal", required=True),
+        F("amount", "Số tiền / tháng", "money", required=True),
         F("valid_from", "Từ", "date", required=True), F("valid_to", "Đến (không gồm)", "date"),
     ], P.PAYRULES, P.PAYRULES, filters=("driver_id",), deletable=True),
     # ---------------- v0.3 Nhân sự
@@ -322,8 +323,8 @@ RESOURCES: dict[str, Resource] = {r.name: r for r in [
         F("employee_id", "Nhân viên", "fk", required=True, fk_model=Employee, fk_label="full_name"),
         F("number", "Số HĐ"), F("kind", "Loại", "choice", required=True, choices=ContractKind.LABELS),
         F("signed_on", "Ngày ký", "date", list=False), F("start_date", "Hiệu lực từ", "date", required=True),
-        F("end_date", "Đến hết ngày", "date"), F("base_salary", "Lương cơ bản", "decimal", required=True),
-        F("insurance_salary", "Lương đóng BH (0 = theo lương CB)", "decimal", default=0),
+        F("end_date", "Đến hết ngày", "date"), F("base_salary", "Lương cơ bản", "money", required=True),
+        F("insurance_salary", "Lương đóng BH (0 = theo lương CB)", "money", default=0),
         F("standard_days", "Công chuẩn (trống = cấu hình)", "float", list=False),
         F("note", "Ghi chú", list=False),
     ], P.HR_VIEW, P.HR_MANAGE, filters=("employee_id", "kind"), deletable=True,
@@ -338,7 +339,7 @@ RESOURCES: dict[str, Resource] = {r.name: r for r in [
     Resource("employee-allowances", "Phụ cấp nhân viên", EmployeeAllowance, [
         F("employee_id", "Nhân viên", "fk", required=True, fk_model=Employee, fk_label="full_name"),
         F("allowance_type_id", "Loại phụ cấp", "fk", required=True, fk_model=AllowanceType),
-        F("amount", "Số tiền / tháng", "decimal", required=True),
+        F("amount", "Số tiền / tháng", "money", required=True),
         F("valid_from", "Từ", "date", required=True), F("valid_to", "Đến (không gồm)", "date"),
     ], P.HR_VIEW, P.HR_MANAGE, filters=("employee_id",), deletable=True),
 ]}
@@ -365,7 +366,9 @@ def _convert(f: F, raw):
         if f.kind == "float":
             return float(raw)
         if f.kind == "decimal":
-            return Decimal(str(raw).replace(",", ""))
+            return Decimal(parse_money_text(str(raw)))
+        if f.kind == "money":
+            return Decimal(parse_money_text(str(raw)))
         if f.kind == "date":
             return raw if isinstance(raw, date) else date.fromisoformat(str(raw)[:10])
         if f.kind == "bool":

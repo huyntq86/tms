@@ -63,7 +63,7 @@ def _default_mode() -> str:
 def set_mode(period_id: int, mode: str) -> PayrollPeriod:
     p = lock_period(period_id, write=True)
     if mode not in ("QTY", "TRIP"):
-        raise Unprocessable("mode = QTY / TRIP")
+        raise Unprocessable("Cách tính lương không hợp lệ")
     if p.status == PeriodStatus.CLOSED or p.calc_run:
         raise Conflict("Chỉ đổi cách tính khi kỳ chưa tổng hợp", code="INVALID_STATE")
     p.mode = mode

@@ -1,7 +1,7 @@
 {% extends "console/base.html" %}
 {% block title %}Thêm công ty{% endblock %}
 {% block content %}
-<h1>Thêm công ty</h1><p class="sub">Hệ thống tạo database riêng <span class="mono">dapms_t_&lt;MST&gt;</span>, dựng cấu trúc dữ liệu mới nhất và tài khoản quản trị đầu tiên (bắt buộc đổi mật khẩu khi đăng nhập lần đầu). Mất khoảng 5–20 giây.</p>
+<h1>Thêm công ty</h1><p class="sub">Hệ thống tạo cơ sở dữ liệu riêng <span class="mono">dapms_t_&lt;MST&gt;</span>, dựng cấu trúc dữ liệu mới nhất và tài khoản quản trị đầu tiên (bắt buộc đổi mật khẩu khi đăng nhập lần đầu). Mất khoảng 5–20 giây.</p>
 <form class="card form" method="post" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Đang khởi tạo…'"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
 <h2 class="wide">Thông tin công ty</h2>
 <label>Mã số thuế *<input name="tax_code" required value="{{ f.tax_code or '' }}" placeholder="0312345678 hoặc 0312345678-001" inputmode="numeric"></label>

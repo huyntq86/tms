@@ -77,7 +77,7 @@ def test_settle_trip_flow_and_dashboard(app, api, client):
         for q in ("", "?range=7", "?range=month", "?range=last_month"):
             d = c2.get("/admin/cost-dashboard" + q)
             assert d.status_code == 200, (user, q)
-        assert "Dashboard chi phí" in d.data.decode()
+        assert "Tổng hợp chi phí" in d.data.decode()
     # tài xế không vào được
     c3 = app.test_client()
     _web_login(c3, "taixe1")

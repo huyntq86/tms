@@ -8,6 +8,7 @@ from ...common.http import paginate, parse_body
 from ...common.idempotency import idempotent
 from ...common.rbac import P, api_auth, current_user
 from ...common.serializers import attendance_out, detail_out
+from ...common.wording import field_label
 from ...services import approval_service, attendance_service
 from . import bp
 
@@ -67,7 +68,7 @@ def _date_arg(name):
     try:
         return date.fromisoformat(v)
     except ValueError as exc:
-        raise Unprocessable(f"{name} phải có dạng YYYY-MM-DD") from exc
+        raise Unprocessable(f"{field_label(name)}: ngày không hợp lệ") from exc
 
 
 # ---------- Tài xế ----------
@@ -98,7 +99,7 @@ def history():
         try:
             year, mon = (int(x) for x in month.split("-"))
         except ValueError as exc:
-            raise Unprocessable("month phải có dạng YYYY-MM") from exc
+            raise Unprocessable("Tháng không hợp lệ") from exc
     stmt = attendance_service.history_stmt(
         user, year=year, month=mon, status=request.args.get("status"), driver_id=_int_arg("driver_id"),
         date_from=_date_arg("date_from"), date_to=_date_arg("date_to"), period_id=_int_arg("period_id"),

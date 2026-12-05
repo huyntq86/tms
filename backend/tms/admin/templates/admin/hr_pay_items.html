@@ -6,7 +6,7 @@
 {% if (has_perm(P.HR_PAYROLL) or has_perm(P.HR_MANAGE)) and p %}<form class="card form" method="post">{{ csrf() }}<input type="hidden" name="action" value="create"><input type="hidden" name="period_id" value="{{ p.id }}"><h2 class="wide">Thêm khoản – kỳ {{ p.code }}</h2>
 <label>Nhân viên<select name="employee_id">{% for e in emps %}<option value="{{ e.id }}">{{ e.code }} · {{ e.full_name }}</option>{% endfor %}</select></label>
 <label>Loại<select name="kind"><option value="BONUS">Thưởng</option><option value="PENALTY">Phạt</option><option value="ADD">Cộng khác</option><option value="DEDUCT">Trừ khác</option></select></label>
-<label>Số tiền<input name="amount" required inputmode="numeric"></label><label>Lý do<input name="reason" required></label>
+<label>Số tiền<input data-money name="amount" required></label><label>Lý do<input name="reason" required></label>
 <label style="flex-direction:row"><input type="checkbox" name="taxable" checked style="width:auto"> Chịu thuế TNCN</label><div><button class="btn">Thêm</button></div></form>{% endif %}
 <div class="card"><table><thead><tr><th>Nhân viên</th><th>Loại</th><th class="num">Số tiền</th><th>Lý do</th><th>Thuế</th><th>TT</th><th></th></tr></thead>
 {% for i in data['items'] %}<tr><td>{{ i.employee.full_name }}</td><td>{{ {'BONUS':'Thưởng','PENALTY':'Phạt','ADD':'Cộng','DEDUCT':'Trừ'}[i.kind] }}</td><td class="num">{{ i.signed_amount | vnd }}</td><td>{{ i.reason }}</td><td>{{ '✓' if i.taxable }}</td><td>{{ badge(i.status, ST.get(i.status)) }}</td>

@@ -9,7 +9,7 @@ import '../../core/session.dart';
 import '../../widgets/common.dart';
 import 'trip_detail_screen.dart';
 
-/// Trang chủ v0.2: ca làm việc (check-in / check-out có GPS), lệnh đang chạy, số liệu tháng, hàng đợi offline.
+/// Trang chủ v0.2: ca làm việc (vào ca / kết thúc ca có GPS), lệnh đang chạy, số liệu tháng, hàng đợi offline.
 class ShiftScreen extends StatefulWidget {
   const ShiftScreen({super.key});
 
@@ -137,7 +137,7 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Hủy')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Check-out')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Kết thúc ca')),
         ],
       ),
     );
@@ -183,13 +183,13 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
               if (tripMode && shift == null)
                 const Padding(
                   padding: EdgeInsets.only(top: 4),
-                  child: Text('Công ty giao việc theo chuyến: không bắt buộc check-in ca. Nhận lệnh và báo mốc ngay trên từng chuyến.'),
+                  child: Text('Công ty giao việc theo chuyến: không bắt buộc vào ca. Nhận lệnh và báo mốc ngay trên từng chuyến.'),
                 ),
               const SizedBox(height: 8),
               if (shift != null) ...[
                 KeyValue('Vào ca lúc', formatDateTime(shift['checkin_at'] as String?)),
                 KeyValue('Xe / romooc', '${shift['plate'] ?? '—'}  ${shift['trailer'] ?? ''}'),
-                KeyValue('Điểm check-in', (shift['checkin_location'] as String?) ?? 'Ngoài điểm quy định'),
+                KeyValue('Điểm vào ca', (shift['checkin_location'] as String?) ?? 'Ngoài điểm quy định'),
                 if (shift['review_reason'] != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -204,15 +204,15 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
                         ? OutlinedButton.icon(
                             onPressed: _busy ? null : _checkIn,
                             icon: const Icon(Icons.login),
-                            label: const Text('Check-in ca (không bắt buộc)'))
+                            label: const Text('Vào ca (không bắt buộc)'))
                         : FilledButton.icon(
                             onPressed: _busy ? null : _checkIn,
                             icon: const Icon(Icons.login),
-                            label: const Text('Check-in vào ca')))
+                            label: const Text('Vào ca')))
                     : OutlinedButton.icon(
                         onPressed: _busy ? null : _checkOut,
                         icon: const Icon(Icons.logout),
-                        label: const Text('Check-out kết thúc ca')),
+                        label: const Text('Kết thúc ca')),
               ),
             ]),
           ),
@@ -360,7 +360,7 @@ class _CheckInSheetState extends State<_CheckInSheet> {
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text('Check-in vào ca', style: Theme.of(context).textTheme.titleLarge),
+          Text('Vào ca', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
           DropdownButtonFormField<int>(
             value: _vehicle,
@@ -417,7 +417,7 @@ class _CheckInSheetState extends State<_CheckInSheet> {
                       'consent': _consent,
                       'photo': _photo,
                     }),
-            child: const Text('Check-in'),
+            child: const Text('Vào ca'),
           ),
         ]),
       ),

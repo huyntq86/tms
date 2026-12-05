@@ -123,7 +123,7 @@ Future<ScanResult?> _scan(BuildContext context, {required bool container}) async
             if (options.isEmpty)
               const Text('Không đọc được. Chụp gần hơn, đủ sáng, thẳng góc với số; hoặc nhập tay bên dưới.')
             else
-              Text(container ? 'Chọn số đúng (✓ = đúng số kiểm tra ISO)' : 'Chọn dòng là số seal'),
+              Text(container ? 'Chọn số đúng (✓ = số cont hợp lệ)' : 'Chọn dòng là số seal'),
             for (final o in options)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -158,7 +158,7 @@ Future<ScanResult?> _scan(BuildContext context, {required bool container}) async
                     if (v.isEmpty) return;
                     if (container && !ContainerNo.valid(v)) {
                       ScaffoldMessenger.of(ctx).showSnackBar(
-                          SnackBar(content: Text('$v sai số kiểm tra ISO, kiểm tra lại từng ký tự')));
+                          SnackBar(content: Text('$v không phải số cont hợp lệ, kiểm tra lại từng ký tự')));
                       return;
                     }
                     Navigator.pop(ctx, v);

@@ -20,7 +20,8 @@ class ApiException implements Exception {
   bool get isUnauthorized => status == 401;
 
   String get fullMessage {
-    if (fieldErrors.isEmpty) return message;
+    // lỗi nhập liệu: máy chủ đã ghi rõ trường sai trong message
+    if (fieldErrors.isEmpty || code == 'VALIDATION_ERROR') return message;
     final details = fieldErrors.values.expand((v) => v is List ? v : [v]).join('; ');
     return '$message ($details)';
   }
@@ -335,19 +336,33 @@ class ApiClient {
     }
   }
 
+  static String _httpMessage(int status) => switch (status) {
+        401 => 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại',
+        403 => 'Bạn không có quyền dùng chức năng này',
+        404 => 'Không tìm thấy dữ liệu (có thể đã bị xóa)',
+        413 => 'Tệp quá lớn (tối đa 10 MB)',
+        429 => 'Thao tác quá nhanh, vui lòng chờ một chút rồi thử lại',
+        502 || 503 || 504 => 'Máy chủ đang cập nhật hoặc bảo trì, vui lòng thử lại sau ít phút',
+        _ => 'Máy chủ gặp sự cố, vui lòng thử lại sau',
+      };
+
   Map<String, dynamic> _decode(http.Response res) {
     final text = utf8.decode(res.bodyBytes);
     Map<String, dynamic> data = const {};
     if (text.isNotEmpty) {
-      final parsed = jsonDecode(text);
-      if (parsed is Map<String, dynamic>) data = parsed;
+      try {
+        final parsed = jsonDecode(text);
+        if (parsed is Map<String, dynamic>) data = parsed;
+      } on FormatException {
+        // máy chủ trả trang HTML (đang khởi động lại, bảo trì): báo lỗi dễ hiểu bên dưới
+      }
     }
     if (res.statusCode >= 200 && res.statusCode < 300) return data;
     final err = (data['error'] as Map<String, dynamic>?) ?? const {};
     throw ApiException(
       res.statusCode,
       (err['code'] as String?) ?? 'HTTP_${res.statusCode}',
-      (err['message'] as String?) ?? 'Lỗi máy chủ (${res.statusCode})',
+      (err['message'] as String?) ?? _httpMessage(res.statusCode),
       fieldErrors: (err['field_errors'] as Map<String, dynamic>?) ?? const {},
       body: err,
     );

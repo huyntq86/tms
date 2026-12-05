@@ -65,8 +65,9 @@ def norm_container_no(no: str | None) -> str | None:
         return None
     no = no.upper().replace(" ", "").replace("-", "")
     if not valid_container_no(no):
-        raise Unprocessable(f"Số container {no} sai định dạng / số kiểm tra ISO 6346",
-                            field_errors={"container_no": ["Sai số kiểm tra"]})
+        raise Unprocessable(f"Số container {no} chưa đúng: cần 4 chữ + 7 số và chữ số cuối phải khớp số kiểm tra. "
+                            "Kiểm tra lại từng ký tự trên vỏ cont",
+                            field_errors={"container_no": ["Số cont chưa đúng"]})
     return no
 
 
@@ -314,7 +315,7 @@ def quick_dispatch(user: User, kind: str, ref_no: str, customer_id: int, contain
     """Lệnh điều độ một bước: booking / bill xuất nhập + container + điểm lấy / đóng-rút / hạ-trả + giao tài xế.
 
     containers: [{size_type, qty?, container_no?, seal_no?, weight_kg?}] (qty > 1 khi chưa biết số cont).
-    Không giao được tài xế (chưa check-in, giấy tờ hết hạn...) thì đơn và chuyến vẫn được tạo, trả về lý do.
+    Không giao được tài xế (chưa vào ca, giấy tờ hết hạn...) thì đơn và chuyến vẫn được tạo, trả về lý do.
     """
     require_perm(user, P.DISPATCH)
     rows = []
@@ -440,7 +441,7 @@ def equipment_conflicts(driver_id: int, vehicle: Vehicle | None, trailer: Traile
 
 
 def trip_mode() -> bool:
-    """Giao theo chuyến: không bắt buộc tài xế check-in ca (ca vẫn dùng được nếu công ty muốn)."""
+    """Giao theo chuyến: không bắt buộc tài xế vào ca (ca vẫn dùng được nếu công ty muốn)."""
     return cfg.get("dispatch.mode") != "SHIFT"
 
 
@@ -523,7 +524,7 @@ def assign(user: User, trip_id: int, driver_id: int, vehicle_id: int | None = No
     problems = availability_problems(driver, vehicle, trailer)
     problems += equipment_conflicts(driver.id, vehicle, trailer, trip.id)
     if need_shift() and not shift:
-        problems.append(f"Tài xế {driver.driver_code} chưa check-in ca")
+        problems.append(f"Tài xế {driver.driver_code} chưa vào ca")
     limit = int(cfg.get("dispatch.max_active_trips"))
     active = db.session.scalar(select(func.count()).where(Trip.driver_id == driver.id, Trip.id != trip.id,
                                                           Trip.status.in_(TripStatus.ACTIVE)))
@@ -613,7 +614,7 @@ def respond(user: User, trip_id: int, accept: bool, reason: str | None = None) -
     if trip.status != TripStatus.ASSIGNED:
         raise Conflict("Lệnh không ở trạng thái chờ nhận", code="INVALID_STATE")
     if accept and need_shift("dispatch.require_shift_to_accept") and not open_shift(driver.id):
-        raise Conflict("Bạn cần check-in ca trước khi nhận lệnh", code="NO_OPEN_SHIFT")
+        raise Conflict("Bạn cần vào ca trước khi nhận lệnh", code="NO_OPEN_SHIFT")
     if accept:
         trip.status = TripStatus.ACCEPTED
         trip.accepted_at = utcnow()
@@ -656,11 +657,11 @@ def milestone(user: User, trip_id: int, leg_id: int, action: str, lat: float | N
               container_id: int | None = None) -> Trip:
     """Tài xế (hoặc điều độ thay cho chuyến đối tác) báo mốc ARRIVE / DONE của một chặng."""
     if action not in ("ARRIVE", "DONE"):
-        raise Unprocessable("action phải là ARRIVE hoặc DONE")
+        raise Unprocessable("Thao tác báo mốc chỉ có Đã đến hoặc Hoàn thành")
     if has_perm(user, P.ATT_OWN):
         trip, driver = _driver_trip(user, trip_id)
         if need_shift() and not open_shift(driver.id):
-            raise Conflict("Bạn cần check-in ca trước khi báo mốc", code="NO_OPEN_SHIFT")
+            raise Conflict("Bạn cần vào ca trước khi báo mốc", code="NO_OPEN_SHIFT")
     else:
         require_perm(user, P.DISPATCH)
         trip = _lock_trip(trip_id)
@@ -832,7 +833,7 @@ def reassign_remaining(user: User, trip_id: int, driver_id: int, vehicle_id: int
     vehicle = _get(Vehicle, vehicle_id, "xe") if vehicle_id else None
     problems = availability_problems(driver, vehicle, None) + equipment_conflicts(driver.id, vehicle, None, trip.id)
     if need_shift() and not shift:
-        problems.append(f"Tài xế {driver.driver_code} chưa check-in ca")
+        problems.append(f"Tài xế {driver.driver_code} chưa vào ca")
     if problems:
         raise Conflict("; ".join(problems), code="NOT_AVAILABLE")
     old = trip.driver_id

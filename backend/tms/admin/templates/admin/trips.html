@@ -26,6 +26,6 @@
 <td>{{ badge(t.status, TripStatus.LABELS.get(t.status)) }}</td></tr>
 {% else %}<tr><td colspan="6" class="empty">Không có chuyến</td></tr>{% endfor %}</table>{{ pager(data, 'admin.trips') }}</div>
 {% if avail %}<div class="card"><h2>Tài xế</h2><table>
-{% for a in avail %}<tr><td>{{ a.d.driver_code }} · {{ a.d.full_name }}<br>{% if a.active %}<span class="badge b-IN_PROGRESS">{{ a.active }} lệnh</span> {% endif %}{% if a.shift %}<span class="badge b-OPEN">Trong ca</span> <span class="mono muted">{{ a.shift.vehicle.license_plate if a.shift.vehicle else '' }}</span>{% else %}<span class="muted">Chưa check-in</span>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
+{% for a in avail %}<tr><td>{{ a.d.driver_code }} · {{ a.d.full_name }}<br>{% if a.active %}<span class="badge b-IN_PROGRESS">{{ a.active }} lệnh</span> {% endif %}{% if a.shift %}<span class="badge b-OPEN">Trong ca</span> <span class="mono muted">{{ a.shift.vehicle.license_plate if a.shift.vehicle else '' }}</span>{% else %}<span class="muted">Chưa vào ca</span>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
 </div>
 {% endblock %}

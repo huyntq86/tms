@@ -8,7 +8,7 @@ import '../models.dart';
 import '../widgets/attendance_editor.dart';
 import '../widgets/common.dart';
 
-/// Trang chủ: xe mặc định, trạng thái hôm nay, công tháng (M08-02), check-in & đổi xe (M08-03).
+/// Trang chủ: xe mặc định, trạng thái hôm nay, công tháng (M08-02), vào ca & đổi xe (M08-03).
 class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key});
 
@@ -256,7 +256,7 @@ class _CheckInCardState extends State<_CheckInCard> {
           FilledButton.icon(
             onPressed: _busy ? null : _checkIn,
             icon: const Icon(Icons.login),
-            label: Text(_busy ? 'Đang gửi…' : (_error != null ? 'Thử lại check-in' : 'Check-in')),
+            label: Text(_busy ? 'Đang gửi…' : (_error != null ? 'Thử lại chấm công' : 'Chấm công hôm nay')),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           ),
         ]),

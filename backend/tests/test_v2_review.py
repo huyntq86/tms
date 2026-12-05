@@ -139,7 +139,7 @@ def test_shift_lead_confirms_open_checkin_from_notification(api, app, client):
     assert [x["id"] for x in pending] == [s["id"]]
     _web_login(client, "truongca")
     token = _csrf(client, link)
-    assert "Xác nhận check-in" in client.get(link).get_data(as_text=True)
+    assert "Xác nhận vào ca" in client.get(link).get_data(as_text=True)
     r = client.post(link, data={"_csrf": token, "shift_id": s["id"], "action": "approve", "note": "ok"},
                     headers={"Referer": link})
     assert r.status_code == 302

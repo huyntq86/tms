@@ -10,7 +10,7 @@
   <h2 class="wide">Thêm đơn giá / phiên bản giá mới</h2>
   <label>Loại container<select name="work_type_id" required>{% for w in work_types if w.active %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}</select></label>
   <label>Khu vực<select name="area_id" required>{% for a in areas if a.active %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>
-  <label>Đơn giá (VND)<input type="number" name="price" min="0" step="1" required></label>
+  <label>Đơn giá (VND)<input data-money name="price" required></label>
   <label>Hiệu lực từ<input type="date" name="valid_from" value="{{ tomorrow.isoformat() }}" required></label>
   <label>Áp dụng đến hết ngày (tùy chọn)<input type="date" name="valid_to_incl"></label>
   <label class="wide">Ghi chú<input name="note" maxlength="255"></label>

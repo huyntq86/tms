@@ -27,7 +27,7 @@
         <td>{{ p.closed_at | dt }}</td>
         <td><a href="{{ url_for('admin.period_detail', period_id=p.id) }}">Mở</a></td>
       </tr>
-    {% else %}<tr><td colspan="7" class="empty">Chưa có kỳ lương. Kỳ cũng được tự tạo khi tài xế check-in ngày đầu tháng.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="7" class="empty">Chưa có kỳ lương. Kỳ cũng được tự tạo khi tài xế chấm công ngày đầu tháng.</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

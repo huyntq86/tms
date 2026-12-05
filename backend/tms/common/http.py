@@ -15,7 +15,7 @@ def parse_body(model: type[T]) -> T:
     if data is None:
         data = {}
     if not isinstance(data, dict):
-        raise Unprocessable("Body phải là JSON object")
+        raise Unprocessable("Dữ liệu gửi lên không đúng định dạng")
     return model.model_validate(data)
 
 

@@ -63,7 +63,7 @@ class Location(TimestampMixin, Model):
     lat: Mapped[float | None] = mapped_column(Float)
     lng: Mapped[float | None] = mapped_column(Float)
     radius_m: Mapped[int] = mapped_column(Integer, default=300)
-    allow_checkin: Mapped[bool] = mapped_column(default=False)  # điểm được phép check-in ca
+    allow_checkin: Mapped[bool] = mapped_column(default=False)  # điểm được phép vào ca
     active: Mapped[bool] = mapped_column(default=True)
 
     area = relationship("WorkingArea")

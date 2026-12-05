@@ -31,7 +31,7 @@ MENU_GROUPS = [
         ("Ca trực điều độ", "admin.duty", (P.DUTY,)),
     ]),
     ("Tài xế & đội xe", "truck", [
-        ("Ca tài xế (check-in)", "admin.shifts", (P.SHIFT_REVIEW, P.TRACK_VIEW)),
+        ("Ca tài xế (vào ca)", "admin.shifts", (P.SHIFT_REVIEW, P.TRACK_VIEW)),
         ("Bản đồ theo dõi", "admin.tracking", (P.TRACK_VIEW,)),
         ("Chấm công ngày & duyệt", "admin.attendances", (P.ATT_REVIEW, P.ATT_VIEW)),
         ("Nghỉ phép", "admin.leaves", (P.LEAVE_APPROVE,)),
@@ -47,7 +47,7 @@ MENU_GROUPS = [
         ("Thưởng / phạt tài xế", "admin.pay_items", (P.PAYITEM_CREATE, P.PAYITEM_APPROVE)),
     ]),
     ("Lương & báo cáo", "chart", [
-        ("Dashboard chi phí", "admin.cost_dashboard", (P.PROFIT_VIEW, P.REPORT_VIEW)),
+        ("Tổng hợp chi phí", "admin.cost_dashboard", (P.PROFIT_VIEW, P.REPORT_VIEW)),
         ("Lãi lỗ chuyến", "admin.profit", (P.PROFIT_VIEW,)),
         ("Báo cáo vận hành", "admin.reports2", (P.REPORT_VIEW,)),
         ("Kỳ lương tài xế", "admin.periods", (P.PERIOD_VIEW,)),
@@ -214,7 +214,9 @@ def f_int(name, required=False):
     try:
         return int(v)
     except ValueError as exc:
-        raise AppError(f"{name} phải là số nguyên", status=422) from exc
+        from ..common.wording import field_label
+
+        raise AppError(f"{field_label(name)} phải là số nguyên", status=422) from exc
 
 
 def f_date(name, required=False):
@@ -231,10 +233,12 @@ def f_decimal(name, required=False):
     v = f_str(name, required)
     if v is None:
         return None
+    from ..common.wording import field_label, parse_money_text
+
     try:
-        return Decimal(v.replace(" ", "").replace(",", ""))
+        return Decimal(parse_money_text(v))
     except InvalidOperation as exc:
-        raise AppError(f"{name} phải là số", status=422) from exc
+        raise AppError(f"{field_label(name)} phải là số", status=422) from exc
 
 
 def a_int(name):
@@ -286,6 +290,12 @@ def _unread(user):
 
 
 def register_template_helpers(app_or_bp):
+    from ..common.wording import audit_action_label, audit_entity_label, choice_label
+
+    app_or_bp.add_app_template_global(choice_label, "choice_label")
+    app_or_bp.add_app_template_global(audit_action_label, "audit_action_label")
+    app_or_bp.add_app_template_global(audit_entity_label, "audit_entity_label")
+
     @app_or_bp.app_template_global("fleet_quota")
     def _fleet_quota():
         from ..services import quota

@@ -88,7 +88,7 @@ def _replay(existing: IdempotencyKey, req_hash: str):
     if existing.request_hash != req_hash:
         raise Conflict("Idempotency-Key đã được dùng cho yêu cầu khác", code="IDEMPOTENCY_KEY_REUSED")
     if existing.response_status == IN_PROGRESS:
-        raise Conflict("Yêu cầu với key này đang được xử lý, vui lòng thử lại", code="REQUEST_IN_PROGRESS")
+        raise Conflict("Thao tác này đang được xử lý, vui lòng chờ giây lát rồi thử lại", code="REQUEST_IN_PROGRESS")
     resp = jsonify(existing.response_body)
     resp.status_code = existing.response_status
     resp.headers["Idempotent-Replayed"] = "true"

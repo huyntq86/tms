@@ -598,7 +598,7 @@ class _ContainerSheetState extends State<_ContainerSheet> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               labelText: 'Số container',
-              errorText: validNo ? null : 'Sai số kiểm tra ISO (4 chữ + 7 số)',
+              errorText: validNo ? null : 'Số cont chưa đúng (4 chữ + 7 số, số cuối là số kiểm tra)',
             ),
           ),
           const SizedBox(height: 8),

@@ -86,7 +86,7 @@ class _SettlementRequestFormScreenState extends State<SettlementRequestFormScree
       .fold<num>(0, (a, e) => a + (num.tryParse('${e['total']}') ?? 0));
 
   void _syncAmount() {
-    if (!_amountTouched) _amount.text = _sum.round().toString();
+    if (!_amountTouched) _amount.text = groupThousands(_sum.round().toString());
   }
 
   Future<void> _submit() async {
@@ -170,9 +170,11 @@ class _SettlementRequestFormScreenState extends State<SettlementRequestFormScree
         TextField(
           controller: _amount,
           keyboardType: TextInputType.number,
+          inputFormatters: [MoneyInputFormatter()],
           onChanged: (_) => setState(() => _amountTouched = true),
           decoration: InputDecoration(
-            labelText: 'Số tiền đề nghị giải trừ (đ) *',
+            labelText: 'Số tiền đề nghị giải trừ *',
+            suffixText: 'đ',
             helperText: diff == 0 ? null : 'Chênh ${formatVnd(diff.round().toString())} so với tổng các khoản',
           ),
         ),

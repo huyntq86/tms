@@ -111,7 +111,7 @@ class _DispatchNewScreenState extends State<DispatchNewScreen> {
     for (final c in conts) {
       final no = c['container_no'] as String?;
       if (no != null && !ContainerNo.valid(no)) {
-        showError(context, Exception('Số cont $no sai số kiểm tra ISO'));
+        showError(context, Exception('Số cont $no chưa đúng, kiểm tra lại từng ký tự'));
         return;
       }
     }
@@ -317,7 +317,7 @@ class _DispatchNewScreenState extends State<DispatchNewScreen> {
         if (opt['can_force'] == true)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(_tripMode ? 'Vẫn giao khi có cảnh báo' : 'Vẫn giao khi tài xế chưa check-in / có cảnh báo'),
+            title: Text(_tripMode ? 'Vẫn giao khi có cảnh báo' : 'Vẫn giao khi tài xế chưa vào ca / có cảnh báo'),
             value: _force,
             onChanged: (v) => setState(() => _force = v),
           ),

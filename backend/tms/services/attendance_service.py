@@ -1,4 +1,4 @@
-"""M04: check-in, dòng sản lượng, tính tiền + snapshot, gửi duyệt, lịch sử."""
+"""M04: vào ca, dòng sản lượng, tính tiền + snapshot, gửi duyệt, lịch sử."""
 
 from datetime import date
 from decimal import Decimal
@@ -107,7 +107,7 @@ def _validate_qty(qty) -> int:
     return qty
 
 
-# ---------- check-in ----------
+# ---------- vào ca ----------
 
 def check_in(user: User, vehicle_id: int | None = None, reason: str | None = None,
              note: str | None = None) -> Attendance:
@@ -123,7 +123,7 @@ def check_in(user: User, vehicle_id: int | None = None, reason: str | None = Non
         select(Attendance).where(Attendance.driver_id == driver.id, Attendance.work_date == work_date)
     )
     if existing:
-        raise Conflict("Hôm nay bạn đã check-in", code="ALREADY_CHECKED_IN", extra={"attendance_id": existing.id})
+        raise Conflict("Hôm nay bạn đã chấm công", code="ALREADY_CHECKED_IN", extra={"attendance_id": existing.id})
 
     default = fleet_service.default_vehicle(driver.id, work_date)
     actual = _active_vehicle(vehicle_id) if vehicle_id else default
@@ -151,7 +151,7 @@ def check_in(user: User, vehicle_id: int | None = None, reason: str | None = Non
         db.session.flush()
     except IntegrityError as exc:
         db.session.rollback()
-        raise Conflict("Hôm nay bạn đã check-in", code="ALREADY_CHECKED_IN") from exc
+        raise Conflict("Hôm nay bạn đã chấm công", code="ALREADY_CHECKED_IN") from exc
     if changed:
         db.session.add(VehicleChangeLog(attendance_id=att.id, default_plate=att.default_plate,
                                         actual_plate=att.actual_plate, reason=reason, actor_id=user.id))

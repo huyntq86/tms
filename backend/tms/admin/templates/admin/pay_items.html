@@ -7,7 +7,7 @@
 <label>Tài xế<select name="driver_id">{% for d in drivers %}<option value="{{ d.id }}">{{ d.driver_code }} · {{ d.full_name }}</option>{% endfor %}</select></label>
 <label>Kỳ<select name="period_id">{% for p in periods %}<option value="{{ p.id }}">{{ p.code }}</option>{% endfor %}</select></label>
 <label>Loại<select name="kind"><option value="BONUS">Thưởng</option><option value="PENALTY">Phạt</option><option value="ADD">Cộng khác</option><option value="DEDUCT">Trừ khác</option></select></label>
-<label>Số tiền (dương)<input name="amount" required></label><label>Lý do<input name="reason" required></label><label>ID chuyến<input name="trip_id"></label>
+<label>Số tiền (dương)<input data-money name="amount" required></label><label>Lý do<input name="reason" required></label><label>ID chuyến<input name="trip_id"></label>
 <label style="flex-direction:row"><input type="checkbox" name="taxable" checked style="width:auto"> Chịu thuế TNCN</label><div><button class="btn">Thêm</button></div></form>{% endif %}
 <div class="card"><form method="get" class="actions"><label>Kỳ<select name="period_id"><option value="">Tất cả</option>{% for p in periods %}<option value="{{ p.id }}" {{ 'selected' if request.args.period_id == p.id|string }}>{{ p.code }}</option>{% endfor %}</select></label><button class="btn ghost">Lọc</button></form>
 <table><thead><tr><th>Kỳ</th><th>Tài xế</th><th>Loại</th><th class="num">Số tiền</th><th>Lý do</th><th>TT</th><th></th></tr></thead>

@@ -47,7 +47,7 @@ USERS = [  # (tên đăng nhập, họ tên, vai trò, thuộc đội demo)
 AREAS = [("DEMO-CATLAI", "Demo · Cát Lái"), ("DEMO-BINHDUONG", "Demo · Bình Dương"),
          ("DEMO-DONGNAI", "Demo · Đồng Nai")]
 
-LOCATIONS = [  # (mã, tên, loại, vùng, lat, lng, bán kính, cho check-in ca, khách)
+LOCATIONS = [  # (mã, tên, loại, vùng, lat, lng, bán kính, cho vào ca, khách)
     ("DEMO-CATLAI", "Demo · Cảng Cát Lái", "PORT", "DEMO-CATLAI", 10.7626, 106.7880, 1500, False, None),
     ("DEMO-ICDST", "Demo · ICD Sóng Thần", "DEPOT", "DEMO-BINHDUONG", 10.8962, 106.7406, 800, False, None),
     ("DEMO-DEPOTPL", "Demo · Depot Phước Long", "DEPOT", "DEMO-CATLAI", 10.8135, 106.7716, 600, False, None),
@@ -170,14 +170,14 @@ def operations(m: dict, echo) -> dict:
     def photo(user):
         return attachment_service.save(user, png, "demo.png").id
 
-    # tài xế demo check-in ca tại bãi xe demo
+    # tài xế demo vào ca tại bãi xe demo
     yard = locs["DEMO-BAIXE"]
     for i, d in enumerate(drivers):
         if open_shift(d.id) is None:
             user = u[f"demo_taixe{i + 1}"]
             shift_service.check_in(user, m["vehicles"][i].id, m["trailers"][i].id, lat=yard.lat, lng=yard.lng,
                                    accuracy_m=10, consent=True, photo_ids=[photo(user)], note="Ca demo")
-    echo("  + 3 tài xế demo đã check-in ca tại Demo · Bãi xe")
+    echo("  + 3 tài xế demo đã vào ca tại Demo · Bãi xe")
 
     def quick(kind, ref, cust, conts, a, b, c, driver=None, per_container=True):
         return dispatch_service.quick_dispatch(
