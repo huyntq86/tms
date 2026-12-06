@@ -2,7 +2,7 @@
 {% from "admin/_macros.html" import csrf, badge, pager with context %}
 {% block title %}Bảng điều độ{% endblock %}
 {% block content %}
-<div class="head"><div><h1>Bảng điều độ</h1><p class="sub">Giao lệnh cho tài xế đang trong ca; theo dõi trạng thái từng chặng; duyệt chuyến hoàn thành để tính lương.</p></div>
+<div class="head"><div><h1>Bảng điều độ <span style="font-size:13px;font-weight:400;vertical-align:middle">{{ dispatch_mode_note() }}</span></h1><p class="sub">Giao lệnh cho tài xế; theo dõi trạng thái từng chặng; duyệt chuyến hoàn thành để tính lương.</p></div>
 <form method="get" class="actions">
   <label>Trạng thái<select name="status"><option value="">Tất cả</option><option value="PLANNED,ASSIGNED,ACCEPTED,IN_PROGRESS" {{ 'selected' if request.args.status == 'PLANNED,ASSIGNED,ACCEPTED,IN_PROGRESS' }}>Đang mở</option>{% for k, l in TripStatus.LABELS.items() %}<option value="{{ k }}" {{ 'selected' if request.args.status == k }}>{{ l }}</option>{% endfor %}</select></label>
   <label>Tài xế<select name="driver_id"><option value="">Tất cả</option>{% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if request.args.driver_id == d.id|string }}>{{ d.driver_code }} · {{ d.full_name }}</option>{% endfor %}</select></label>

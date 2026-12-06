@@ -4,8 +4,46 @@
 {% block content %}
 <h1>Cấu hình nghiệp vụ</h1><p class="sub">Các lựa chọn chính sách (cách tính tiền chuyến, ca, tạm ứng, lương). Mỗi thay đổi được ghi nhật ký; chỉ ảnh hưởng tính toán từ lúc lưu.</p>
 <form method="post">{{ csrf() }}
-{% for group, items in groups.items() %}<div class="card"><h2>{{ group }}</h2><table>
-{% for it in items if it.key not in ('brand.logo_ver',) %}<tr><td style="width:46%"><strong>{{ it.description }}</strong></td><td>
+{% set mode_keys = ('dispatch.mode', 'dispatch.require_open_shift', 'dispatch.require_shift_to_accept') %}
+{% set ns = namespace(mode='TRIP', open_shift=True, to_accept=True) %}
+{% for group, items in groups.items() %}{% for it in items %}{% if it.key == 'dispatch.mode' %}{% set ns.mode = it.value %}{% elif it.key == 'dispatch.require_open_shift' %}{% set ns.open_shift = it.value %}{% elif it.key == 'dispatch.require_shift_to_accept' %}{% set ns.to_accept = it.value %}{% endif %}{% endfor %}{% endfor %}
+<div class="card" id="dispatch-mode"><h2>Cách giao việc cho tài xế</h2>
+<p class="muted" style="margin-top:0">Chọn một trong hai cách. Áp dụng ngay cho web điều độ, cổng tài xế và app (tài xế tải lại màn hình là thấy).</p>
+<div class="mode-pick">
+  <label class="mode-opt"><input type="radio" name="dispatch.mode" value="TRIP" {{ 'checked' if ns.mode != 'SHIFT' }} {{ 'disabled' if not has_perm(P.SETTINGS) }}>
+    <span><strong>Giao theo chuyến</strong><br><span class="muted">Điều độ giao thẳng chuyến cho tài xế, không cần tài xế vào ca. Tài xế nhận lệnh, báo mốc, kê chi phí trên từng chuyến. Phù hợp khi mới triển khai hoặc tài xế chạy không theo giờ cố định.</span></span></label>
+  <label class="mode-opt"><input type="radio" name="dispatch.mode" value="SHIFT" {{ 'checked' if ns.mode == 'SHIFT' }} {{ 'disabled' if not has_perm(P.SETTINGS) }}>
+    <span><strong>Giao theo ca</strong><br><span class="muted">Tài xế phải bấm "Vào ca" (nhận xe, ghi Km đầu ca) rồi mới được giao việc; cuối ngày "Kết thúc ca" với Km cuối ca. Trưởng ca quản lý ca, có thể giao bắt buộc khi cần.</span></span></label>
+</div>
+<div id="shift-opts" class="shift-opts">
+  <div class="muted" style="margin-bottom:6px">Tùy chọn khi giao theo ca:</div>
+  <label class="chk"><input type="hidden" name="dispatch.require_open_shift" value="off"><input type="checkbox" name="dispatch.require_open_shift" {{ 'checked' if ns.open_shift }} {{ 'disabled' if not has_perm(P.SETTINGS) }}> Chỉ giao chuyến cho tài xế đang trong ca (người có quyền duyệt vẫn được "giao bắt buộc")</label>
+  <label class="chk"><input type="hidden" name="dispatch.require_shift_to_accept" value="off"><input type="checkbox" name="dispatch.require_shift_to_accept" {{ 'checked' if ns.to_accept }} {{ 'disabled' if not has_perm(P.SETTINGS) }}> Tài xế phải vào ca mới được bấm "Nhận lệnh"</label>
+</div>
+</div>
+<style>
+.mode-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mode-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line,#ddd);border-radius:10px;padding:12px;cursor:pointer;font-weight:400}
+.mode-opt input{width:auto;margin-top:4px}
+.mode-opt:has(input:checked){border-color:var(--brand,#1d4ed8);box-shadow:0 0 0 2px color-mix(in srgb,var(--brand,#1d4ed8) 25%,transparent)}
+.shift-opts{margin-top:12px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--line,#ddd) 25%,transparent)}
+.shift-opts .chk{display:flex;gap:8px;align-items:center;font-weight:400;margin:4px 0}
+.shift-opts .chk input{width:auto}
+.shift-opts.off{opacity:.45}
+</style>
+<script>
+(function () {
+  var box = document.getElementById('shift-opts');
+  function sync() {
+    var shift = document.querySelector('input[name="dispatch.mode"][value="SHIFT"]').checked;
+    box.classList.toggle('off', !shift);
+  }
+  document.querySelectorAll('input[name="dispatch.mode"]').forEach(function (r) { r.addEventListener('change', sync); });
+  sync();
+})();
+</script>
+{% for group, items in groups.items() %}{% set shown = items | rejectattr('key', 'in', mode_keys + ('brand.logo_ver',)) | list %}{% if shown %}<div class="card"><h2>{{ group }}</h2><table>
+{% for it in shown %}<tr><td style="width:46%"><strong>{{ it.description }}</strong></td><td>
 {% if it.kind == 'bool' %}<input type="hidden" name="{{ it.key }}" value="off"><input type="checkbox" name="{{ it.key }}" {{ 'checked' if it.value }} style="width:auto" {{ 'disabled' if not has_perm(P.SETTINGS) }}>
 {% elif it.kind == 'choice' %}<select name="{{ it.key }}">{% for c in it.choices %}<option value="{{ c }}" {{ 'selected' if it.value == c }}>{{ choice_label(it.key, c) }}</option>{% endfor %}</select>
 {% elif it.key == 'trip.photo_required_legs' %}<input type="hidden" name="{{ it.key }}" value="">{% for code, label in LegType.LABELS.items() %}<label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" name="{{ it.key }}" value="{{ code }}" style="width:auto" {{ 'checked' if code in it.value }}> {{ label }}</label>{% endfor %}
@@ -15,7 +53,7 @@
 {% elif it.kind == 'json' %}<textarea name="{{ it.key }}" rows="3" class="mono">{{ it.value|tojson }}</textarea>
 {% elif it.kind == 'money' %}<input name="{{ it.key }}" value="{{ it.value }}" data-money>
 {% else %}<input name="{{ it.key }}" value="{{ it.value }}">{% endif %}
-<span class="muted">mặc định: {{ it.default|tojson }}</span></td></tr>{% endfor %}</table></div>{% endfor %}
+<span class="muted">mặc định: {{ it.default|tojson }}</span></td></tr>{% endfor %}</table></div>{% endif %}{% endfor %}
 {% if has_perm(P.SETTINGS) %}<button class="btn">Lưu cấu hình</button>{% endif %}
 </form>
 {% endblock %}

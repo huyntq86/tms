@@ -2,7 +2,7 @@
 {% from "admin/_macros.html" import csrf with context %}
 {% block title %}Lệnh điều độ mới{% endblock %}
 {% block content %}
-<div class="head"><div><h1>Lệnh điều độ mới</h1>
+<div class="head"><div><h1>Lệnh điều độ mới <span style="font-size:13px;font-weight:400;vertical-align:middle">{{ dispatch_mode_note() }}</span></h1>
 <p class="sub">Một bước: booking xuất / bill nhập, container, các điểm và giao tài xế. Tài xế nhận lệnh trên app, báo từng chặng: <b>xuất</b> lấy rỗng → đóng hàng → hạ bãi; <b>nhập</b> lấy hàng → rút hàng → trả rỗng.</p></div></div>
 <form class="card form" method="post" id="qd">{{ csrf() }}
 <h2 class="wide">1. Booking / bill</h2>

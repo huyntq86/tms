@@ -296,6 +296,22 @@ def register_template_helpers(app_or_bp):
     app_or_bp.add_app_template_global(audit_action_label, "audit_action_label")
     app_or_bp.add_app_template_global(audit_entity_label, "audit_entity_label")
 
+    @app_or_bp.app_template_global("dispatch_mode_note")
+    def _dispatch_mode_note():
+        """Nhãn nhỏ trên trang điều độ: đang giao theo chuyến hay theo ca, kèm link đổi (nếu có quyền)."""
+        from markupsafe import Markup, escape
+
+        from ..services import dispatch_service
+
+        trip = dispatch_service.trip_mode()
+        text = "Đang giao theo chuyến (không bắt buộc vào ca)" if trip else "Đang giao theo ca (tài xế phải vào ca)"
+        user = getattr(g, "user", None)
+        link = ""
+        if user is not None and has_perm(user, P.SETTINGS):
+            link = f' · <a href="{escape(url_for("admin.settings"))}#dispatch-mode">Đổi cách giao việc</a>'
+        return Markup(f'<span class="badge {"b-LOCKED" if trip else "b-PENDING"}">{escape(text)}</span>'
+                      f'<span class="muted" style="font-size:12px">{link}</span>')
+
     @app_or_bp.app_template_global("fleet_quota")
     def _fleet_quota():
         from ..services import quota
