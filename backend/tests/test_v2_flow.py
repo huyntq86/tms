@@ -141,7 +141,7 @@ def test_out_of_zone_shift_needs_review(api):
     assert r.status_code == 201
     s = r.get_json()
     assert s["checkin_in_zone"] is False and "ngoài điểm" in s["review_reason"]
-    assert api.post("taixe1", "/api/v1/me/shift/check-out", json={}).get_json()["status"] == "NEEDS_REVIEW"
+    assert api.post("taixe1", "/api/v1/me/shift/check-out", json={"odo": 1000}).get_json()["status"] == "NEEDS_REVIEW"
     r = api.post("truongca", f"/api/v1/shifts/{s['id']}/review", json={"approve": True, "note": "đi từ nhà"})
     assert r.status_code == 200 and r.get_json()["status"] == "APPROVED"
 
@@ -154,7 +154,7 @@ def test_cannot_checkout_with_running_trip(api):
     api.post("taixe1", f"/api/v1/trips/{trip['id']}/accept")
     api.post("taixe1", f"/api/v1/me/trips/{trip['id']}/milestone",
              json={"leg_id": trip["legs"][0]["id"], "action": "ARRIVE"})
-    r = api.post("taixe1", "/api/v1/me/shift/check-out", json={})
+    r = api.post("taixe1", "/api/v1/me/shift/check-out", json={"odo": 1000})
     assert r.status_code == 409
 
 
@@ -262,7 +262,7 @@ def test_payroll_trip_mode(api):
     run_trip(api, trip)
     t = api.post("truongca", f"/api/v1/trips/{trip['id']}/approve").get_json()
     pid = t["period_id"]
-    api.post("taixe1", "/api/v1/me/shift/check-out", json=BAIXE)
+    api.post("taixe1", "/api/v1/me/shift/check-out", json={**BAIXE, "odo": 1000})
     r = api.post("ketoan", f"/api/v1/payroll-periods/{pid}/mode", json={"mode": "TRIP"})
     assert r.status_code == 200 and r.get_json()["mode"] == "TRIP"
     # thưởng
@@ -347,3 +347,52 @@ def test_team_scope_only_for_team_roles(app, api):
         assert [s.team_id for s in d.scopes] == [1]
         d = user_service.update_user(d.id, role="CASHIER")
         assert d.scopes == []
+
+
+def test_checkout_requires_end_odo(api):
+    shift_in(api, odo=600)
+    r = api.post("taixe1", "/api/v1/me/shift/check-out", json={})
+    assert r.status_code == 422, r.get_json()
+    assert "Km" in str(r.get_json())
+    assert api.post("taixe1", "/api/v1/me/shift/check-out", json={"odo": 500}).status_code == 422
+    assert api.post("taixe1", "/api/v1/me/shift/check-out", json={"odo": 650}).status_code == 200
+
+
+def test_reassign_blocks_leave_and_old_driver_loses_actions(app, api):
+    from datetime import timedelta
+
+    from tms.common.timeutil import business_date
+    from tms.extensions import db
+    from tms.models import LeaveRequest
+
+    oid = make_export(api)
+    trip = api.post("dieudo", f"/api/v1/orders/{oid}/trips", json={}).get_json()["items"][0]
+    tid, legs = trip["id"], trip["legs"]
+    assert api.post("dieudo", f"/api/v1/trips/{tid}/assign", json={"driver_id": 1}).status_code == 200
+    assert api.post("taixe1", f"/api/v1/trips/{tid}/accept").status_code == 200
+    r = api.post("taixe1", f"/api/v1/me/trips/{tid}/milestone",
+                 json={"leg_id": legs[0]["id"], "action": "DONE", "photo_ids": [upload(api, "taixe1")]})
+    assert r.status_code == 200, r.get_json()
+    with app.app_context():  # tài xế 2 có đơn nghỉ đã duyệt hôm nay
+        d = business_date()
+        lv = LeaveRequest(driver_id=2, date_from=d - timedelta(days=1), date_to=d + timedelta(days=1),
+                          leave_type="PAID", status="APPROVED")
+        db.session.add(lv)
+        db.session.commit()
+        lv_id = lv.id
+    r = api.post("dieudo", f"/api/v1/trips/{tid}/reassign", json={"driver_id": 2, "reason": "xe hỏng"})
+    assert r.status_code == 409 and "nghỉ phép" in str(r.get_json())
+    with app.app_context():
+        db.session.delete(db.session.get(LeaveRequest, lv_id))
+        db.session.commit()
+    r = api.post("dieudo", f"/api/v1/trips/{tid}/reassign", json={"driver_id": 2, "reason": "xe hỏng"})
+    assert r.status_code == 200, r.get_json()
+    # tài xế cũ vẫn xem được nhưng không thao tác nữa
+    got = api.get("taixe1", f"/api/v1/trips/{tid}").get_json()
+    assert got["handed_over"] is True
+    r = api.post("taixe1", f"/api/v1/me/trips/{tid}/milestone", json={"leg_id": legs[1]["id"], "action": "ARRIVE"})
+    assert r.status_code == 409 and "HANDED_OVER" in str(r.get_json())
+    r = api.post("taixe1", f"/api/v1/me/trips/{tid}/incident", json={"kind": "OTHER", "note": "x"})
+    assert r.status_code == 409
+    assert not [t for t in api.get("taixe1", "/api/v1/me/trips?active=1").get_json()["items"] if t["id"] == tid]
+    assert api.get("taixe2", f"/api/v1/trips/{tid}").get_json()["handed_over"] is False

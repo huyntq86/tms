@@ -124,6 +124,7 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _checkOut() async {
+    final odoStart = (_shift?['odo_start'] as num?)?.toInt();
     final odo = TextEditingController();
     final note = TextEditingController();
     final ok = await showDialog<bool>(
@@ -131,13 +132,31 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
       builder: (c) => AlertDialog(
         title: const Text('Kết thúc ca'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: odo, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Số km đồng hồ (nếu có)')),
+          TextField(
+              controller: odo,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                  labelText: 'Số Km đồng hồ cuối ca *',
+                  helperText: odoStart != null ? 'Từ $odoStart trở lên (Km đầu ca)' : null)),
           const SizedBox(height: 8),
           TextField(controller: note, decoration: const InputDecoration(labelText: 'Ghi chú')),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Hủy')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Kết thúc ca')),
+          FilledButton(
+              onPressed: () {
+                final v = int.tryParse(odo.text.replaceAll(RegExp(r'[^0-9]'), ''));
+                if (v == null) {
+                  showError(c, 'Nhập số Km đồng hồ cuối ca trước khi kết thúc ca');
+                  return;
+                }
+                if (odoStart != null && v < odoStart) {
+                  showError(c, 'Km cuối ca phải từ $odoStart trở lên (Km đầu ca)');
+                  return;
+                }
+                Navigator.pop(c, true);
+              },
+              child: const Text('Kết thúc ca')),
         ],
       ),
     );
@@ -149,7 +168,7 @@ class _ShiftScreenState extends State<ShiftScreen> with WidgetsBindingObserver {
       await s.api.post('/api/v1/me/shift/check-out',
           body: {
             if (fix != null) ...fix.toJson(),
-            if (int.tryParse(odo.text) != null) 'odo': int.parse(odo.text),
+            'odo': int.parse(odo.text.replaceAll(RegExp(r'[^0-9]'), '')),
             if (note.text.trim().isNotEmpty) 'note': note.text.trim(),
           },
           idempotencyKey: PendingStore.newKey());

@@ -227,6 +227,7 @@ def dispatch_new():
         Trip.driver_id.isnot(None), Trip.status.in_(TripStatus.ACTIVE)).group_by(Trip.driver_id)).all())
     return render_template(
         "admin/dispatch_new.html", OrderKind=OrderKind, drivers=_drivers(), on_shift=on_shift, busy=busy,
+        on_leave=dispatch_service.on_leave_ids(),
         trip_mode=dispatch_service.trip_mode(),
         customers=db.session.scalars(select(Customer).where(Customer.active.is_(True)).order_by(Customer.name)).all(),
         lines=db.session.scalars(select(ShippingLine).order_by(ShippingLine.code)).all(),
@@ -340,7 +341,9 @@ def trip_detail(trip_id):
                            LegType=LegType, drivers=_drivers(),
                            equip=dispatch_service.equipment_board(exclude_trip_id=t.id),
                            partners=db.session.scalars(select(Partner).where(Partner.active.is_(True))).all(),
-                           problems={d.id: dispatch_service.availability_problems(d, None, None) for d in _drivers()})
+                           problems={d.id: dispatch_service.availability_problems(d, None, None)
+                                     + dispatch_service.leave_problems(d) for d in _drivers()},
+                           on_leave=dispatch_service.on_leave_ids())
 
 
 @bp.route("/attachments/<int:att_id>")

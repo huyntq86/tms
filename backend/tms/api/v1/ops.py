@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from ...common.errors import Unprocessable
 from ...common.http import paginate, parse_body
-from ...common.rbac import P, api_auth, current_user, has_perm, require_perm
+from ...common.rbac import P, api_auth, current_driver, current_user, has_perm, require_perm
 from ...common.serializers_v2 import attachment_out, event_out, order_out, shift_out, trip_out
 from ...extensions import db
 from ...models import Order
@@ -288,6 +288,8 @@ def get_trip(trip_id):
     user = current_user()
     t = dispatch_service.get_trip(user, trip_id)
     out = trip_out(t, full=user.role != "DRIVER")
+    if user.role == "DRIVER":  # chuyến đã chuyển cho tài xế khác: tài xế cũ chỉ xem, không thao tác
+        out["handed_over"] = t.driver_id != current_driver(user).id
     out["events"] = [event_out(e, attachment_service.list_for("TRIP_EVENT", e.id))
                      for e in dispatch_service.events(t)]
     return jsonify(out)
@@ -397,7 +399,7 @@ def availability():
         vid, tid = dispatch_service.default_equipment(d.id)
         veh = db.session.get(Vehicle, vid) if vid else None
         trl = db.session.get(Trailer, tid) if tid else None
-        problems = dispatch_service.availability_problems(d, veh, trl)
+        problems = dispatch_service.availability_problems(d, veh, trl) + dispatch_service.leave_problems(d)
         if dispatch_service.need_shift() and not sh:
             problems.append("Chưa vào ca")
         out.append({"driver_id": d.id, "code": d.driver_code, "name": d.full_name, "on_shift": bool(sh),

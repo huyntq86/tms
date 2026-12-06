@@ -409,6 +409,23 @@ def availability_problems(driver: Driver | None, vehicle: Vehicle | None, traile
     return problems
 
 
+def leave_problems(driver: Driver, day: date | None = None) -> list[str]:
+    """Tài xế có đơn nghỉ đã duyệt trùng ngày: không giao / không chuyển chuyến cho người đang nghỉ."""
+    day = day or business_date()
+    lv = db.session.scalar(select(LeaveRequest).where(
+        LeaveRequest.driver_id == driver.id, LeaveRequest.status == "APPROVED",
+        LeaveRequest.date_from <= day, LeaveRequest.date_to >= day).limit(1))
+    if not lv:
+        return []
+    return [f"Tài xế {driver.driver_code} đang nghỉ phép ({lv.date_from:%d/%m} – {lv.date_to:%d/%m})"]
+
+
+def on_leave_ids(day: date | None = None) -> set[int]:
+    day = day or business_date()
+    return set(db.session.scalars(select(LeaveRequest.driver_id).where(
+        LeaveRequest.status == "APPROVED", LeaveRequest.date_from <= day, LeaveRequest.date_to >= day)))
+
+
 def _expired_docs(owner_type: str, owner_id: int, day: date, who: str) -> list[str]:
     out = []
     for dt in DocType.BLOCKING:
@@ -530,10 +547,7 @@ def assign(user: User, trip_id: int, driver_id: int, vehicle_id: int | None = No
                                                           Trip.status.in_(TripStatus.ACTIVE)))
     if limit and active >= limit:
         problems.append(f"Tài xế đang có {active} lệnh chưa xong (tối đa {limit})")
-    if db.session.scalar(select(LeaveRequest.id).where(
-            LeaveRequest.driver_id == driver.id, LeaveRequest.status == "APPROVED",
-            LeaveRequest.date_from <= business_date(), LeaveRequest.date_to >= business_date())):
-        problems.append(f"Tài xế {driver.driver_code} có đơn nghỉ đã duyệt hôm nay")
+    problems += leave_problems(driver)
     if problems and not (force and has_perm(user, P.TRIP_APPROVE)):
         raise Conflict("Không giao được chuyến: " + "; ".join(problems), code="NOT_AVAILABLE",
                        extra={"problems": problems})
@@ -600,17 +614,22 @@ def outsource(user: User, trip_id: int, partner_id: int, partner_cost: Decimal |
     return trip
 
 
-def _driver_trip(user: User, trip_id: int) -> tuple[Trip, Driver]:
+def _driver_trip(user: User, trip_id: int, acting: bool = False) -> tuple[Trip, Driver]:
+    """acting=True: thao tác trên chuyến (nhận lệnh, báo mốc, sửa số cont, báo sự cố) chỉ dành cho tài xế
+    đang được giao. Tài xế cũ sau khi chuyến chuyển người vẫn xem được (và kê chi phí phần mình đã chạy)."""
     driver = current_driver(user)
     trip = _lock_trip(trip_id)
     if trip.driver_id != driver.id and not any(lg.driver_id == driver.id for lg in trip.legs):
         raise NotFound("Không tìm thấy chuyến")
+    if acting and trip.driver_id != driver.id:
+        raise Conflict(f"Chuyến {trip.code} đã chuyển cho tài xế khác, bạn không thao tác trên chuyến này nữa",
+                       code="HANDED_OVER")
     return trip, driver
 
 
 def respond(user: User, trip_id: int, accept: bool, reason: str | None = None) -> Trip:
     """Tài xế nhận / từ chối lệnh."""
-    trip, driver = _driver_trip(user, trip_id)
+    trip, driver = _driver_trip(user, trip_id, acting=True)
     if trip.status != TripStatus.ASSIGNED:
         raise Conflict("Lệnh không ở trạng thái chờ nhận", code="INVALID_STATE")
     if accept and need_shift("dispatch.require_shift_to_accept") and not open_shift(driver.id):
@@ -659,7 +678,7 @@ def milestone(user: User, trip_id: int, leg_id: int, action: str, lat: float | N
     if action not in ("ARRIVE", "DONE"):
         raise Unprocessable("Thao tác báo mốc chỉ có Đã đến hoặc Hoàn thành")
     if has_perm(user, P.ATT_OWN):
-        trip, driver = _driver_trip(user, trip_id)
+        trip, driver = _driver_trip(user, trip_id, acting=True)
         if need_shift() and not open_shift(driver.id):
             raise Conflict("Bạn cần vào ca trước khi báo mốc", code="NO_OPEN_SHIFT")
     else:
@@ -738,7 +757,7 @@ def driver_set_container(user: User, trip_id: int, container_id: int, container_
                          seal_no: str | None = None, photo_ids: list[int] | None = None,
                          note: str | None = None) -> Trip:
     """Tài xế cập nhật số cont / seal (quét camera) bất cứ lúc nào trong chuyến; điều độ được báo nếu sửa số cũ."""
-    trip, _driver = _driver_trip(user, trip_id)
+    trip, _driver = _driver_trip(user, trip_id, acting=True)
     if trip.status not in (TripStatus.ACCEPTED, TripStatus.IN_PROGRESS, TripStatus.COMPLETED):
         raise Conflict("Chuyến chưa nhận hoặc đã chốt, không sửa số cont được", code="INVALID_STATE")
     c = next((x for x in trip.containers if x.id == container_id), None)
@@ -772,7 +791,7 @@ def driver_set_container(user: User, trip_id: int, container_id: int, container_
 def incident(user: User, trip_id: int, kind: str, note: str, lat: float | None = None, lng: float | None = None,
              photo_ids: list[int] | None = None) -> TripEvent:
     if has_perm(user, P.ATT_OWN):
-        trip, driver = _driver_trip(user, trip_id)
+        trip, driver = _driver_trip(user, trip_id, acting=True)
     else:
         require_perm(user, P.DISPATCH)
         trip = _lock_trip(trip_id)
@@ -832,10 +851,12 @@ def reassign_remaining(user: User, trip_id: int, driver_id: int, vehicle_id: int
         vehicle_id = default_equipment(driver.id)[0]
     vehicle = _get(Vehicle, vehicle_id, "xe") if vehicle_id else None
     problems = availability_problems(driver, vehicle, None) + equipment_conflicts(driver.id, vehicle, None, trip.id)
+    problems += leave_problems(driver)
     if need_shift() and not shift:
         problems.append(f"Tài xế {driver.driver_code} chưa vào ca")
     if problems:
-        raise Conflict("; ".join(problems), code="NOT_AVAILABLE")
+        raise Conflict("Không đổi được tài xế: " + "; ".join(problems), code="NOT_AVAILABLE",
+                       extra={"problems": problems})
     old = trip.driver_id
     for lg in trip.legs:
         if lg.status in (LegStatus.PENDING, LegStatus.ARRIVED):
@@ -1033,8 +1054,8 @@ def my_trips_stmt(user: User, active_only: bool = False):
     driver = current_driver(user)
     stmt = select(Trip).where((Trip.driver_id == driver.id) | Trip.id.in_(
         select(TripLeg.trip_id).where(TripLeg.driver_id == driver.id))).order_by(Trip.id.desc())
-    if active_only:
-        stmt = stmt.where(Trip.status.in_(TripStatus.ACTIVE))
+    if active_only:  # chuyến đã chuyển cho người khác không còn là lệnh đang chạy của mình
+        stmt = stmt.where(Trip.status.in_(TripStatus.ACTIVE), Trip.driver_id == driver.id)
     return stmt
 
 

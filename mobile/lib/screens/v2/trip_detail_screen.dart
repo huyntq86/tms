@@ -180,8 +180,19 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     final theme = Theme.of(context);
     final legs = (t['legs'] as List).cast<Map<String, dynamic>>();
     final status = t['status'] as String;
-    final running = status == 'ACCEPTED' || status == 'IN_PROGRESS';
+    // chuyến đã chuyển cho tài xế khác: tài xế cũ chỉ xem lại, không thao tác
+    final mine = t['handed_over'] != true;
+    final running = mine && (status == 'ACCEPTED' || status == 'IN_PROGRESS');
     return ListView(padding: const EdgeInsets.all(16), children: [
+      if (!mine)
+        Card(
+          color: const Color(0xFFFFF1E5),
+          child: const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text('Chuyến này đã chuyển cho tài xế khác. Bạn chỉ xem lại được, không báo mốc / sự cố được nữa. '
+                'Chi phí bạn đã chi cho phần đường mình chạy vẫn kê được bên dưới.'),
+          ),
+        ),
       Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -200,7 +211,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             for (final c in (t['containers'] as List).cast<Map<String, dynamic>>())
               Row(children: [
                 Expanded(child: KeyValue('Container ${c['size']}', '${c['no'] ?? '(chưa có số)'}  seal ${c['seal'] ?? '—'}')),
-                if (status == 'ACCEPTED' || status == 'IN_PROGRESS' || status == 'COMPLETED')
+                if (mine && (status == 'ACCEPTED' || status == 'IN_PROGRESS' || status == 'COMPLETED'))
                   TextButton.icon(
                     onPressed: _busy ? null : () => _fixContainer(c),
                     icon: const Icon(Icons.document_scanner_outlined, size: 18),
@@ -211,7 +222,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           ]),
         ),
       ),
-      if (status == 'ASSIGNED')
+      if (mine && status == 'ASSIGNED')
         Row(children: [
           Expanded(child: OutlinedButton(onPressed: _busy ? null : _reject, child: const Text('Từ chối'))),
           const SizedBox(width: 12),
@@ -226,7 +237,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             onPressed: _busy ? null : _incident,
             icon: const Icon(Icons.report_problem_outlined),
             label: const Text('Báo sự cố')),
-      if (running || status == 'COMPLETED') ...[
+      if (running || status == 'COMPLETED' || !mine) ...[
         const SizedBox(height: 12),
         _expenseSection(theme),
       ],

@@ -31,7 +31,7 @@ def test_checkout_releases_unstarted_trips(api):
     shift_in(api)
     api.post("dieudo", f"/api/v1/trips/{t['id']}/assign", json={"driver_id": 1})
     api.post("taixe1", f"/api/v1/trips/{t['id']}/accept")
-    r = api.post("taixe1", "/api/v1/me/shift/check-out", json=BAIXE)
+    r = api.post("taixe1", "/api/v1/me/shift/check-out", json={**BAIXE, "odo": 1000})
     assert r.status_code == 200 and "Trả lại lệnh" in (r.get_json()["note"] or "")
     assert api.get("dieudo", f"/api/v1/trips/{t['id']}").get_json()["status"] == "PLANNED"
     notes = api.get("dieudo", "/api/v1/me/notifications").get_json()["items"]
@@ -146,4 +146,4 @@ def test_shift_lead_confirms_open_checkin_from_notification(api, app, client):
     got = api.get("truongca", "/api/v1/shifts").get_json()["items"][0]
     assert got["status"] == "OPEN" and not got["review_reason"]
     # check-out bình thường sau khi đã xác nhận: không phải duyệt lại
-    assert api.post("taixe1", "/api/v1/me/shift/check-out", json=BAIXE).get_json()["status"] == "CLOSED"
+    assert api.post("taixe1", "/api/v1/me/shift/check-out", json={**BAIXE, "odo": 1000}).get_json()["status"] == "CLOSED"

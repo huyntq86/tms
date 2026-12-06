@@ -175,8 +175,12 @@ def check_out(user: User, lat: float | None = None, lng: float | None = None, od
     if running:
         raise Conflict(f"Còn chuyến đang chạy ({', '.join(running)}). Hoàn thành hoặc báo trưởng ca bàn giao.",
                        code="TRIP_RUNNING")
+    if odo is None and shift.vehicle_id:
+        raise Unprocessable("Nhập số Km đồng hồ cuối ca trước khi kết thúc ca", code="ODO_REQUIRED",
+                            field_errors={"odo": ["Bắt buộc"]})
     if odo is not None and shift.odo_start is not None and odo < shift.odo_start:
-        raise Unprocessable("Km cuối ca nhỏ hơn km đầu ca", field_errors={"odo": ["Không hợp lệ"]})
+        raise Unprocessable(f"Km cuối ca ({odo:,}) nhỏ hơn Km đầu ca ({shift.odo_start:,})".replace(",", "."),
+                            field_errors={"odo": ["Không hợp lệ"]})
     _, in_zone = nearest_checkin_location(lat, lng)
     released = _release_unstarted_trips(driver, user, "Tài xế kết thúc ca")
     shift.checkout_at = utcnow()

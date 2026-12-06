@@ -175,7 +175,7 @@
       html += `<div class="card"><div class="dp-row"><div><h2 style="margin:0">Ca hôm nay</h2>
         <div class="muted">Xe ${esc(sh.plate || '—')}${sh.trailer ? ' · Romooc ' + esc(sh.trailer) : ''} · Vào ca ${hm(sh.checkin_at)}${sh.odo_start != null ? ' · Km đầu ' + sh.odo_start : ''}</div></div>
         ${badge(sh.status, sh.status_label)}</div>
-        <div class="form dp-form" style="margin-top:12px"><label>Km cuối ca<input id="odoEnd" inputmode="numeric"></label>
+        <div class="form dp-form" style="margin-top:12px"><label>Km cuối ca *<input id="odoEnd" inputmode="numeric" required placeholder="${sh.odo_start != null ? 'Từ ' + sh.odo_start + ' trở lên' : ''}"></label>
         <label>Ghi chú<input id="outNote"></label><div><button class="btn warn" id="btnOut">Kết thúc ca</button></div></div></div>`;
     } else {
       const o = await get('/me/shift/options');
@@ -198,6 +198,8 @@
     if (sh) {
       $('#btnOut').onclick = (ev) => run(ev.target, async () => {
         const odo = num('#odoEnd');
+        if (odo == null || Number.isNaN(odo)) { $('#odoEnd').focus(); throw new Error('Nhập số Km đồng hồ cuối ca trước khi kết thúc ca'); }
+        if (sh.odo_start != null && odo < sh.odo_start) { $('#odoEnd').focus(); throw new Error(`Km cuối ca phải từ ${sh.odo_start} trở lên (Km đầu ca)`); }
         await post('/me/shift/check-out', { ...(await where()), odo, note: val('#outNote') || null }, { idem: uuid() });
       }, 'Đã kết thúc ca', () => show('home'));
     } else {
@@ -217,7 +219,7 @@
     const conts = (t.containers || []).map((c) => c.no || c.size).join(', ');
     return `<div class="card dp-item" data-trip="${t.id}"><div class="dp-row"><div>
       <strong>${esc(t.code)}</strong> · ${esc(kindLabel(t.order_kind))} ${esc(t.order_ref)}<div class="muted">${esc(t.customer || '')}${conts ? ' · ' + esc(conts) : ''}</div>
-      <div class="muted">${(t.legs || []).map((l) => esc(l.location || l.label)).join(' → ')}</div></div>${badge(t.status, t.status_label)}</div></div>`;
+      <div class="muted">${(t.legs || []).map((l) => esc(l.location || l.label)).join(' → ')}</div></div>${t.handed_over ? badge('CANCELLED', 'Đã chuyển người khác') : badge(t.status, t.status_label)}</div></div>`;
   }
   function bindTripCards() {
     view.querySelectorAll('[data-trip]').forEach((el) => { el.onclick = () => show('trip', Number(el.dataset.trip)); });
@@ -234,7 +236,8 @@
     const t = all.items.find((x) => x.id === id);
     if (!t) throw new Error('Không tìm thấy chuyến');
     const ex = await get(`/me/trips/${id}/expenses`);
-    const running = ['ACCEPTED', 'IN_PROGRESS'].includes(t.status);
+    const mine = !t.handed_over;   // chuyến đã chuyển cho tài xế khác: chỉ xem
+    const running = mine && ['ACCEPTED', 'IN_PROGRESS'].includes(t.status);
     const next = t.legs.find((l) => l.id === t.next_leg_id);
     let html = `<button class="btn ghost dp-back" id="back">← Danh sách chuyến</button>
       <div class="card"><div class="dp-row"><h2 style="margin:0">${esc(t.code)}</h2>${badge(t.status, t.status_label)}</div>
@@ -242,16 +245,19 @@
       ${t.shipping_line ? `<dt>Hãng tàu</dt><dd>${esc(t.shipping_line)}</dd>` : ''}${t.cutoff_cy ? `<dt>Cắt máng</dt><dd>${hm(t.cutoff_cy)}</dd>` : ''}
       <dt>Xe / romooc</dt><dd>${esc(t.plate || '—')}${t.trailer ? ' / ' + esc(t.trailer) : ''}</dd><dt>Giờ dự kiến</dt><dd>${hm(t.planned_start)}</dd>
       ${t.dispatch_note ? `<dt>Ghi chú điều độ</dt><dd>${esc(t.dispatch_note)}</dd>` : ''}</dl>`;
-    if (t.status === 'ASSIGNED') {
+    if (!mine) {
+      html += '<div class="flash error" style="margin-top:10px">Chuyến này đã chuyển cho tài xế khác. Bạn chỉ xem lại được, không báo mốc / sự cố được nữa. Chi phí bạn đã chi cho phần đường mình chạy vẫn kê được bên dưới.</div>';
+    }
+    if (mine && t.status === 'ASSIGNED') {
       html += `<div class="dp-actions"><button class="btn" id="accept">Nhận lệnh</button><button class="btn danger" id="reject">Từ chối</button></div>`;
     }
     html += '</div><div class="dp-sec">Container</div>';
     html += t.containers.map((c) => `<div class="card"><div class="form dp-form">
       <label>Loại<input value="${esc(c.size)}" disabled></label>
-      <label>Số cont<input data-cno="${c.id}" value="${esc(c.no || '')}" style="text-transform:uppercase" placeholder="VD TGHU1234567"></label>
+      <label>Số cont<input data-cno="${c.id}" ${mine ? '' : 'disabled'} value="${esc(c.no || '')}" style="text-transform:uppercase" placeholder="VD TGHU1234567"></label>
       <label>Số seal<input data-cseal="${c.id}" value="${esc(c.seal || '')}"></label>
       <label>Ảnh cửa cont / seal<input type="file" data-cph="${c.id}" accept="image/*" multiple></label>
-      <div><button class="btn ghost" data-csave="${c.id}">Lưu số cont</button></div></div></div>`).join('') || '<div class="card empty">Chưa có container</div>';
+      ${mine ? `<div><button class="btn ghost" data-csave="${c.id}">Lưu số cont</button></div>` : ''}</div></div>`).join('') || '<div class="card empty">Chưa có container</div>';
     html += '<div class="dp-sec">Các chặng</div><div class="card"><ul class="dp-legs">' + t.legs.map((l) => `<li class="${esc(l.status)} ${l.id === t.next_leg_id ? 'next' : ''}">
       <div class="dp-row"><div><strong>${l.seq}. ${esc(l.label)}</strong> · ${esc(l.location || '—')}<div class="muted">${esc(l.address || '')}</div>
       <div class="muted">${l.arrived_at ? 'Đến ' + hm(l.arrived_at) : ''}${l.done_at ? ' · Xong ' + hm(l.done_at) : ''}</div></div>${badge(l.status, l.status_label)}</div></li>`).join('') + '</ul>';
