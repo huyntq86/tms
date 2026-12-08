@@ -1,0 +1,10 @@
+{% extends "admin/base.html" %}
+{% block title %}Ca trực điều độ{% endblock %}
+{% block content %}
+<h1>Ca trực điều độ</h1>
+<div class="card" style="max-width:720px">
+  <p style="margin-top:0">Công ty đang <strong>không dùng ca trực cho điều độ</strong>: điều độ viên tạo và giao lệnh bất cứ lúc nào, không cần mở ca hay giao ca.</p>
+  <p class="muted">Cần quản lý theo ca trực (mở ca với trưởng ca phụ trách, ghi biên bản giao ca cho người sau) thì bật trong Cấu hình.</p>
+  {% if has_perm(P.SETTINGS) %}<a class="btn" href="{{ url_for('admin.settings') }}#dispatch-mode">Mở Cấu hình → Cách làm việc</a>{% endif %}
+</div>
+{% endblock %}

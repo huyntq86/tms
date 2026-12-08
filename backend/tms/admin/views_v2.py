@@ -393,6 +393,8 @@ def tracking_json():
 @bp.route("/duty", methods=["GET", "POST"])
 @page(P.DUTY)
 def duty():
+    if not settings_service.get("dispatch.duty_enabled"):  # công ty không dùng ca trực điều độ
+        return render_template("admin/duty_off.html")
     if request.method == "POST":
         if request.form.get("action") == "handover":
             shift_service.handover(g.user, f_int("duty_id", True), f_str("note", True), f_int("to_user_id"))

@@ -84,3 +84,19 @@ def test_dispatch_mode_switch_in_settings(app, api):
     items = {i["key"]: i["value"] for i in api.get("admin", "/api/v1/settings").get_json()["items"]}
     assert items["dispatch.mode"] == "SHIFT"
     assert "Đang giao theo ca" in client.get("/admin/trips").data.decode()
+
+
+def test_duty_shift_configurable(app, api):
+    client = app.test_client()
+    _web_login(client, "admin")
+    home = client.get("/admin/trips").get_data(as_text=True)
+    assert "Ca trực điều độ" not in home  # mặc định điều độ không làm theo ca trực
+    assert "Ca tài xế (vào ca)" not in home  # giao theo chuyến: không có ca tài xế
+    assert "không dùng ca trực" in client.get("/admin/duty").get_data(as_text=True)
+    token = _csrf(client, "/admin/settings")
+    client.post("/admin/settings", data={"_csrf": token, "dispatch.mode": "SHIFT",
+                                         "dispatch.duty_enabled": ["off", "on"]})
+    page = client.get("/admin/trips").get_data(as_text=True)
+    assert "Ca trực điều độ" in page and "Ca tài xế (vào ca)" in page
+    assert "Mở ca trực" in client.get("/admin/duty").get_data(as_text=True)
+    client.post("/admin/settings", data={"_csrf": token, "dispatch.mode": "TRIP", "dispatch.duty_enabled": "off"})

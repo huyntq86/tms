@@ -246,12 +246,29 @@ def menu_sections(user) -> list[dict]:
     if user.role == Role.DRIVER:
         return [{"title": "Tài xế", "icon": "truck",
                  "items": [("Cổng tài xế", "admin.driver_portal"), ("Thông báo", "admin.notifications")]}]
+    hidden = _mode_hidden()
     out = []
     for title, icon, items in MENU_GROUPS:
         rows = [(label, ep) for label, ep, perms in items
-                if (perms is None or any(has_perm(user, p) for p in perms)) and on(ep)]
+                if ep not in hidden and (perms is None or any(has_perm(user, p) for p in perms)) and on(ep)]
         if rows:
             out.append({"title": title, "icon": icon, "items": rows})
+    return out
+
+
+def _mode_hidden() -> set[str]:
+    """Chức năng ẩn theo cách làm việc trong Cấu hình: giao theo chuyến thì không có ca tài xế;
+    điều độ không làm theo ca trực thì không có Ca trực điều độ."""
+    from ..services import dispatch_service, settings_service
+
+    out = set()
+    try:
+        if dispatch_service.trip_mode():
+            out.add("admin.shifts")
+        if not settings_service.get("dispatch.duty_enabled"):
+            out.add("admin.duty")
+    except Exception:  # noqa: BLE001 - CSDL chưa sẵn sàng: hiện đủ menu
+        return set()
     return out
 
 

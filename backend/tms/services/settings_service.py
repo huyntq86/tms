@@ -63,6 +63,8 @@ SPEC: dict[str, tuple] = {
     "shift.forgot_checkout_hours": (14, "int", "Ca làm việc", "Nhắc tài xế quên kết thúc ca sau X giờ", None),
     "driver.web_login": (True, "bool", "Ca làm việc",
                          "Cho phép tài xế đăng nhập trang web (cổng tài xế: ca, chuyến, chi phí, giải trừ)", None),
+    "dispatch.duty_enabled": (False, "bool", "Điều độ",
+                              "Điều độ làm việc theo ca trực (mở ca trực, giao ca cho người sau)", None),
     "doc.ai_enabled": (False, "bool", "Đọc chứng từ",
                        "Dùng AI đọc ảnh chụp / PDF hóa đơn, booking để tự điền (tính phí theo số chứng từ đọc)", None),
     "shift.ping_minutes": (3, "int", "Ca làm việc", "App gửi vị trí mỗi X phút khi đang chạy chuyến", None),

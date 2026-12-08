@@ -4,9 +4,9 @@
 {% block content %}
 <h1>Cấu hình nghiệp vụ</h1><p class="sub">Các lựa chọn chính sách (cách tính tiền chuyến, ca, tạm ứng, lương). Mỗi thay đổi được ghi nhật ký; chỉ ảnh hưởng tính toán từ lúc lưu.</p>
 <form method="post">{{ csrf() }}
-{% set mode_keys = ('dispatch.mode', 'dispatch.require_open_shift', 'dispatch.require_shift_to_accept') %}
-{% set ns = namespace(mode='TRIP', open_shift=True, to_accept=True) %}
-{% for group, items in groups.items() %}{% for it in items %}{% if it.key == 'dispatch.mode' %}{% set ns.mode = it.value %}{% elif it.key == 'dispatch.require_open_shift' %}{% set ns.open_shift = it.value %}{% elif it.key == 'dispatch.require_shift_to_accept' %}{% set ns.to_accept = it.value %}{% endif %}{% endfor %}{% endfor %}
+{% set mode_keys = ('dispatch.mode', 'dispatch.require_open_shift', 'dispatch.require_shift_to_accept', 'dispatch.duty_enabled') %}
+{% set ns = namespace(mode='TRIP', open_shift=True, to_accept=True, duty=False) %}
+{% for group, items in groups.items() %}{% for it in items %}{% if it.key == 'dispatch.mode' %}{% set ns.mode = it.value %}{% elif it.key == 'dispatch.require_open_shift' %}{% set ns.open_shift = it.value %}{% elif it.key == 'dispatch.require_shift_to_accept' %}{% set ns.to_accept = it.value %}{% elif it.key == 'dispatch.duty_enabled' %}{% set ns.duty = it.value %}{% endif %}{% endfor %}{% endfor %}
 {% if module_on('dispatch') %}<div class="card" id="dispatch-mode"><h2>Cách giao việc cho tài xế</h2>
 <p class="muted" style="margin-top:0">Chọn một trong hai cách. Áp dụng ngay cho web điều độ, cổng tài xế và app (tài xế tải lại màn hình là thấy).</p>
 <div class="mode-pick">
@@ -20,6 +20,10 @@
   <label class="chk"><input type="hidden" name="dispatch.require_open_shift" value="off"><input type="checkbox" name="dispatch.require_open_shift" {{ 'checked' if ns.open_shift }} {{ 'disabled' if not has_perm(P.SETTINGS) }}> Chỉ giao chuyến cho tài xế đang trong ca (người có quyền duyệt vẫn được "giao bắt buộc")</label>
   <label class="chk"><input type="hidden" name="dispatch.require_shift_to_accept" value="off"><input type="checkbox" name="dispatch.require_shift_to_accept" {{ 'checked' if ns.to_accept }} {{ 'disabled' if not has_perm(P.SETTINGS) }}> Tài xế phải vào ca mới được bấm "Nhận lệnh"</label>
 </div>
+<h3 style="margin:18px 0 6px;font-size:15px">Ca trực của điều độ</h3>
+<label class="chk mode-chk"><input type="hidden" name="dispatch.duty_enabled" value="off"><input type="checkbox" name="dispatch.duty_enabled" {{ 'checked' if ns.duty }} {{ 'disabled' if not has_perm(P.SETTINGS) }}>
+  <span><strong>Điều độ làm việc theo ca trực</strong><br><span class="muted">Mở ca trực với trưởng ca phụ trách, hết ca ghi biên bản giao ca cho người sau. Bỏ tích: điều độ giao lệnh bất cứ lúc nào, ẩn mục "Ca trực điều độ".</span></span></label>
+
 </div>
 <style>
 .mode-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
@@ -30,6 +34,8 @@
 .shift-opts .chk{display:flex;gap:8px;align-items:center;font-weight:400;margin:4px 0}
 .shift-opts .chk input{width:auto}
 .shift-opts.off{opacity:.45}
+.mode-chk{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.mode-chk input[type=checkbox]{width:auto;margin-top:4px}
 </style>
 <script>
 (function () {
