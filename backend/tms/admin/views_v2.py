@@ -589,7 +589,11 @@ def leaves():
 @bp.route("/settings", methods=["GET", "POST"])
 @page(P.SETTINGS, P.PAYRULES)
 def settings():
-    items = [i for i in settings_service.all_settings() if i["group"] not in settings_service.UI_GROUPS]
+    from ..modules import enabled_any, setting_modules
+
+    # ẩn cấu hình thuộc module công ty chưa dùng (console tắt); dòng bị ẩn không gửi lên nên giữ nguyên giá trị
+    items = [i for i in settings_service.all_settings() if i["group"] not in settings_service.UI_GROUPS
+             and (not (mods := setting_modules(i["key"], i["group"])) or enabled_any(*mods))]
     if request.method == "POST":
         if not has_perm(g.user, P.SETTINGS):
             abort(403)

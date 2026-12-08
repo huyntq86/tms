@@ -123,6 +123,12 @@ def permissions():
 
     roles = [r for r in (Role.ADMIN, Role.MANAGER, Role.CLOSER, Role.ACCOUNTANT, Role.CASHIER, Role.SHIFT_LEAD,
                          Role.DISPATCHER, Role.HR, Role.DRIVER)]
+    from ..modules import ROLE_MODULE, enabled_any, perm_visible
+
+    counts = dict(db.session.execute(select(User.role, func.count()).where(User.status == "ACTIVE")
+                                     .group_by(User.role)).all())
+    # vai trò / quyền thuộc module công ty đang tắt (console) thì ẩn; khi lưu giữ nguyên phần bị ẩn
+    shown = [r for r in roles if r not in ROLE_MODULE or enabled_any(*ROLE_MODULE[r]) or counts.get(r)]
     if request.method == "POST":
         if request.form.get("action") == "reset":
             user_service.save_role_perms(g.user, {r: set(ROLE_PERMS.get(r, set())) for r in roles})
@@ -133,12 +139,16 @@ def permissions():
                 role, _, perm = key.partition("|")
                 if role in granted:
                     granted[role].add(perm)
+            for r in roles:
+                if r not in shown:
+                    granted[r] = set(role_perms(r))
+                else:
+                    granted[r] |= {p for p in role_perms(r) if not perm_visible(p)}
             n = user_service.save_role_perms(g.user, granted)
             flash(f"Đã lưu phân quyền ({n} thay đổi so với mặc định). Người dùng thấy quyền mới ở lần tải trang kế tiếp.",
                   "success")
         return redirect(url_for("admin.permissions"))
-    counts = dict(db.session.execute(select(User.role, func.count()).where(User.status == "ACTIVE")
-                                     .group_by(User.role)).all())
     eff = {r: role_perms(r) for r in roles}
-    return render_template("admin/permissions.html", roles=roles, groups=PERM_GROUPS, eff=eff, defaults=ROLE_PERMS,
+    groups = [(name, rows2) for name, rows in PERM_GROUPS if (rows2 := [(p, lb) for p, lb in rows if perm_visible(p)])]
+    return render_template("admin/permissions.html", roles=shown, groups=groups, eff=eff, defaults=ROLE_PERMS,
                            fixed=FIXED_ROLES, identity=IDENTITY_PERMS, counts=counts, Role=Role)

@@ -27,9 +27,9 @@ ADMIN_PATHS: dict[str, tuple[str, ...]] = {
     "tracking": ("/shifts", "/tracking", "/tracking.json"),
     "attendance": ("/attendances", "/catalog", "/pricing"),
     "finance": ("/advances", "/expenses", "/settlement-requests", "/ledger", "/pay-items", "/settle"),
-    "payroll": ("/periods", "/payroll-periods", "/me/payslips", "/reports", "/hr/driver-payslips"),
+    "payroll": ("/periods", "/payroll-periods", "/reports", "/hr/driver-payslips"),
     "reports": ("/profit", "/reports2", "/cost-dashboard"),
-    "hr": ("/hr",),
+    "hr": ("/hr", "/me/payslips"),
     "plan": ("/plan", "/tasks"),
 }
 API_PATHS: dict[str, tuple[str, ...]] = {
@@ -93,6 +93,50 @@ def disabled() -> frozenset[str]:
 
 def enabled(key: str) -> bool:
     return key not in disabled()
+
+
+def enabled_any(*keys: str) -> bool:
+    """Ít nhất một module trong danh sách đang bật (vd cấu hình bảo hiểm dùng cho cả lương tài xế lẫn nhân sự)."""
+    off = disabled()
+    return any(k not in off for k in keys)
+
+
+# Quyền thuộc module nào: module tắt thì màn Phân quyền ẩn quyền đó (quyền vẫn giữ nguyên trong dữ liệu)
+PERM_MODULE: dict[str, str] = {
+    "dispatch.manage": "dispatch", "trip.approve": "dispatch", "duty.manage": "dispatch",
+    "tracking.view": "tracking", "shift.review": "tracking",
+    "attendance.view": "attendance", "attendance.review": "attendance", "attendance.revoke": "attendance",
+    "catalog.manage": "attendance", "pricing.manage": "attendance",
+    "period.view": "payroll", "period.manage": "payroll", "period.approve": "payroll", "period.close": "payroll",
+    "payroll.view": "payroll", "adjustment.create": "payroll", "adjustment.approve": "payroll",
+    "advance.approve": "finance", "cash.manage": "finance", "expense.view": "finance", "expense.review": "finance",
+    "expense.mgr_approve": "finance", "settlement.manage": "finance", "payitem.create": "finance",
+    "payitem.approve": "finance",
+    "report.profit": "reports",
+    "hr.view": "hr", "hr.manage": "hr", "hr.payroll": "hr",
+    "task.manage": "plan",
+}
+
+# Vai trò gắn với một module: module tắt thì không chọn vai trò này khi tạo tài khoản mới
+ROLE_MODULE: dict[str, tuple[str, ...]] = {"HR": ("hr",), "CLOSER": ("payroll", "hr"), "CASHIER": ("finance",)}
+
+
+def setting_modules(key: str, group: str) -> tuple[str, ...]:
+    """Module mà một dòng cấu hình phục vụ (bật ít nhất một module thì mới hiện); () = luôn hiện."""
+    if key == "driver.web_login":
+        return ()
+    if key == "payroll.period_end_alert_days":
+        return ("payroll",)
+    return {
+        "Tiền chuyến": ("payroll", "reports"), "Doanh thu": ("reports",), "Điều độ": ("dispatch",),
+        "Ca làm việc": ("tracking",), "Lương": ("payroll",), "Bảo hiểm & thuế": ("payroll", "hr"),
+        "Nhân sự": ("hr",), "Kế hoạch": ("plan",), "Tạm ứng": ("finance",), "Chi phí": ("finance",),
+    }.get(group, ())
+
+
+def perm_visible(perm: str) -> bool:
+    m = PERM_MODULE.get(perm)
+    return m is None or m not in disabled()
 
 
 def normalize(keys) -> list[str]:

@@ -296,6 +296,19 @@ def register_template_helpers(app_or_bp):
     app_or_bp.add_app_template_global(audit_action_label, "audit_action_label")
     app_or_bp.add_app_template_global(audit_entity_label, "audit_entity_label")
 
+    @app_or_bp.app_template_global("module_on")
+    def _module_on(*keys):
+        """Module công ty đang bật (console): ẩn phần giao diện thuộc module đã tắt."""
+        from ..modules import enabled_any
+
+        return enabled_any(*keys)
+
+    @app_or_bp.app_template_global("module_off_list")
+    def _module_off_list():
+        from ..modules import disabled
+
+        return sorted(disabled())
+
     @app_or_bp.app_template_global("dispatch_mode_note")
     def _dispatch_mode_note():
         """Nhãn nhỏ trên trang điều độ: đang giao theo chuyến hay theo ca, kèm link đổi (nếu có quyền)."""

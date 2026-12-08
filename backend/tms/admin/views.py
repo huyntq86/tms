@@ -571,7 +571,16 @@ def users():
     stmt = user_service.list_users(request.args.get("q"))
     edit = db.session.get(User, a_int("edit")) if a_int("edit") else None
     return render_template("admin/users.html", data=paged(stmt, 50), edit=edit,
-                           teams=db.session.scalars(select(Team).order_by(Team.code)).all(), roles=Role.LABELS)
+                           teams=db.session.scalars(select(Team).order_by(Team.code)).all(), roles=Role.LABELS,
+                           role_choices=_role_choices(edit))
+
+
+def _role_choices(edit) -> dict:
+    """Vai trò chọn được khi tạo / sửa tài khoản: bỏ vai trò thuộc module công ty đang tắt (trừ vai trò đang có)."""
+    from ..modules import ROLE_MODULE, enabled_any
+
+    return {k: v for k, v in Role.LABELS.items()
+            if k not in ROLE_MODULE or enabled_any(*ROLE_MODULE[k]) or (edit is not None and edit.role == k)}
 
 
 @bp.get("/audit", endpoint="audit")

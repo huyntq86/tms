@@ -41,7 +41,7 @@
           <summary><span class="avatar">{{ (g.user.full_name or g.user.username)[:1] }}</span><span class="uname">{{ g.user.full_name }}<small>{{ Role.LABELS[g.user.role] }}</small></span></summary>
           <div class="dropdown">
             <div class="ddhead"><strong>{{ g.user.full_name }}</strong><small>{{ g.user.username }} · {{ Role.LABELS[g.user.role] }}</small></div>
-            <a href="{{ url_for('admin.my_payslips') }}">{{ icon('doc', 16) }} Phiếu lương của tôi</a>
+            {% if module_on('hr') %}<a href="{{ url_for('admin.my_payslips') }}">{{ icon('doc', 16) }} Phiếu lương của tôi</a>{% endif %}
             <a href="{{ url_for('admin.password') }}">{{ icon('key', 16) }} Đổi mật khẩu</a>
             {% if has_perm(P.SETTINGS) %}<a href="{{ url_for('admin.branding') }}">{{ icon('settings', 16) }} Giao diện & thông báo</a>{% endif %}
             <form method="post" action="{{ url_for('admin.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button>{{ icon('logout', 16) }} Đăng xuất</button></form>

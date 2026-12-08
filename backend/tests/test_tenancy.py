@@ -333,3 +333,30 @@ def test_console_backup_restore(mt, tmp_path, monkeypatch):
     # xóa bản sao lưu
     client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "backup_delete", "name": name})
     assert name not in [b["name"] for b in backup.list_backups(B)]
+
+
+def test_web_hides_disabled_modules(mt):
+    client, registry, store = mt
+    token = _console(client)
+    pw = registry.reset_admin_password(B, "admin", "test")
+    keep = ["dispatch", "tracking", "attendance", "finance", "reports", "plan", "mobile"]  # tắt lương + nhân sự
+    client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "modules", "module": keep, "backup_auto": "1"})
+    page = client.get(f"/t/{B}/admin/login").get_data(as_text=True)
+    tok = re.search(r'name="_csrf" value="([^"]+)"', page).group(1)
+    r = client.post(f"/t/{B}/admin/login", data={"_csrf": tok, "username": "admin", "password": pw})
+    assert r.status_code in (302, 303)
+    home = client.get(f"/t/{B}/admin/").get_data(as_text=True)
+    assert "Phiếu lương của tôi" not in home and "Kỳ lương" not in home and "/hr/employees" not in home
+    settings = client.get(f"/t/{B}/admin/settings").get_data(as_text=True)
+    assert "Bảo hiểm &amp; thuế" not in settings and "Cách tính lương" not in settings
+    assert "Cách giao việc cho tài xế" in settings
+    perms = client.get(f"/t/{B}/admin/permissions").get_data(as_text=True)
+    assert "Chốt kỳ lương" not in perms and "Lương nhân viên, bảo hiểm" not in perms and "Duyệt tạm ứng" in perms
+    users = client.get(f"/t/{B}/admin/users").get_data(as_text=True)
+    assert 'value="HR"' not in users
+    assert client.get(f"/t/{B}/admin/periods").status_code == 403
+    assert client.get(f"/t/{B}/admin/hr").status_code == 403
+    assert client.get(f"/t/{B}/admin/me/payslips").status_code == 403
+    client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "modules",
+                                                "module": keep + ["payroll", "hr"], "backup_auto": "1"})
+    assert "Phiếu lương của tôi" in client.get(f"/t/{B}/admin/").get_data(as_text=True)

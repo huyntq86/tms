@@ -7,7 +7,7 @@
 {% set mode_keys = ('dispatch.mode', 'dispatch.require_open_shift', 'dispatch.require_shift_to_accept') %}
 {% set ns = namespace(mode='TRIP', open_shift=True, to_accept=True) %}
 {% for group, items in groups.items() %}{% for it in items %}{% if it.key == 'dispatch.mode' %}{% set ns.mode = it.value %}{% elif it.key == 'dispatch.require_open_shift' %}{% set ns.open_shift = it.value %}{% elif it.key == 'dispatch.require_shift_to_accept' %}{% set ns.to_accept = it.value %}{% endif %}{% endfor %}{% endfor %}
-<div class="card" id="dispatch-mode"><h2>Cách giao việc cho tài xế</h2>
+{% if module_on('dispatch') %}<div class="card" id="dispatch-mode"><h2>Cách giao việc cho tài xế</h2>
 <p class="muted" style="margin-top:0">Chọn một trong hai cách. Áp dụng ngay cho web điều độ, cổng tài xế và app (tài xế tải lại màn hình là thấy).</p>
 <div class="mode-pick">
   <label class="mode-opt"><input type="radio" name="dispatch.mode" value="TRIP" {{ 'checked' if ns.mode != 'SHIFT' }} {{ 'disabled' if not has_perm(P.SETTINGS) }}>
@@ -42,6 +42,7 @@
   sync();
 })();
 </script>
+{% endif %}
 {% for group, items in groups.items() %}{% set shown = items | rejectattr('key', 'in', mode_keys + ('brand.logo_ver',)) | list %}{% if shown %}<div class="card"><h2>{{ group }}</h2><table>
 {% for it in shown %}<tr><td style="width:46%"><strong>{{ it.description }}</strong></td><td>
 {% if it.kind == 'bool' %}<input type="hidden" name="{{ it.key }}" value="off"><input type="checkbox" name="{{ it.key }}" {{ 'checked' if it.value }} style="width:auto" {{ 'disabled' if not has_perm(P.SETTINGS) }}>

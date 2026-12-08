@@ -17,7 +17,7 @@
       <label>Mật khẩu tạm<input name="password" type="password" minlength="8" required></label>
     {% endif %}
     <label>Họ tên<input name="full_name" required value="{{ edit.full_name if edit else '' }}"></label>
-    <label>Vai trò<select name="role">{% for k, l in roles.items() %}<option value="{{ k }}" {{ 'selected' if edit and edit.role == k }}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Vai trò<select name="role">{% for k, l in role_choices.items() %}<option value="{{ k }}" {{ 'selected' if edit and edit.role == k }}>{{ l }}</option>{% endfor %}</select></label>
     <div class="wide" id="team-box">
       <label>Đội phụ trách <span class="muted" style="font-weight:400">— bắt buộc với Quản lý / Điều độ viên / Trưởng ca: chỉ thấy, giao lệnh, duyệt cho tài xế thuộc các đội này</span></label>
       <div class="actions" style="flex-wrap:wrap">{% for t in teams %}<label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" name="team_ids" value="{{ t.id }}" style="width:auto" {{ 'checked' if edit and t.id in edit.scopes|map(attribute='team_id')|list }}> {{ t.code }} · {{ t.name }}</label>{% endfor %}</div>

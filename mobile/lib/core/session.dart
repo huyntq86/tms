@@ -119,6 +119,17 @@ class AppSession extends ChangeNotifier {
     'cash.manage': 'finance',
     'expense.review': 'finance',
     'payitem.approve': 'finance',
+    'expense.mgr_approve': 'finance',
+    'settlement.manage': 'finance',
+    'expense.view': 'finance',
+    'duty.manage': 'dispatch',
+    'period.view': 'payroll',
+    'period.manage': 'payroll',
+    'payroll.view': 'payroll',
+    'report.profit': 'reports',
+    'hr.view': 'hr',
+    'hr.manage': 'hr',
+    'hr.payroll': 'hr',
     'task.manage': 'plan',
   };
 
@@ -135,6 +146,22 @@ class AppSession extends ChangeNotifier {
     driver = null;
     state = SessionState.signedOut;
     notifyListeners();
+  }
+
+  /// Tải lại quyền và module công ty (console có thể vừa bật / tắt module) khi app quay lại màn hình.
+  DateTime? _lastRefresh;
+  Future<void> refreshProfile() async {
+    if (state != SessionState.signedIn) return;
+    final now = DateTime.now();
+    if (_lastRefresh != null && now.difference(_lastRefresh!) < const Duration(seconds: 30)) return;
+    _lastRefresh = now;
+    try {
+      final me = await api.get('/api/v1/auth/me');
+      user = me;
+      notifyListeners();
+    } catch (_) {
+      // mất mạng / phiên hết hạn: giữ nguyên, lần sau thử lại
+    }
   }
 
   Future<void> _loadProfile() async {

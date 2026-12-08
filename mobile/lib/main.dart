@@ -9,7 +9,19 @@ import 'screens/staff/staff_home.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final session = AppSession(ApiClient())..bootstrap();
+  // quay lại app: tải lại quyền và module công ty (console vừa bật / tắt module thì menu đổi theo)
+  WidgetsBinding.instance.addObserver(_ResumeRefresher(session));
   runApp(DapmsApp(session: session));
+}
+
+class _ResumeRefresher with WidgetsBindingObserver {
+  _ResumeRefresher(this.session);
+  final AppSession session;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) session.refreshProfile();
+  }
 }
 
 class DapmsApp extends StatelessWidget {

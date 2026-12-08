@@ -5,13 +5,13 @@
 <div class="head">
   <div>
     <h1>Tổng quan</h1>
-    <p class="sub" style="margin:0">{% if period %}Kỳ {{ period.month }}/{{ period.year }} {{ period_badge(period.status) }}{% else %}Chưa có kỳ lương cho tháng này{% endif %}</p>
+    {% if module_on('attendance', 'payroll') %}<p class="sub" style="margin:0">{% if period %}Kỳ {{ period.month }}/{{ period.year }} {{ period_badge(period.status) }}{% else %}Chưa có kỳ lương cho tháng này{% endif %}</p>{% endif %}
   </div>
-  <form method="get" class="actions">
+  {% if module_on('attendance', 'payroll') %}<form method="get" class="actions">
     <select name="period_id" onchange="this.form.submit()">
       {% for p in periods %}<option value="{{ p.id }}" {{ 'selected' if period and p.id == period.id }}>Kỳ {{ p.code }}</option>{% endfor %}
     </select>
-  </form>
+  </form>{% endif %}
 </div>
 
 {% if profit_today is not none %}<div class="grid g4">
@@ -22,13 +22,13 @@
 </div>{% endif %}
 <div class="grid g4">
   <div class="card stat"><div class="k">Tài xế đang hoạt động</div><div class="v">{{ stats.drivers }}</div></div>
-  <div class="card stat"><div class="k">Công chờ duyệt</div><div class="v">{{ stats.pending or 0 }}</div>
+  {% if module_on('attendance') %}<div class="card stat"><div class="k">Công chờ duyệt</div><div class="v">{{ stats.pending or 0 }}</div>
     {% if stats.pending and has_perm(P.ATT_REVIEW) %}<a href="{{ url_for('admin.attendances', period_id=period.id) }}">Duyệt ngay →</a>{% endif %}</div>
   <div class="card stat"><div class="k">Sản lượng đã duyệt</div><div class="v">{{ stats.approved_qty or 0 }}</div></div>
-  <div class="card stat"><div class="k">Tiền công đã duyệt (VND)</div><div class="v">{{ (stats.approved_amount or 0) | vnd }}</div></div>
+  <div class="card stat"><div class="k">Tiền công đã duyệt (VND)</div><div class="v">{{ (stats.approved_amount or 0) | vnd }}</div></div>{% endif %}
 </div>
 
-{% if period %}
+{% if period and module_on('attendance') %}
 <div class="grid g2">
   <div class="card">
     <h2>Tiền công đã duyệt theo ngày</h2>
