@@ -159,17 +159,20 @@ def _period_from_args():
 @page()
 def dashboard():
     """Trang chủ: toàn bộ chức năng theo phân hệ (đúng quyền + module công ty) và việc đang chờ xử lý."""
-    from ..modules import enabled
-    from .support import ITEM_DESC, SECTION_DESC, menu_sections
+    from .support import SECTION_DESC, menu_sections
 
-    sections = [s for s in menu_sections(g.user) if s["title"] != "Chung" or len(s["items"]) > 1]
-    profit_today = None
-    if has_perm(g.user, P.PROFIT_VIEW) and enabled("reports"):
-        from ..services import report_v2
+    sections = [s for s in menu_sections(g.user) if any(ep != "admin.dashboard" for _l, ep in s["items"])]
+    todo = _home_todo()
+    tiles = []
+    for sec in sections:
+        eps = [ep for _l, ep in sec["items"] if ep != "admin.dashboard"]
+        tiles.append({"title": HOME_TITLE.get(sec["title"], sec["title"]), "icon": sec["icon"], "url": url_for(eps[0]),
+                      "desc": SECTION_DESC.get(sec["title"], ""), "count": sum(n for _l, n, ep in todo if ep in eps),
+                      "todo": [(label, n) for label, n, ep in todo if ep in eps]})
+    return render_template("admin/home.html", tiles=tiles, home=True)
 
-        profit_today = report_v2.trip_profit(g.user, business_date(), business_date())["total"]
-    return render_template("admin/home.html", sections=sections, todo=_home_todo(), SECTION_DESC=SECTION_DESC,
-                           ITEM_DESC=ITEM_DESC, profit_today=profit_today)
+
+HOME_TITLE = {"Chung": "Thông báo & công việc"}
 
 
 def _home_todo() -> list[tuple[str, int, str]]:

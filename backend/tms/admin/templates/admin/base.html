@@ -11,30 +11,33 @@
 </head>
 {% from "admin/_icons.html" import icon %}
 {% from "admin/_brand.html" import logo with context %}
-<body class="{{ 'app' if session.get('app') }} side-{{ BRAND.sidebar }}">
+<body class="{{ 'app' if session.get('app') }} side-{{ BRAND.sidebar }}{{ ' is-home' if home }}">
 <div class="shell" id="shell">
-  <aside class="side" id="side" aria-label="Menu chức năng">
+  {% if not home %}<aside class="side" id="side" aria-label="Menu chức năng">
     <a class="brand" href="{{ url_for('admin.dashboard') }}" title="{{ BRAND.name }}">{{ logo() }}<span class="bname">{{ BRAND.name }}</span></a>
     {% if TENANT_CODE %}<div class="tenant" title="Mã số thuế {{ TENANT_CODE }}">{{ TENANT_NAME }}<small>MST {{ TENANT_CODE }}</small></div>{% endif %}
     <label class="navsearch">{{ icon('search', 15) }}<input id="navq" type="search" placeholder="Tìm chức năng…" autocomplete="off"></label>
     <nav id="nav">
       {% for sec in menu_sections %}
-      <details class="navgrp" data-sec="{{ sec.title }}" {{ 'open' if loop.first or current_menu[0] == sec.title }}>
+      <details class="navgrp" data-sec="{{ sec.title }}" {{ 'open' if current_menu[0] == sec.title or (not current_menu[0] and loop.first) }}>
         <summary>{{ icon(sec.icon, 16) }}<span>{{ sec.title }}</span>{{ icon('chev', 14) }}</summary>
         {% for label, ep in sec['items'] %}
-        <a href="{{ url_for(ep) }}" class="{{ 'active' if current_menu[1] == label }}">{{ label }}{% if ep == 'admin.notifications' and unread %}<b class="cnt">{{ unread }}</b>{% endif %}</a>
+        <a href="{{ url_for(ep) }}" data-mem title="{{ label }}" class="{{ 'active' if current_menu[1] == label }}">{{ icon(item_icon(ep), 16) }}<span>{{ label }}</span>{% if ep == 'admin.notifications' and unread %}<b class="cnt">{{ unread }}</b>{% endif %}</a>
         {% endfor %}
       </details>
       {% endfor %}
       <p class="navnone" id="navnone" hidden>Không có chức năng phù hợp</p>
     </nav>
     <button class="sidecollapse" type="button" id="sidecollapse" title="Thu gọn menu">{{ icon('collapse', 16) }}<span>Thu gọn</span></button>
-  </aside>
+  </aside>{% endif %}
   <div class="mainwrap">
     {% if g.user %}
     <header class="topbar">
-      <button class="iconbtn hamb" type="button" id="hamb" aria-label="Mở menu">{{ icon('menu') }}</button>
-      <div class="crumb">{% if current_menu[0] %}<span>{{ current_menu[0] }}</span>{{ icon('chev', 12) }}<strong>{{ current_menu[1] }}</strong>{% endif %}</div>
+      {% if home %}<a class="brand tb-brand" href="{{ url_for('admin.dashboard') }}">{{ logo() }}<span class="bname">{{ TENANT_NAME or BRAND.name }}</span></a>
+      {% else %}<button class="iconbtn hamb" type="button" id="hamb" aria-label="Mở menu">{{ icon('menu') }}</button>
+      <a class="iconbtn tb-home" href="{{ url_for('admin.dashboard') }}" title="Trang chủ – tất cả phân hệ">{{ icon('apps', 18) }}</a>
+      {% if current_menu[2] and not current_menu[3] %}<a class="btn ghost sm tb-back" id="tbBack" href="{{ url_for(current_menu[2]) }}" data-mem title="Quay lại {{ current_menu[1] }}">{{ icon('back', 16) }}<span>Quay lại</span></a>{% endif %}
+      <div class="crumb">{% if current_menu[0] %}<span>{{ current_menu[0] }}</span>{{ icon('chev', 12) }}{% if current_menu[3] %}<strong>{{ current_menu[1] }}</strong>{% else %}<a href="{{ url_for(current_menu[2]) }}" data-mem>{{ current_menu[1] }}</a>{{ icon('chev', 12) }}<strong>Chi tiết</strong>{% endif %}{% endif %}</div>{% endif %}
       <div class="tb-right">
         <a class="iconbtn bell" href="{{ url_for('admin.notifications') }}" title="Thông báo">{{ icon('bell') }}{% if unread %}<b>{{ unread if unread < 100 else '99+' }}</b>{% endif %}</a>
         <details class="usermenu">
@@ -67,9 +70,29 @@
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
   var shell = document.getElementById('shell');
+  // Danh sách nhớ bộ lọc / trang đang xem: quay lại (menu, nút Quay lại, đường dẫn) mở đúng danh sách như lúc rời đi
+  var ss = { get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+             set: function (k, v) { try { if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch (e) {} } };
+  {% if current_menu[3] %}ss.set('tms.list:' + location.pathname, location.search);{% endif %}
+  document.querySelectorAll('a[data-mem]').forEach(function (a) {
+    var u = new URL(a.href, location.href);
+    var q = !u.search && ss.get('tms.list:' + u.pathname);
+    if (q) a.href = u.pathname + q;
+  });
+  // Nút Quay lại: về đúng trang trước nếu vừa đi từ danh sách của nó (giữ cả vị trí cuộn)
+  var back = document.getElementById('tbBack');
+  if (back) back.addEventListener('click', function (e) {
+    try {
+      var r = document.referrer && new URL(document.referrer);
+      if (r && r.origin === location.origin && r.pathname === new URL(back.href, location.href).pathname && history.length > 1) {
+        e.preventDefault(); history.back();
+      }
+    } catch (err) { /* đi theo đường dẫn */ }
+  });
   // Thu gọn thanh menu (máy tính) – nhớ lựa chọn
   if (store.get('tms.side') === 'mini') shell.classList.add('mini');
-  document.getElementById('sidecollapse').addEventListener('click', function () {
+  var sc = document.getElementById('sidecollapse');
+  if (sc) sc.addEventListener('click', function () {
     shell.classList.toggle('mini');
     store.set('tms.side', shell.classList.contains('mini') ? 'mini' : '');
   });
@@ -88,7 +111,7 @@
   });
   // Tìm chức năng (gõ không dấu cũng được)
   function plain(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
-  var q = document.getElementById('navq');
+  var q = document.getElementById('navq') || document.createElement('input');  // trang chủ không có menu dọc
   q.addEventListener('input', function () {
     var v = plain(q.value.trim()), any = false;
     groups.forEach(function (d) {

@@ -303,3 +303,46 @@ body.app .notice { padding: 10px 12px; }
 }
 body.app main { padding: 10px 10px 40px; }
 body.app .head { margin-top: 2px; }
+
+/* ================= 0.12: biểu tượng từng chức năng, trang chủ phân hệ, quay lại ================= */
+.navgrp a { justify-content: flex-start; gap: 10px; padding-left: 14px; }
+.navgrp a > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.navgrp a > .ico { flex: none; opacity: .72; }
+.navgrp a.active > .ico, .navgrp a:hover > .ico { opacity: 1; }
+.navgrp > summary { margin-top: 6px; }
+/* thu gọn: chỉ còn biểu tượng từng chức năng, rê chuột xem tên */
+.shell.mini .navgrp a { display: flex; justify-content: center; padding: 9px 0; }
+.shell.mini .navgrp a > span, .shell.mini .navgrp a > .cnt { display: none; }
+.shell.mini .navgrp > summary { display: none; }
+.shell.mini .navgrp { border-top: 1px solid var(--side-line); padding-top: 4px; }
+@media (max-width: 1000px) { .shell.mini .navgrp > summary { display: flex; } .shell.mini .navgrp a > span { display: revert; } }
+
+/* thanh trên cùng: về trang chủ, quay lại danh sách */
+.tb-back { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px 5px 6px; }
+.crumb a { color: var(--muted); white-space: nowrap; }
+.crumb a:hover { color: var(--brand); }
+.tb-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; font-size: 15px; min-width: 0; }
+.tb-brand:hover { text-decoration: none; }
+.tb-brand .bname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
+.is-home .shell { grid-template-columns: minmax(0, 1fr); }
+
+/* trang chủ: lưới phân hệ */
+.home-wrap { max-width: 1120px; margin: 0 auto; padding: 8px 0 32px; }
+.home-hello { margin: 8px 0 24px; }
+.home-hello h1 { margin: 0 0 4px; font-size: 24px; }
+.home-hello p { margin: 0; color: var(--muted); }
+.home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.mod-tile { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 22px 20px 20px; border-radius: 16px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--ink); min-height: 150px;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+.mod-tile:hover { text-decoration: none; transform: translateY(-2px); border-color: var(--brand-line);
+  box-shadow: 0 10px 28px rgba(16, 24, 40, .08); }
+.mod-tile:focus-visible { outline: 3px solid var(--brand-line); outline-offset: 2px; }
+.mod-tile .mt-ic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.mod-tile .mt-name { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.mod-tile .mt-go { margin-top: auto; display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12.5px; }
+.mod-tile:hover .mt-go { color: var(--brand); }
+.mod-tile .mt-badge { position: absolute; top: 18px; right: 18px; min-width: 26px; padding: 3px 9px; border-radius: 999px;
+  background: var(--accent); color: var(--accent-ink); font-size: 12.5px; font-weight: 700; text-align: center; }
+@media (max-width: 700px) { .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .mod-tile { min-height: 128px; padding: 16px 14px; } .mod-tile .mt-name { font-size: 15px; } .tb-back span { display: none; } }

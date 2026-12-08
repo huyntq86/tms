@@ -92,3 +92,36 @@ __all__ = [
     "RateBasis", "RateUnit", "SalaryProfile", "Settlement", "SurchargeKind", "SurchargeRule", "TripPayLine",
     "TripRate", "MgrStatus", "ReqStatus", "SettlementRequest",
 ]
+
+
+# Chỉ mục cho danh sách / bộ lọc hay dùng (migration 0009 tạo cho CSDL đang chạy)
+from sqlalchemy import Index as _Index  # noqa: E402
+
+from .hr import HrPayslip as _HrPayslip  # noqa: E402
+from .hr import Timesheet as _Timesheet
+from .payroll import Payroll as _Payroll  # noqa: E402
+from .payroll import PayrollAdjustment as _PayrollAdjustment
+
+_LIST_INDEXES = [
+    _Index("ix_trips_status", Trip.status),
+    _Index("ix_trips_vehicle", Trip.vehicle_id),
+    _Index("ix_trips_trailer", Trip.trailer_id),
+    _Index("ix_trips_partner", Trip.partner_id),
+    _Index("ix_trip_legs_driver", TripLeg.driver_id),
+    _Index("ix_trip_events_leg", TripEvent.leg_id),
+    _Index("ix_containers_status", Container.status),
+    _Index("ix_advances_trip", Advance.trip_id),
+    _Index("ix_pay_items_trip", PayItem.trip_id),
+    _Index("ix_pay_items_status", PayItem.status),
+    _Index("ix_expenses_settlement", Expense.settlement_id),
+    _Index("ix_settlement_requests_settlement", SettlementRequest.settlement_id),
+    _Index("ix_attendances_status", Attendance.status),
+    _Index("ix_leave_requests_status", LeaveRequest.status),
+    _Index("ix_location_pings_trip_at", LocationPing.trip_id, LocationPing.at),
+    _Index("ix_driver_shifts_status", DriverShift.status),
+    _Index("ix_driver_shifts_vehicle", DriverShift.vehicle_id),
+    _Index("ix_payroll_adjustments_driver", _PayrollAdjustment.driver_id),
+    _Index("ix_payrolls_driver", _Payroll.driver_id),
+    _Index("ix_hr_payslips_employee", _HrPayslip.employee_id),
+    _Index("ix_timesheets_employee", _Timesheet.employee_id),
+]

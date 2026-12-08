@@ -18,6 +18,7 @@ def create_app(env: str | None = None, overrides: dict | None = None) -> Flask:
     app.json.ensure_ascii = False
     _auto_secure_cookie(app)
     _module_guard(app)
+    _performance(app)
     if env == "prod":
         from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -105,6 +106,49 @@ def _auto_secure_cookie(app: Flask) -> None:
             return bool(v)
 
     app.session_interface = AutoSecure()
+
+
+def _performance(app: Flask) -> None:
+    """Nén gzip trang / JSON / CSS / JS (giảm 70–85% dung lượng tải, nhanh hơn rõ trên 4G) và cho trình duyệt giữ
+    tệp tĩnh 7 ngày (đường dẫn có số phiên bản theo ngày sửa tệp nên cập nhật vẫn thấy ngay)."""
+    import gzip
+    import os as _os
+
+    from flask import request
+
+    if not app.config.get("SEND_FILE_MAX_AGE_DEFAULT"):
+        app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 7 * 24 * 3600
+    compressible = ("text/html", "application/json", "text/css", "application/javascript", "text/javascript",
+                    "image/svg+xml", "text/plain")
+
+    @app.after_request
+    def _gzip(resp):
+        if resp.direct_passthrough and resp.mimetype in ("text/css", "application/javascript", "text/javascript") \
+                and (request.endpoint or "").endswith("static"):
+            resp.direct_passthrough = False  # CSS / JS của trang quản trị: nén luôn (tệp nhỏ, đọc vào bộ nhớ)
+        if (resp.direct_passthrough or resp.status_code < 200 or resp.status_code >= 300
+                or "gzip" not in (request.headers.get("Accept-Encoding") or "").lower()
+                or resp.headers.get("Content-Encoding") or resp.mimetype not in compressible):
+            return resp
+        data = resp.get_data()
+        if len(data) < 1024:
+            return resp
+        resp.set_data(gzip.compress(data, compresslevel=5))
+        resp.headers["Content-Encoding"] = "gzip"
+        resp.headers["Content-Length"] = str(len(resp.get_data()))
+        resp.vary.add("Accept-Encoding")
+        return resp
+
+    @app.url_defaults
+    def _static_version(endpoint, values):
+        if endpoint and endpoint.endswith("static") and "filename" in values and "v" not in values:
+            folder = app.static_folder if endpoint == "static" else (
+                app.blueprints[endpoint.rsplit(".", 1)[0]].static_folder if "." in endpoint else None)
+            if folder:
+                try:
+                    values["v"] = int(_os.path.getmtime(_os.path.join(folder, values["filename"])))
+                except OSError:
+                    pass
 
 
 def _module_guard(app: Flask) -> None:

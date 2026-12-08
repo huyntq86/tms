@@ -77,6 +77,22 @@ MENU_GROUPS = [
     ]),
 ]
 
+# Biểu tượng từng chức năng (menu dọc + trang chủ)
+ITEM_ICON = {
+    "admin.dashboard": "home", "admin.notifications": "bell", "admin.tasks": "tasks", "admin.plan": "calendar",
+    "admin.dispatch_new": "plus", "admin.trips": "board", "admin.orders": "box", "admin.tracking": "pin",
+    "admin.duty": "headset", "admin.drivers": "idcard", "admin.vehicles": "truck", "admin.shifts": "clock",
+    "admin.attendances": "check", "admin.att_overview": "pie", "admin.leaves": "sun",
+    "admin.settle_trips": "scale", "admin.expenses": "receipt", "admin.settlement_requests": "filecheck",
+    "admin.advances": "cash", "admin.ledger": "book", "admin.pay_items": "award", "admin.periods": "payroll",
+    "admin.cost_dashboard": "chart", "admin.profit": "trend", "admin.reports2": "activity", "admin.reports": "sheet",
+    "admin.hr_home": "users", "admin.hr_employees": "idcard", "admin.hr_timesheet": "calendar",
+    "admin.hr_pay_items": "award", "admin.hr_payroll": "coins", "admin.hr_insurance": "shield",
+    "admin.res_index": "list", "admin.pricing": "tag", "admin.catalog": "grid", "admin.imports": "upload",
+    "admin.branding": "palette", "admin.settings": "sliders", "admin.users": "usercog", "admin.permissions": "lock",
+    "admin.audit": "history",
+}
+
 # Mô tả nhóm và từng chức năng: hiện trên Trang chủ (bảng chức năng tổng thể)
 SECTION_DESC = {
     "Chung": "Thông báo, công việc và kế hoạch",
@@ -243,14 +259,26 @@ def menu_for(user):
     return [row for sec in menu_sections(user) for row in [("— " + sec["title"], None), *sec["items"]]]
 
 
-def current_menu(sections: list[dict], endpoint: str | None) -> tuple[str | None, str | None]:
-    """(nhóm, chức năng) của trang đang mở, để hiện đường dẫn trên thanh trên cùng."""
-    best = (None, None, 0)
+def current_menu(sections: list[dict], endpoint: str | None, path: str | None = None) -> tuple:
+    """(nhóm, chức năng, endpoint chức năng, đúng trang danh sách?) của trang đang mở: đường dẫn trên thanh trên cùng,
+    nút quay lại (trang chi tiết quay về đúng danh sách của nó). Khớp theo endpoint (trips_x thuộc trips) hoặc theo
+    đường dẫn (/admin/trips/12 thuộc /admin/trips)."""
+    best = (None, None, None, False, 0)
     for sec in sections:
         for label, ep in sec["items"]:
-            if endpoint and (endpoint == ep or endpoint.startswith(ep + "_")) and len(ep) > best[2]:
-                best = (sec["title"], label, len(ep))
-    return best[0], best[1]
+            if not endpoint:
+                continue
+            score = len(ep) if (endpoint == ep or endpoint.startswith(ep + "_")) else 0
+            if not score and path and ep != "admin.dashboard":
+                try:
+                    base = url_for(ep)
+                except Exception:  # noqa: BLE001
+                    base = ""
+                if base and base != "/" and path.startswith(base.rstrip("/") + "/"):
+                    score = len(base)
+            if score > best[4]:
+                best = (sec["title"], label, ep, endpoint == ep, score)
+    return best[:4]
 
 
 # ---------- form helpers ----------
@@ -351,6 +379,10 @@ def register_template_helpers(app_or_bp):
     app_or_bp.add_app_template_global(audit_action_label, "audit_action_label")
     app_or_bp.add_app_template_global(audit_entity_label, "audit_entity_label")
 
+    @app_or_bp.app_template_global("item_icon")
+    def _item_icon(ep):
+        return ITEM_ICON.get(ep, "doc")
+
     @app_or_bp.app_template_global("module_on")
     def _module_on(*keys):
         """Module công ty đang bật (console): ẩn phần giao diện thuộc module đã tắt."""
@@ -399,7 +431,7 @@ def register_template_helpers(app_or_bp):
                      "css": branding_service.palette("#0f5c4c", "#d97a17", "dark")}
         return {
             "csrf_token": csrf_token, "menu_sections": sections, "P": P,
-            "current_menu": current_menu(sections, request.endpoint),
+            "current_menu": current_menu(sections, request.endpoint, request.script_root + request.path),
             "BRAND": brand, "NOTICE": branding_service.notice("web") if user else None,
             "has_perm": lambda p: has_perm(getattr(g, "user", None), p),
             "AttStatus": AttStatus, "PeriodStatus": PeriodStatus, "Role": Role,

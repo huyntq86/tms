@@ -69,7 +69,7 @@
   {% if e.note %}<div>{{ e.note }}</div>{% endif %}
   {% if photos %}<div class="thumbs">{% for p in photos %}<a target="_blank" href="{{ url_for('admin.attachment', att_id=p.id) }}">{% if p.mime.startswith('image') %}<img src="{{ url_for('admin.attachment', att_id=p.id) }}" alt="">{% else %}{{ p.filename }}{% endif %}</a>{% endfor %}</div>{% endif %}
 </li>{% else %}<li class="muted">Chưa có sự kiện</li>{% endfor %}</ul></div>
-<div class="card"><h2>Chi phí của chuyến · {{ exp_total | vnd }}</h2><table>
+<div class="card" style="overflow-x:auto"><h2>Chi phí của chuyến · {{ exp_total | vnd }}</h2><table>
 <thead><tr><th>Loại phí</th><th>Cont</th><th>Hóa đơn</th><th class="num">Số tiền</th><th>Trạng thái</th><th>Hồ sơ</th></tr></thead>
 {% for e in exps %}<tr><td>{{ e.category.name }}{% if e.note %}<div class="muted">{{ e.note }}</div>{% endif %}</td><td class="mono">{{ e.container.container_no if e.container else '' }}</td><td>{{ e.invoice_no or '' }}</td><td class="num">{{ e.total | vnd }}</td><td>{{ badge(e.status, ExpStatus.LABELS.get(e.status)) }}</td>
 <td>{% for p in exp_files.get(e.id, []) %}<a target="_blank" href="{{ url_for('admin.attachment', att_id=p.id) }}">{% if p.mime.startswith('image') %}<img src="{{ url_for('admin.attachment', att_id=p.id) }}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:4px;margin-right:4px">{% else %}📄 {{ p.filename }}{% endif %}</a>{% endfor %}</td></tr>{% else %}<tr><td class="empty" colspan="6">Chưa có</td></tr>{% endfor %}</table></div>

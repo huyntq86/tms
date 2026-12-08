@@ -94,7 +94,8 @@ def test_km_band_and_profit(api, client):
     _web_login(client, "ketoan")
     html = client.get("/admin/profit").get_data(as_text=True)
     assert t["code"] in html and "3.000.000" in html
-    assert "Lãi / lỗ hôm nay" in client.get("/admin/").get_data(as_text=True)
+    assert "Lãi / lỗ hôm nay" in client.get("/admin/att-overview").get_data(as_text=True)
+    assert "Báo cáo" in client.get("/admin/").get_data(as_text=True)
     assert client.get("/admin/profit?export=xlsx").status_code == 200
 
 

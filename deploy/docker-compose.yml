@@ -6,6 +6,8 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Nhiều công ty: mỗi tiến trình web giữ vài kết nối cho mỗi công ty -> nâng giới hạn kết nối (mặc định 100)
+    command: ["postgres", "-c", "max_connections=${PG_MAX_CONNECTIONS:-300}", "-c", "shared_buffers=${PG_SHARED_BUFFERS:-256MB}"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
