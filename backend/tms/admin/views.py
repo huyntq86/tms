@@ -159,9 +159,8 @@ def _period_from_args():
 @page()
 def dashboard():
     """Trang chủ: toàn bộ chức năng theo phân hệ (đúng quyền + module công ty) và việc đang chờ xử lý."""
-    from .support import ITEM_DESC, SECTION_DESC, menu_sections
-
     from ..modules import enabled
+    from .support import ITEM_DESC, SECTION_DESC, menu_sections
 
     sections = [s for s in menu_sections(g.user) if s["title"] != "Chung" or len(s["items"]) > 1]
     profit_today = None
