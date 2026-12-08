@@ -630,7 +630,9 @@ def settings():
     groups: dict[str, list] = {}
     for it in items:
         groups.setdefault(it["group"], []).append(it)
-    return render_template("admin/settings.html", groups=groups)
+    from ..services.doc_reader import ai_key_configured
+
+    return render_template("admin/settings.html", groups=groups, doc_ai_key=ai_key_configured())
 
 
 @bp.route("/branding", methods=["GET", "POST"])

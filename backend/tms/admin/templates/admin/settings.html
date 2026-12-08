@@ -44,7 +44,7 @@
 </script>
 {% endif %}
 {% for group, items in groups.items() %}{% set shown = items | rejectattr('key', 'in', mode_keys + ('brand.logo_ver',)) | list %}{% if shown %}<div class="card"><h2>{{ group }}</h2><table>
-{% for it in shown %}<tr><td style="width:46%"><strong>{{ it.description }}</strong></td><td>
+{% for it in shown %}<tr><td style="width:46%"><strong>{{ it.description }}</strong>{% if it.key == 'doc.ai_enabled' %}<div class="muted" style="font-size:12.5px;margin-top:4px">{% if doc_ai_key %}Máy chủ đã có khóa dịch vụ AI. Tắt thì vẫn đọc được file XML hóa đơn điện tử, mã QR, PDF có chữ và ảnh chụp bằng app (điện thoại tự nhận dạng chữ).{% else %}⚠ Máy chủ chưa có khóa dịch vụ AI (DOC_AI_API_KEY trong file .env trên VPS) nên dù bật cũng chưa chạy. Liên hệ nhà cung cấp để kích hoạt.{% endif %}</div>{% endif %}</td><td>
 {% if it.kind == 'bool' %}<input type="hidden" name="{{ it.key }}" value="off"><input type="checkbox" name="{{ it.key }}" {{ 'checked' if it.value }} style="width:auto" {{ 'disabled' if not has_perm(P.SETTINGS) }}>
 {% elif it.kind == 'choice' %}<select name="{{ it.key }}">{% for c in it.choices %}<option value="{{ c }}" {{ 'selected' if it.value == c }}>{{ choice_label(it.key, c) }}</option>{% endfor %}</select>
 {% elif it.key == 'trip.photo_required_legs' %}<input type="hidden" name="{{ it.key }}" value="">{% for code, label in LegType.LABELS.items() %}<label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" name="{{ it.key }}" value="{{ code }}" style="width:auto" {{ 'checked' if code in it.value }}> {{ label }}</label>{% endfor %}

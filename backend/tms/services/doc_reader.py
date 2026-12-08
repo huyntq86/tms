@@ -315,8 +315,21 @@ _AI_PROMPTS = {
 }
 
 
-def ai_enabled() -> bool:
+def ai_key_configured() -> bool:
+    """Máy chủ đã có khóa dịch vụ AI (DOC_AI_API_KEY trong .env)."""
     return bool(current_app.config.get("DOC_AI_API_KEY"))
+
+
+def ai_enabled() -> bool:
+    """AI chỉ chạy khi máy chủ có khóa VÀ công ty bật trong Cấu hình (Đọc chứng từ)."""
+    if not ai_key_configured():
+        return False
+    from . import settings_service
+
+    try:
+        return bool(settings_service.get("doc.ai_enabled"))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def ai_extract(data: bytes, mime: str, kind: str) -> dict:
@@ -448,7 +461,8 @@ def read(kind: str, data: bytes | None = None, filename: str | None = None, mime
         conf["total"] = "low"
         warnings.append("Không thấy dòng \"Tổng tiền thanh toán\": đã lấy số lớn nhất trên chứng từ, kiểm tra lại")
     if not fields:
-        hint = "" if ai_enabled() else " (máy chủ chưa bật dịch vụ đọc ảnh: dùng app để quét, hoặc tải file PDF / XML)"
+        hint = "" if ai_enabled() else (" (chưa bật AI đọc ảnh trong Hệ thống → Cấu hình → Đọc chứng từ: dùng app để"
+                                        " quét, hoặc tải file PDF / XML)")
         raise Unprocessable("Chưa đọc được thông tin nào từ chứng từ, chụp lại rõ, thẳng và đủ sáng" + hint,
                             code="DOC_EMPTY")
     for k in fields:

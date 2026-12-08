@@ -163,6 +163,10 @@ def _module_guard(app: Flask) -> None:
         if m is None:
             return None
         name = MODULES[m][0]
+        # Danh mục dùng chung app tải khi đăng nhập (loại công, khu vực): module tắt thì trả danh sách rỗng
+        # thay vì lỗi, để app bản cũ vẫn đăng nhập được
+        if request.method == "GET" and request.path.rstrip("/").endswith(("/api/v1/work-types", "/api/v1/areas")):
+            return jsonify({"items": [], "total": 0, "limit": 0, "offset": 0})
         if request.path.startswith("/api/"):
             return jsonify({"error": {"code": "MODULE_DISABLED", "field_errors": {},
                                       "message": f"Công ty chưa sử dụng chức năng: {name}",

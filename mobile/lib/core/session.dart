@@ -181,12 +181,16 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Danh mục cho chấm công / vào ca. Module công ty không dùng thì bỏ qua; lỗi danh mục không chặn đăng nhập.
   Future<void> loadCatalog() async {
     final q = {'active': 'true', 'limit': '500'};
+    const empty = <String, dynamic>{'items': []};
+    Future<Map<String, dynamic>> safe(Future<Map<String, dynamic>> f) => f.catchError((_) => empty);
+    final att = moduleOn('attendance');
     final results = await Future.wait([
-      api.get('/api/v1/work-types', query: q),
-      api.get('/api/v1/areas', query: q),
-      api.get('/api/v1/vehicles', query: {'status': 'ACTIVE', 'limit': '200'}),
+      att ? safe(api.get('/api/v1/work-types', query: q)) : Future.value(empty),
+      att ? safe(api.get('/api/v1/areas', query: q)) : Future.value(empty),
+      safe(api.get('/api/v1/vehicles', query: {'status': 'ACTIVE', 'limit': '200'})),
     ]);
     List<Map<String, dynamic>> items(Map<String, dynamic> r) => (r['items'] as List).cast<Map<String, dynamic>>();
     workTypes = items(results[0]).map(Option.fromJson).toList();

@@ -360,3 +360,21 @@ def test_web_hides_disabled_modules(mt):
     client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "modules",
                                                 "module": keep + ["payroll", "hr"], "backup_auto": "1"})
     assert "Phiếu lương của tôi" in client.get(f"/t/{B}/admin/").get_data(as_text=True)
+
+
+def test_driver_login_when_attendance_off(mt):
+    """App tài xế tải danh mục chấm công khi đăng nhập: module chấm công tắt vẫn phải đăng nhập được."""
+    client, registry, store = mt
+    token = _console(client)
+    keep = ["dispatch", "tracking", "finance", "payroll", "reports", "hr", "plan", "mobile"]
+    client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "modules", "module": keep, "backup_auto": "1"})
+    pw = registry.reset_admin_password(B, "admin", "test")
+    r = client.post(f"/t/{B}/api/v1/auth/login", json={"username": "admin", "password": pw})
+    tok = r.get_json()["access_token"]
+    h = {"Authorization": f"Bearer {tok}"}
+    for path in ("work-types", "areas"):
+        r = client.get(f"/t/{B}/api/v1/{path}?active=true", headers=h)
+        assert r.status_code == 200 and r.get_json()["items"] == []
+    assert client.get(f"/t/{B}/api/v1/attendances", headers=h).status_code == 403
+    client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "modules",
+                                                "module": keep + ["attendance"], "backup_auto": "1"})

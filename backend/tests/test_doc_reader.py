@@ -95,8 +95,16 @@ def test_ai_image(app, monkeypatch):
         return Resp(json.dumps(reply).encode())
 
     monkeypatch.setattr(dr.urllib.request, "urlopen", fake_urlopen)
+    from tms.extensions import db
+    from tms.services import settings_service
+
     with app.test_request_context():
         app.config["DOC_AI_API_KEY"] = "k-test"
+        settings_service.set_value("doc.ai_enabled", False, None)
+        db.session.commit()
+        assert not dr.ai_enabled()  # có khóa nhưng công ty chưa bật
+        settings_service.set_value("doc.ai_enabled", True, None)
+        db.session.commit()
         try:
             r = dr.read("invoice", data=b"\xff\xd8fakejpeg", filename="hd.jpg", mime="image/jpeg")
         finally:
