@@ -492,7 +492,7 @@
       <label>Loại<select id="lType">${Object.entries(types).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
       <label class="wide">Lý do<input id="lReason"></label><div><button class="btn" id="lSend">Gửi đơn</button></div></div></div>` +
       (r.items.map((x) => `<div class="card"><div class="dp-row"><div><strong>${dmy(x.date_from)} – ${dmy(x.date_to)}</strong> · ${esc(types[x.leave_type] || x.leave_type)}
-        <div class="muted">${esc(x.reason || '')}</div></div>${badge(x.status)}</div></div>`).join('') || '<div class="card empty">Chưa có đơn nghỉ</div>');
+        <div class="muted">${esc(x.reason || '')}</div></div>${badge(x.status, x.status_label || ({ PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy' })[x.status])}</div></div>`).join('') || '<div class="card empty">Chưa có đơn nghỉ</div>');
     $('#lSend').onclick = (ev) => run(ev.target, () => post('/leaves', { date_from: val('#lFrom'), date_to: val('#lTo'),
       leave_type: val('#lType'), reason: val('#lReason') || null }), 'Đã gửi đơn nghỉ', () => show('leaves'));
   };

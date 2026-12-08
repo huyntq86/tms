@@ -167,6 +167,54 @@
       });
     });
   }
+  // Cột số tiền / số lượng: tự canh phải thẳng hàng (cả tiêu đề cột) với chữ số cùng độ rộng
+  var NUM = /^[-+−]?\d{1,3}([.\s]\d{3})*(,\d+)?\s*(đ|₫|VND|%|km|kg|')?$|^[-+−]?\d+(,\d+)?\s*(đ|₫|VND|%|km|kg|')?$/;
+  document.querySelectorAll('main table:not(.kv):not(.nonum)').forEach(function (t) {
+    var rows = Array.prototype.filter.call(t.querySelectorAll('tr'), function (tr) {
+      return tr.querySelector('td') && !tr.querySelector('[colspan]');
+    });
+    if (!rows.length) return;
+    var stat = {};
+    rows.forEach(function (tr) {
+      Array.prototype.forEach.call(tr.children, function (td, i) {
+        if (td.querySelector('input,select,textarea,button')) { (stat[i] = stat[i] || [0, 0, 1])[2] = 0; return; }
+        var line = (td.innerText || '').trim().split('\n')[0].trim();
+        if (!line || line === '—' || line === '-') return;
+        var st = stat[i] = stat[i] || [0, 0, 1];
+        st[1]++; if (NUM.test(line)) st[0]++;
+      });
+    });
+    var head = t.querySelector('thead tr') || (t.querySelector('tr th') && t.querySelector('tr'));
+    Object.keys(stat).forEach(function (i) {
+      var st = stat[i];
+      if (!st[2] || !st[1] || st[0] / st[1] < 0.7) return;
+      rows.forEach(function (tr) { if (tr.children[i]) tr.children[i].classList.add('num'); });
+      if (head && head.children[i] && !head.querySelector('[colspan]')) head.children[i].classList.add('num');
+    });
+  });
+  // Bấm vào bất kỳ đâu trên dòng để mở chi tiết (theo liên kết chính của dòng); Ctrl / ⌘ + bấm: mở tab mới
+  document.querySelectorAll('main table:not(.kv):not(.nolink) tr').forEach(function (tr) {
+    if (!tr.querySelector('td')) return;
+    var link = Array.prototype.find.call(tr.querySelectorAll('a[href]'), function (a) {
+      var h = a.getAttribute('href') || '';
+      return h && h.charAt(0) !== '#' && !/^(mailto|tel|javascript):/.test(h) && !a.hasAttribute('download')
+        && a.target !== '_blank' && !/export=|\.xlsx|\.pdf/.test(h);
+    });
+    if (!link) return;
+    tr.classList.add('rowlink');
+    tr.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.target.closest('a,button,input,select,textarea,label,form,summary,details,.leg')) return;
+      if (String(window.getSelection && window.getSelection()).trim()) return;  // đang bôi đen chữ để sao chép
+      if (e.ctrlKey || e.metaKey) window.open(link.href, '_blank'); else location.href = link.href;
+    });
+  });
+  // Bảng rộng hơn khung (nhiều cột): cuộn ngang trong khung thay vì tràn ra ngoài trang
+  if (window.innerWidth > 700) document.querySelectorAll('main table').forEach(function (t) {
+    var p = t.parentElement;
+    if (p && !p.classList.contains('tscroll') && t.scrollWidth > p.clientWidth + 2) {
+      var w = document.createElement('div'); w.className = 'tscroll'; p.insertBefore(w, t); w.appendChild(t);
+    }
+  });
   cardify();
   // Đóng menu người dùng khi bấm ra ngoài
   document.addEventListener('click', function (e) {

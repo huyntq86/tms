@@ -60,7 +60,7 @@
     <h2>Lịch sử trạng thái</h2>
     <table>
       {% for h in a.approvals %}
-        <tr><td class="muted" style="white-space:nowrap">{{ h.created_at | dt }}</td><td><strong>{{ h.action }}</strong> {{ att_badge(h.from_status) }} → {{ att_badge(h.to_status) }}<br>
+        <tr><td class="muted" style="white-space:nowrap">{{ h.created_at | dt }}</td><td><strong>{{ term(h.action) }}</strong> {{ att_badge(h.from_status) }} → {{ att_badge(h.to_status) }}<br>
           <span class="muted">{{ h.actor.full_name }}</span>{% if h.reason %} · {{ h.reason }}{% endif %}</td></tr>
       {% else %}<tr><td class="empty">Chưa gửi duyệt</td></tr>{% endfor %}
     </table>

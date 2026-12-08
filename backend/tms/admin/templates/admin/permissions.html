@@ -20,7 +20,7 @@
 <div class="card pm-wrap"><table class="pm">
 <thead><tr><th>Chức năng</th>{% for r in roles %}<th class="role">{{ Role.LABELS[r] }}<div class="muted">{{ counts.get(r, 0) }} TK</div></th>{% endfor %}</tr></thead>
 {% for gname, rows in groups %}<tr class="grp"><td colspan="{{ roles | length + 1 }}">{{ gname }}</td></tr>
-{% for perm, label in rows %}<tr><td class="lbl">{{ label }}<br><small>{{ perm }}</small></td>
+{% for perm, label in rows %}<tr><td class="lbl">{{ label }}</td>
 {% for r in roles %}{% set on = perm in eff[r] %}{% set dflt = perm in defaults.get(r, ()) %}
 <td class="c {{ 'chg' if on != dflt }}" title="{{ Role.LABELS[r] }} · {{ label }}{{ ' (mặc định: ' ~ ('có' if dflt else 'không') ~ ')' }}">
 {% if r in fixed %}<input type="checkbox" {{ 'checked' if on }} disabled>

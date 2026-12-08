@@ -14,8 +14,8 @@
     {% for a in data["items"] %}
     <tr><td style="white-space:nowrap">{{ a.created_at | dt }}</td><td>{{ actors.get(a.actor_id, '—') }}</td><td title="{{ a.action }}">{{ audit_action_label(a.action) }}</td>
       <td>{{ audit_entity_label(a.entity_type) }}{% if a.entity_id %} #{{ a.entity_id }}{% endif %}</td>
-      <td class="mono muted" style="max-width:260px;word-break:break-all">{{ a.before | tojson if a.before else '' }}</td>
-      <td class="mono" style="max-width:260px;word-break:break-all">{{ a.after | tojson if a.after else '' }}</td>
+      <td class="muted chg">{% for k, v in human_dict(a.before) %}<div>{% if k %}<span>{{ k }}:</span> {% endif %}{{ v }}</div>{% endfor %}</td>
+      <td class="chg">{% for k, v in human_dict(a.after) %}<div>{% if k %}<span class="muted">{{ k }}:</span> {% endif %}{{ v }}</div>{% endfor %}</td>
       <td class="mono muted">{{ (a.request_id or '')[:8] }}</td></tr>
     {% endfor %}
   </table>

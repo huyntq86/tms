@@ -54,7 +54,7 @@
 {% elif it.kind == 'json' %}<textarea name="{{ it.key }}" rows="3" class="mono">{{ it.value|tojson }}</textarea>
 {% elif it.kind == 'money' %}<input name="{{ it.key }}" value="{{ it.value }}" data-money>
 {% else %}<input name="{{ it.key }}" value="{{ it.value }}">{% endif %}
-<span class="muted">mặc định: {{ it.default|tojson }}</span></td></tr>{% endfor %}</table></div>{% endif %}{% endfor %}
+<span class="muted">Mặc định: {{ choice_label(it.key, it.default) if it.choices else (it.default | vnd if it.kind == 'money' else human_value(it.default)) }}</span></td></tr>{% endfor %}</table></div>{% endif %}{% endfor %}
 {% if has_perm(P.SETTINGS) %}<button class="btn">Lưu cấu hình</button>{% endif %}
 </form>
 {% endblock %}

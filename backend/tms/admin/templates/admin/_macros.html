@@ -1,6 +1,6 @@
 {% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
 
-{% macro badge(code, label=None) %}<span class="badge b-{{ code }}">{{ label or code }}</span>{% endmacro %}
+{% macro badge(code, label=None) %}<span class="badge b-{{ code }}">{{ label or term(code) }}</span>{% endmacro %}
 
 {% macro att_badge(s) %}{{ badge(s, AttStatus.LABELS.get(s, s)) }}{% endmacro %}
 

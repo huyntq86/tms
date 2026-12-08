@@ -379,6 +379,24 @@ def register_template_helpers(app_or_bp):
     app_or_bp.add_app_template_global(audit_action_label, "audit_action_label")
     app_or_bp.add_app_template_global(audit_entity_label, "audit_entity_label")
 
+    @app_or_bp.app_template_global("term")
+    def _term(code):
+        from ..common.wording import term
+
+        return term(code)
+
+    @app_or_bp.app_template_global("human_dict")
+    def _human_dict(d):
+        from ..common.wording import human_dict
+
+        return human_dict(d)
+
+    @app_or_bp.app_template_global("human_value")
+    def _human_value(v):
+        from ..common.wording import human_value
+
+        return human_value(v)
+
     @app_or_bp.app_template_global("item_icon")
     def _item_icon(ep):
         return ITEM_ICON.get(ep, "doc")

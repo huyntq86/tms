@@ -38,6 +38,16 @@ FIELD_LABELS = {
     "lng": "Vị trí", "photo_ids": "Ảnh", "expense_ids": "Khoản chi phí", "has_invoice": "Loại chứng từ",
     "payment_source": "Nguồn tiền", "resolution": "Cách xử lý chênh lệch", "kind": "Loại", "action": "Thao tác",
     "points": "Vị trí", "id": "Mã", "version": "Phiên bản dữ liệu", "year": "Năm", "month": "Tháng",
+    "team_id": "Đội", "valid_from": "Hiệu lực từ", "valid_to": "Hiệu lực đến", "driver_code": "Mã tài xế",
+    "active": "Đang dùng", "area_id": "Khu vực", "mgr_status": "Quản lý duyệt", "forced": "Giao bắt buộc",
+    "lines": "Các dòng", "name": "Tên", "status": "Trạng thái", "work_type_id": "Loại công", "phone": "Số điện thoại",
+    "code": "Mã", "no": "Số", "method": "Cách", "role": "Vai trò", "expenses": "Khoản chi phí",
+    "vehicle_type": "Loại xe", "value": "Giá trị", "size": "Cỡ", "vehicle": "Xe", "in_zone": "Trong khu vực",
+    "plate_normalized": "Biển số", "ref": "Tham chiếu", "user_id": "Tài khoản", "order": "Đơn hàng",
+    "declared": "Khai báo", "hours": "Số giờ", "category": "Loại", "unit": "Đơn vị", "driver": "Tài xế",
+    "pay_method": "Cách chi", "paid_ref": "Số phiếu / UNC", "settlement_id": "Phiếu giải trừ", "email": "Email",
+    "description": "Mô tả", "title": "Tiêu đề", "due_at": "Hạn", "priority": "Mức ưu tiên", "address": "Địa chỉ",
+    "tax_code": "Mã số thuế", "location_id": "Địa điểm", "leg_type": "Loại chặng", "trip": "Chuyến",
 }
 
 
@@ -135,11 +145,45 @@ AUDIT_VERBS = {
 }
 
 
+AUDIT_LABELS = {
+    "advance.decide": "Tạm ứng: duyệt / từ chối", "advance.request": "Tạm ứng: xin tạm ứng",
+    "advance.pay": "Tạm ứng: chi tiền", "assignment.auto_close": "Phân bổ xe: tự kết thúc",
+    "assignment.end": "Phân bổ xe: kết thúc", "assignment.create": "Phân bổ xe: gán xe",
+    "attendance.change_vehicle": "Chấm công: đổi xe", "attendance.checkin": "Chấm công: chấm công",
+    "attendance.detail_add": "Chấm công: thêm dòng công", "attendance.detail_delete": "Chấm công: xóa dòng công",
+    "attendance.detail_update": "Chấm công: sửa dòng công", "attendance.submit": "Chấm công: gửi duyệt",
+    "auth.login": "Đăng nhập trên app", "auth.login_web": "Đăng nhập trên web", "auth.logout": "Đăng xuất",
+    "auth.change_password": "Đổi mật khẩu", "auth.refresh_reuse": "Phiên đăng nhập bị dùng lại (đã chặn)",
+    "auth.throttled": "Đăng nhập sai nhiều lần (tạm khóa)", "duty.handover": "Ca trực điều độ: giao ca",
+    "duty.open": "Ca trực điều độ: nhận ca", "expense.create": "Chi phí: kê khoản",
+    "expense.mgr": "Chi phí: quản lý duyệt", "expense.review": "Chi phí: kế toán kiểm tra",
+    "hr_payitem.create": "Thưởng / phạt nhân viên: thêm", "hr_payitem.decide": "Thưởng / phạt nhân viên: duyệt",
+    "hr_payroll.calculate": "Lương nhân viên: tính lương", "leave.decide": "Nghỉ phép: duyệt / từ chối",
+    "ledger.cash": "Công nợ: thu / chi tiền mặt", "payitem.create": "Thưởng / phạt tài xế: thêm",
+    "payitem.decide": "Thưởng / phạt tài xế: duyệt", "period.export": "Kỳ lương: xuất file",
+    "period.mode": "Kỳ lương: đổi cách tính", "period.unapprove": "Kỳ lương: bỏ xác nhận",
+    "shift.checkin": "Ca tài xế: vào ca", "shift.checkout": "Ca tài xế: kết thúc ca",
+    "shift.confirm_checkin": "Ca tài xế: xác nhận vào ca", "shift.force_close": "Ca tài xế: buộc kết thúc ca",
+    "shift.review": "Ca tài xế: duyệt ca", "task.save": "Công việc: lưu", "task.status": "Công việc: đổi trạng thái",
+    "timesheet.save": "Bảng công nhân viên: lưu", "trip.container": "Chuyến: nhập số container",
+    "trip.outsource": "Chuyến: giao xe ngoài", "trip.override": "Chuyến: điều độ báo mốc thay",
+    "trip.assign": "Chuyến: giao tài xế", "trip.approve": "Chuyến: duyệt", "rbac.update": "Phân quyền: lưu",
+    "setting.update": "Cấu hình: lưu", "user.lock": "Tài khoản: khóa / mở", "user.reset_password": "Tài khoản: đặt lại mật khẩu",
+    "settlement_request.cancel": "Đề nghị giải trừ: hủy", "settlement_request.create": "Đề nghị giải trừ: lập",
+    "settlement_request.return": "Đề nghị giải trừ: trả lại", "settlement_request.settle": "Đề nghị giải trừ: giải trừ",
+    "settlement.create": "Giải trừ: lập phiếu", "team.create": "Đội: thêm", "order.cancel": "Đơn hàng: hủy",
+    "area.create": "Khu vực: thêm", "area.update": "Khu vực: sửa", "work_type.create": "Loại công: thêm",
+    "work_type.update": "Loại công: sửa",
+}
+
+
 def audit_action_label(action: str | None) -> str:
     if not action:
         return ""
-    parts = re.split(r"[._]", action, maxsplit=1)
-    ent = AUDIT_ENTITIES.get(parts[0], parts[0])
+    if action in AUDIT_LABELS:
+        return AUDIT_LABELS[action]
+    head = action.split(".", 1)[0]
+    ent = AUDIT_ENTITIES.get(head, AUDIT_ENTITIES.get(re.split(r"[._]", action, maxsplit=1)[0], "Dữ liệu"))
     verb_key = action.split(".", 1)[1] if "." in action else ""
     verb = AUDIT_VERBS.get(verb_key, AUDIT_VERBS.get(verb_key.split(".")[-1], verb_key.replace("_", " ")))
     return f"{ent}: {verb}" if verb else ent
@@ -162,3 +206,54 @@ def parse_money_text(raw: str) -> str:
     if re.match(r"^-?\d{1,3}(,\d{3})+$", v):
         return v.replace(",", "")
     return v.replace(",", ".") if v.count(",") == 1 and "." not in v else v
+
+
+# ---------- mã trạng thái / mã nội bộ -> chữ dễ hiểu (hiện trên giao diện, không lộ mã kỹ thuật) ----------
+ACTION_TERMS = {"SUBMIT": "Gửi duyệt", "APPROVE": "Duyệt", "RETURN": "Trả lại", "REVOKE": "Thu hồi duyệt",
+                "LOCK": "Khóa", "REJECT": "Từ chối", "CANCEL": "Hủy"}
+_TERMS: dict[str, str] | None = None
+
+
+def term(code) -> str:
+    """Mã trạng thái / loại (OPEN, APPROVED, REGISTRATION...) -> nhãn tiếng Việt; mã lạ giữ nguyên."""
+    global _TERMS
+    if code is None or code == "":
+        return ""
+    if _TERMS is None:
+        from .. import models
+
+        merged: dict[str, str] = {}
+        for name in dir(models):
+            labels = getattr(getattr(models, name), "LABELS", None)
+            if isinstance(labels, dict) and name.endswith(("Status", "Type", "Kind", "Source", "Method")):
+                for k, v in labels.items():
+                    merged.setdefault(str(k), str(v))
+        merged.update({k: v for k, v in ACTION_TERMS.items() if k not in merged})
+        merged.setdefault("ACTIVE", "Đang hoạt động")
+        merged.setdefault("INACTIVE", "Ngừng hoạt động")
+        merged.setdefault("MAINTENANCE", "Đang bảo trì")
+        _TERMS = merged
+    return _TERMS.get(str(code), str(code))
+
+
+def human_value(v) -> str:
+    if v is None or v == "":
+        return "—"
+    if isinstance(v, bool):
+        return "Có" if v else "Không"
+    if isinstance(v, (list, tuple)):
+        return ", ".join(human_value(x) for x in v) or "—"
+    if isinstance(v, dict):
+        return "; ".join(f"{FIELD_LABELS.get(k, k)}: {human_value(x)}" for k, x in v.items())
+    sv = str(v)
+    if sv.isupper() and sv.replace("_", "").isalpha():
+        return term(sv)
+    return sv
+
+
+def human_dict(d) -> list[tuple[str, str]]:
+    """{'status': 'APPROVED', 'amount': '150000'} -> [('Trạng thái', 'Đã duyệt'), ('Số tiền', '150000')]"""
+    if not isinstance(d, dict):
+        return [("", human_value(d))] if d not in (None, "") else []
+    return [(FIELD_LABELS.get(k, k.replace("_id", "").replace("_", " ").capitalize()), human_value(v))
+            for k, v in d.items()]
