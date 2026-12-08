@@ -150,7 +150,7 @@ class AppSession extends ChangeNotifier {
 
   /// Tải lại quyền và module công ty (console có thể vừa bật / tắt module) khi app quay lại màn hình.
   DateTime? _lastRefresh;
-  Future<void> refreshProfile() async {
+  Future<void> refreshAccess() async {
     if (state != SessionState.signedIn) return;
     final now = DateTime.now();
     if (_lastRefresh != null && now.difference(_lastRefresh!) < const Duration(seconds: 30)) return;

@@ -20,7 +20,7 @@ class _ResumeRefresher with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) session.refreshProfile();
+    if (state == AppLifecycleState.resumed) session.refreshAccess();
   }
 }
 
