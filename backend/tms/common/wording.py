@@ -241,7 +241,7 @@ def human_value(v) -> str:
         return "—"
     if isinstance(v, bool):
         return "Có" if v else "Không"
-    if isinstance(v, (list, tuple)):
+    if isinstance(v, list | tuple):
         return ", ".join(human_value(x) for x in v) or "—"
     if isinstance(v, dict):
         return "; ".join(f"{FIELD_LABELS.get(k, k)}: {human_value(x)}" for k, x in v.items())
