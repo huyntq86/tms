@@ -1,10 +1,10 @@
 {% extends "admin/base.html" %}
 {% from "admin/_macros.html" import period_badge, att_badge with context %}
-{% block title %}Tổng quan{% endblock %}
+{% block title %}Tổng quan chấm công{% endblock %}
 {% block content %}
 <div class="head">
   <div>
-    <h1>Tổng quan</h1>
+    <h1>Tổng quan chấm công</h1>
     {% if module_on('attendance', 'payroll') %}<p class="sub" style="margin:0">{% if period %}Kỳ {{ period.month }}/{{ period.year }} {{ period_badge(period.status) }}{% else %}Chưa có kỳ lương cho tháng này{% endif %}</p>{% endif %}
   </div>
   {% if module_on('attendance', 'payroll') %}<form method="get" class="actions">

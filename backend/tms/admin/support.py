@@ -19,38 +19,39 @@ from ..models import AttStatus, AuthSession, PeriodStatus, Role, User
 # Nhóm tự ẩn khi người dùng không có chức năng nào trong nhóm. App di động dùng chung menu này (/api/v1/me/menu).
 MENU_GROUPS = [
     ("Chung", "home", [
-        ("Tổng quan", "admin.dashboard", None),
+        ("Trang chủ", "admin.dashboard", None),
         ("Thông báo", "admin.notifications", None),
-        ("Kế hoạch & mốc thời gian", "admin.plan", None),
         ("Công việc của tôi", "admin.tasks", None),
+        ("Kế hoạch & mốc thời gian", "admin.plan", None),
     ]),
     ("Điều độ", "route", [
         ("Lệnh điều độ mới", "admin.dispatch_new", (P.DISPATCH,)),
         ("Bảng điều độ / chuyến", "admin.trips", (P.DISPATCH, P.TRIP_APPROVE, P.TRACK_VIEW)),
         ("Đơn hàng & container", "admin.orders", (P.DISPATCH,)),
+        ("Bản đồ theo dõi", "admin.tracking", (P.TRACK_VIEW,)),
         ("Ca trực điều độ", "admin.duty", (P.DUTY,)),
     ]),
     ("Tài xế & đội xe", "truck", [
-        ("Ca tài xế (vào ca)", "admin.shifts", (P.SHIFT_REVIEW, P.TRACK_VIEW)),
-        ("Bản đồ theo dõi", "admin.tracking", (P.TRACK_VIEW,)),
-        ("Chấm công ngày & duyệt", "admin.attendances", (P.ATT_REVIEW, P.ATT_VIEW)),
-        ("Nghỉ phép", "admin.leaves", (P.LEAVE_APPROVE,)),
         ("Hồ sơ tài xế", "admin.drivers", (P.MASTER_MANAGE, P.ATT_REVIEW)),
         ("Xe & phân bổ", "admin.vehicles", (P.MASTER_MANAGE,)),
+        ("Ca tài xế (vào ca)", "admin.shifts", (P.SHIFT_REVIEW, P.TRACK_VIEW)),
+        ("Chấm công ngày & duyệt", "admin.attendances", (P.ATT_REVIEW, P.ATT_VIEW)),
+        ("Tổng quan chấm công", "admin.att_overview", (P.ATT_VIEW, P.ATT_REVIEW, P.PERIOD_VIEW)),
+        ("Nghỉ phép", "admin.leaves", (P.LEAVE_APPROVE,)),
     ]),
-    ("Tiền & chi phí", "wallet", [
-        ("Tạm ứng", "admin.advances", (P.ADV_APPROVE, P.CASH, P.SETTLEMENT)),
-        ("Chi phí chuyến", "admin.expenses", (P.EXPENSE_VIEW, P.EXPENSE_REVIEW, P.EXPENSE_MGR)),
+    ("Kế toán", "wallet", [
         ("Giải trừ theo chuyến", "admin.settle_trips", (P.SETTLEMENT, P.EXPENSE_VIEW, P.EXPENSE_MGR, P.EXPENSE_REVIEW)),
+        ("Chi phí chuyến", "admin.expenses", (P.EXPENSE_VIEW, P.EXPENSE_REVIEW, P.EXPENSE_MGR)),
         ("Đề nghị giải trừ", "admin.settlement_requests", (P.SETTLEMENT, P.EXPENSE_VIEW, P.EXPENSE_MGR)),
-        ("Công nợ & giải trừ", "admin.ledger", (P.SETTLEMENT, P.CASH)),
+        ("Tạm ứng", "admin.advances", (P.ADV_APPROVE, P.CASH, P.SETTLEMENT)),
+        ("Công nợ tài xế", "admin.ledger", (P.SETTLEMENT, P.CASH)),
         ("Thưởng / phạt tài xế", "admin.pay_items", (P.PAYITEM_CREATE, P.PAYITEM_APPROVE)),
+        ("Kỳ lương tài xế", "admin.periods", (P.PERIOD_VIEW,)),
     ]),
-    ("Lương & báo cáo", "chart", [
+    ("Báo cáo", "chart", [
         ("Tổng hợp chi phí", "admin.cost_dashboard", (P.PROFIT_VIEW, P.REPORT_VIEW)),
         ("Lãi lỗ chuyến", "admin.profit", (P.PROFIT_VIEW,)),
         ("Báo cáo vận hành", "admin.reports2", (P.REPORT_VIEW,)),
-        ("Kỳ lương tài xế", "admin.periods", (P.PERIOD_VIEW,)),
         ("Báo cáo lương & chấm công", "admin.reports", (P.REPORT_VIEW,)),
     ]),
     ("Nhân sự", "users", [
@@ -75,6 +76,60 @@ MENU_GROUPS = [
         ("Nhật ký", "admin.audit", (P.AUDIT_VIEW,)),
     ]),
 ]
+
+# Mô tả nhóm và từng chức năng: hiện trên Trang chủ (bảng chức năng tổng thể)
+SECTION_DESC = {
+    "Chung": "Thông báo, công việc và kế hoạch",
+    "Điều độ": "Tạo lệnh, giao chuyến cho tài xế, theo dõi tiến độ và vị trí",
+    "Tài xế & đội xe": "Hồ sơ tài xế, xe, ca làm việc, chấm công, nghỉ phép",
+    "Kế toán": "Chi phí chuyến, giải trừ, tạm ứng, công nợ và lương tài xế",
+    "Báo cáo": "Chi phí, lãi lỗ, vận hành, lương",
+    "Nhân sự": "Nhân viên văn phòng: hồ sơ, bảng công, lương, bảo hiểm, thuế",
+    "Danh mục & bảng giá": "Khách hàng, địa điểm, loại chi phí, giá chuyến",
+    "Hệ thống": "Tài khoản, phân quyền, cấu hình, nhật ký",
+}
+ITEM_DESC = {
+    "admin.notifications": "Cảnh báo và tin mới của bạn",
+    "admin.tasks": "Việc được giao, nhắc việc",
+    "admin.plan": "Mốc cắt máng, hạn lưu cont, giấy tờ sắp hết hạn",
+    "admin.dispatch_new": "Đơn hàng, container, các điểm, giao tài xế",
+    "admin.trips": "Trạng thái mọi chuyến, giao lại, duyệt chuyến",
+    "admin.orders": "Danh sách đơn, nhập Excel",
+    "admin.tracking": "Vị trí tài xế, đường đi chuyến",
+    "admin.duty": "Ca trực của điều độ, giao ca",
+    "admin.drivers": "Thông tin, giấy tờ, xe mặc định",
+    "admin.vehicles": "Đầu kéo, romooc, hạn đăng kiểm, bảo trì",
+    "admin.shifts": "Vào ca / kết thúc ca, duyệt ca bất thường",
+    "admin.attendances": "Chấm công theo ngày, duyệt / trả lại",
+    "admin.att_overview": "Sản lượng, tiền công đã duyệt theo kỳ",
+    "admin.leaves": "Duyệt đơn nghỉ của tài xế",
+    "admin.settle_trips": "Đối chiếu kế hoạch – thực hiện – chi phí từng chuyến",
+    "admin.expenses": "Mọi khoản tài xế kê, lọc theo trạng thái",
+    "admin.settlement_requests": "Phiếu đề nghị của tài xế",
+    "admin.advances": "Duyệt, chi tạm ứng",
+    "admin.ledger": "Dư nợ tạm ứng, sổ chi tiết từng tài xế",
+    "admin.pay_items": "Khoản thưởng, phạt cộng / trừ lương",
+    "admin.periods": "Tạo kỳ, tổng hợp, chốt lương tài xế",
+    "admin.cost_dashboard": "Chi phí, tiến độ giải trừ, dư nợ tạm ứng",
+    "admin.profit": "Doanh thu, chi phí, lãi từng chuyến",
+    "admin.reports2": "Báo cáo vận hành, chi phí theo khách",
+    "admin.reports": "Bảng lương, chấm công, xuất Excel",
+    "admin.hr_home": "Số liệu nhân sự, hợp đồng sắp hết hạn",
+    "admin.hr_employees": "Hồ sơ, hợp đồng, người phụ thuộc",
+    "admin.hr_timesheet": "Ngày công nhân viên văn phòng",
+    "admin.hr_pay_items": "Thưởng, phạt nhân viên",
+    "admin.hr_payroll": "Tính và chốt lương nhân viên",
+    "admin.hr_insurance": "BHXH, BHYT, BHTN, thuế TNCN",
+    "admin.res_index": "Khách hàng, hãng tàu, địa điểm, loại chi phí, giá",
+    "admin.pricing": "Đơn giá chấm công theo loại container",
+    "admin.catalog": "Loại container, khu vực",
+    "admin.imports": "Nhập tài xế, xe, danh mục từ Excel",
+    "admin.branding": "Logo, màu, thông báo hệ thống",
+    "admin.settings": "Cách giao việc, hạn mức, cách tính lương",
+    "admin.users": "Tạo tài khoản, đặt lại mật khẩu",
+    "admin.permissions": "Chức năng từng vai trò được dùng",
+    "admin.audit": "Ai sửa gì, lúc nào",
+}
 
 # Dạng phẳng cũ (nhóm = dòng có endpoint None) cho mã còn dùng
 MENU = [row for title, _icon, items in MENU_GROUPS for row in [("— " + title, None, None), *items]]

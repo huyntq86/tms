@@ -1,0 +1,59 @@
+{% extends "admin/base.html" %}
+{% from "admin/_icons.html" import icon %}
+{% block title %}Trang chủ{% endblock %}
+{% block content %}
+<style>
+.hm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.hm-head h1 { margin: 0; }
+.hm-todo { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
+.hm-todo a { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--panel);
+  border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.hm-todo a:hover { border-color: var(--brand-line); background: var(--brand-soft); }
+.hm-todo .n { min-width: 28px; padding: 2px 8px; border-radius: 999px; background: #fff1dc; color: var(--accent); font-weight: 700; text-align: center; }
+.hm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.hm-sec { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 8px; }
+.hm-sec header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.hm-sec header .ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); flex: none; }
+.hm-sec h2 { margin: 0; font-size: 16px; }
+.hm-sec header p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+.hm-sec ul { list-style: none; margin: 0; padding: 0; }
+.hm-sec li a { display: block; padding: 8px 10px; margin: 0 -10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+.hm-sec li a:hover { background: var(--brand-soft); }
+.hm-sec li strong { font-weight: 600; font-size: 14px; }
+.hm-sec li small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+</style>
+<div class="hm-head">
+  <div>
+    <h1>Xin chào, {{ g.user.full_name or g.user.username }}</h1>
+    <p class="sub" style="margin:4px 0 0">{{ Role.LABELS[g.user.role] }} · Chọn chức năng bên dưới hoặc từ menu bên trái.</p>
+  </div>
+  {% if dispatch_mode_note is defined and has_perm(P.DISPATCH) and module_on('dispatch') %}<div>{{ dispatch_mode_note() }}</div>{% endif %}
+</div>
+
+{% if profit_today is not none %}<div class="grid g4" style="margin-bottom:18px">
+  <div class="card stat"><div class="k">Chuyến hôm nay</div><div class="v">{{ profit_today.trips or 0 }}</div></div>
+  <div class="card stat"><div class="k">Doanh thu hôm nay</div><div class="v">{{ (profit_today.revenue or 0) | vnd }}</div></div>
+  <div class="card stat"><div class="k">Chi phí hôm nay</div><div class="v">{{ (profit_today.cost or 0) | vnd }}</div></div>
+  <div class="card stat"><div class="k">Lãi / lỗ hôm nay</div><div class="v {{ 'neg' if (profit_today.profit or '0')|float < 0 }}">{{ (profit_today.profit or 0) | vnd }}</div><a href="{{ url_for('admin.profit') }}">Chi tiết lãi lỗ →</a></div>
+</div>{% endif %}
+
+{% if todo %}
+<div class="dp-sec" style="font-weight:700;margin:0 0 8px">Việc đang chờ xử lý</div>
+<div class="hm-todo">
+  {% for label, n, ep in todo %}<a href="{{ url_for(ep) }}"><span class="n">{{ n }}</span><span>{{ label }}</span></a>{% endfor %}
+</div>
+{% endif %}
+
+<div class="hm-grid">
+{% for sec in sections %}
+  <section class="hm-sec">
+    <header><span class="ic">{{ icon(sec.icon, 20) }}</span><div><h2>{{ sec.title }}</h2><p>{{ SECTION_DESC.get(sec.title, '') }}</p></div></header>
+    <ul>
+    {% for label, ep in sec['items'] if ep != 'admin.dashboard' %}
+      <li><a href="{{ url_for(ep) }}"><strong>{{ label }}</strong>{% if ITEM_DESC.get(ep) %}<small>{{ ITEM_DESC[ep] }}</small>{% endif %}</a></li>
+    {% endfor %}
+    </ul>
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

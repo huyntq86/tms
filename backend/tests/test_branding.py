@@ -70,7 +70,7 @@ def test_system_notice_audience(client, api):
 def test_menu_groups(api, client):
     items = api.get("ketoan", "/api/v1/me/menu").get_json()["items"]
     sections = list(dict.fromkeys(i["section"] for i in items))
-    assert sections[0] == "Chung" and "Tiền & chi phí" in sections and all(i["icon"] for i in items)
+    assert sections[0] == "Chung" and "Kế toán" in sections and all(i["icon"] for i in items)
     # nhóm không có chức năng nào thì ẩn
     assert "Điều độ" not in sections
     keys = [i["key"] for i in api.get("admin", "/api/v1/me/menu").get_json()["items"]]

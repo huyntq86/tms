@@ -11,21 +11,31 @@ from flask import current_app
 # khóa -> (tên, mô tả)
 MODULES: dict[str, tuple[str, str]] = {
     "dispatch": ("Điều độ & chuyến", "Lệnh điều độ, đơn hàng / container, bảng điều độ, ca trực, lệnh trên app tài xế"),
-    "tracking": ("Ca tài xế & GPS", "Vào ca / kết thúc ca có GPS, bản đồ theo dõi vị trí"),
+    "tracking": ("Theo dõi vị trí & ca tài xế", "Vào ca / kết thúc ca có định vị, bản đồ theo dõi"),
     "attendance": ("Chấm công theo ngày", "Chấm công ngày, loại container & khu vực, đơn giá theo loại container"),
-    "finance": ("Tiền & chi phí", "Tạm ứng, chi phí chuyến, đề nghị giải trừ, công nợ, thưởng / phạt tài xế"),
+    "finance": ("Chi phí, tạm ứng & giải trừ", "Chi phí chuyến, giải trừ theo chuyến, đề nghị giải trừ, tạm ứng, công nợ, thưởng / phạt"),
     "payroll": ("Lương tài xế", "Kỳ lương, tính và chốt lương tài xế, phiếu lương, file chuyển khoản"),
-    "reports": ("Báo cáo & lãi lỗ", "Lãi lỗ chuyến, báo cáo vận hành, chi phí theo khách"),
-    "hr": ("Nhân sự", "Hồ sơ nhân viên, bảng công, lương nhân viên, bảo hiểm, thuế TNCN"),
+    "reports": ("Báo cáo & lãi lỗ", "Tổng hợp chi phí, lãi lỗ chuyến, báo cáo vận hành"),
+    "hr": ("Nhân sự văn phòng", "Hồ sơ nhân viên, bảng công, lương nhân viên, bảo hiểm, thuế TNCN"),
     "plan": ("Kế hoạch & công việc", "Công việc, nhắc việc, kế hoạch mốc thời gian"),
     "mobile": ("Ứng dụng di động", "Đăng nhập và dùng app TMS (tài xế và nhân viên)"),
 }
+
+# Nhóm module theo phân hệ (console hiện theo nhóm, khớp menu trang quản trị)
+MODULE_SECTIONS: list[tuple[str, tuple[str, ...]]] = [
+    ("Điều độ", ("dispatch", "tracking")),
+    ("Tài xế & đội xe", ("attendance",)),
+    ("Kế toán", ("finance", "payroll")),
+    ("Báo cáo", ("reports",)),
+    ("Nhân sự", ("hr",)),
+    ("Tiện ích", ("plan", "mobile")),
+]
 
 # Đường dẫn (sau /admin hoặc /api/v1) -> module. Khớp nguyên đoạn: "/reports" không khớp "/reports2".
 ADMIN_PATHS: dict[str, tuple[str, ...]] = {
     "dispatch": ("/dispatch", "/orders", "/trips", "/duty"),
     "tracking": ("/shifts", "/tracking", "/tracking.json"),
-    "attendance": ("/attendances", "/catalog", "/pricing"),
+    "attendance": ("/attendances", "/att-overview", "/catalog", "/pricing"),
     "finance": ("/advances", "/expenses", "/settlement-requests", "/ledger", "/pay-items", "/settle"),
     "payroll": ("/periods", "/payroll-periods", "/reports", "/hr/driver-payslips"),
     "reports": ("/profit", "/reports2", "/cost-dashboard"),

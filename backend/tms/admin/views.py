@@ -158,6 +158,71 @@ def _period_from_args():
 @bp.get("/")
 @page()
 def dashboard():
+    """Trang chủ: toàn bộ chức năng theo phân hệ (đúng quyền + module công ty) và việc đang chờ xử lý."""
+    from .support import ITEM_DESC, SECTION_DESC, menu_sections
+
+    from ..modules import enabled
+
+    sections = [s for s in menu_sections(g.user) if s["title"] != "Chung" or len(s["items"]) > 1]
+    profit_today = None
+    if has_perm(g.user, P.PROFIT_VIEW) and enabled("reports"):
+        from ..services import report_v2
+
+        profit_today = report_v2.trip_profit(g.user, business_date(), business_date())["total"]
+    return render_template("admin/home.html", sections=sections, todo=_home_todo(), SECTION_DESC=SECTION_DESC,
+                           ITEM_DESC=ITEM_DESC, profit_today=profit_today)
+
+
+def _home_todo() -> list[tuple[str, int, str]]:
+    """(việc, số lượng, endpoint) đang chờ người dùng này xử lý; chỉ việc thuộc quyền + module đang bật."""
+    from ..models import (
+        Advance,
+        AdvStatus,
+        Expense,
+        ExpStatus,
+        LeaveRequest,
+        SettlementRequest,
+        Trip,
+        TripStatus,
+    )
+    from ..modules import enabled
+
+    u, out = g.user, []
+
+    def add(label, ep, stmt):
+        n = db.session.scalar(stmt) or 0
+        if n:
+            out.append((label, n, ep))
+
+    if enabled("dispatch") and has_perm(u, P.DISPATCH):
+        add("Chuyến chờ giao tài xế", "admin.trips", select(func.count(Trip.id)).where(Trip.status == TripStatus.PLANNED))
+    if enabled("dispatch") and has_perm(u, P.TRIP_APPROVE):
+        add("Chuyến hoàn thành chờ duyệt", "admin.trips",
+            select(func.count(Trip.id)).where(Trip.status == TripStatus.COMPLETED))
+    if enabled("finance") and has_perm(u, P.EXPENSE_REVIEW):
+        add("Chi phí chờ kế toán kiểm tra", "admin.settle_trips",
+            select(func.count(Expense.id)).where(Expense.status == ExpStatus.SUBMITTED))
+    if enabled("finance") and has_perm(u, P.SETTLEMENT):
+        add("Phiếu đề nghị giải trừ chờ xử lý", "admin.settlement_requests",
+            select(func.count(SettlementRequest.id)).where(SettlementRequest.status == "SUBMITTED"))
+    if enabled("finance") and has_perm(u, P.ADV_APPROVE):
+        add("Tạm ứng chờ duyệt", "admin.advances",
+            select(func.count(Advance.id)).where(Advance.status == AdvStatus.REQUESTED))
+    if enabled("finance") and has_perm(u, P.CASH):
+        add("Tạm ứng đã duyệt chờ chi", "admin.advances",
+            select(func.count(Advance.id)).where(Advance.status == AdvStatus.APPROVED))
+    if has_perm(u, P.LEAVE_APPROVE):
+        add("Đơn nghỉ chờ duyệt", "admin.leaves",
+            select(func.count(LeaveRequest.id)).where(LeaveRequest.status == "PENDING"))
+    if enabled("attendance") and has_perm(u, P.ATT_REVIEW):
+        add("Chấm công chờ duyệt", "admin.attendances",
+            select(func.count(Attendance.id)).where(Attendance.status == AttStatus.SUBMITTED))
+    return out
+
+
+@bp.get("/att-overview")
+@page(P.ATT_VIEW, P.ATT_REVIEW, P.PERIOD_VIEW)
+def att_overview():
     periods = db.session.scalars(select(PayrollPeriod).order_by(PayrollPeriod.year.desc(), PayrollPeriod.month.desc())).all()
     period = _period_from_args()
     scope = data_scope(g.user)

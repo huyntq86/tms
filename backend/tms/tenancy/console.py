@@ -436,11 +436,12 @@ def _routes(app: Flask):
         newpw = session.pop("new_pw", None)
         if newpw and newpw.get("code") != code:
             newpw = None
-        from ..modules import MODULES
+        from ..modules import MODULE_SECTIONS, MODULES
 
         off = set((t.modules_off or "").split(","))
         return render_template("console/tenant.html", t=t, st=registry.stats(t), logs=logs, newpw=newpw,
                                modules=[(k, v[0], v[1], k not in off) for k, v in MODULES.items()],
+                               module_sections=MODULE_SECTIONS,
                                backups=backup.list_backups(code), backup_keep=backup.keep_count(),
                                job=registry.domain_job(t.domain), DS=DomainStatus,
                                db_url=registry.tenant_db_url(t).split("@")[-1],

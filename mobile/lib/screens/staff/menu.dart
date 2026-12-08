@@ -33,7 +33,8 @@ const _sectionIcons = <String, IconData>{
 };
 
 const _icons = <String, IconData>{
-  'dashboard': Icons.dashboard_outlined,
+  'dashboard': Icons.home_outlined,
+  'att_overview': Icons.insights_outlined,
   'notifications': Icons.notifications_outlined,
   'dispatch_new': Icons.add_road,
   'settlement_requests': Icons.fact_check_outlined,
