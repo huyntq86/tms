@@ -10,3 +10,4 @@ pydantic==2.13.5
 openpyxl==3.1.5
 gunicorn==23.0.0
 python-dotenv==1.0.1
+pypdf==5.1.0

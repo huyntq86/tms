@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ BRAND.name }}{% endblock %} · {{ BRAND.name }}</title>
   <link rel="stylesheet" href="{{ url_for('admin.static', filename='admin.css') }}">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <script src="{{ url_for('admin.static', filename='docread.js') }}" defer></script>
+  <script>window.TMS_DOCREAD_URL = "{{ url_for('admin.doc_read') }}";</script>
   {% if BRAND.logo_ver %}<link rel="icon" href="{{ url_for('admin.brand_logo', v=BRAND.logo_ver) }}">{% endif %}
   {% include "admin/_brand.html" %}
   {% block head %}{% endblock %}

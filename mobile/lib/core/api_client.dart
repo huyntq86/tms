@@ -234,18 +234,23 @@ class ApiClient {
   Future<Map<String, dynamic>> delete(String path) => request('DELETE', path);
 
   /// Upload ảnh / PDF (multipart, field "file") -> {"id", "url", ...}. Tự refresh token khi 401.
-  Future<Map<String, dynamic>> uploadFile(String filePath) async {
+  Future<Map<String, dynamic>> uploadFile(String filePath) => multipart('/api/v1/attachments', filePath: filePath);
+
+  /// Gửi form multipart (tệp + các trường chữ), tự refresh token khi 401.
+  Future<Map<String, dynamic>> multipart(String path,
+      {String? filePath, Map<String, String> fields = const {}, Duration timeout = const Duration(seconds: 60)}) async {
     Future<Map<String, dynamic>> send() async {
-      final uri = Uri.parse('$_base/api/v1/attachments');
+      final uri = Uri.parse('$_base$path');
       var attempt = 0;
       while (true) {
         attempt++;
         try {
           final req = http.MultipartRequest('POST', uri)
             ..headers['Accept'] = 'application/json'
-            ..files.add(await http.MultipartFile.fromPath('file', filePath));
+            ..fields.addAll(fields);
+          if (filePath != null) req.files.add(await http.MultipartFile.fromPath('file', filePath));
           if (_accessToken != null) req.headers['Authorization'] = 'Bearer $_accessToken';
-          final streamed = await _http.send(req).timeout(const Duration(seconds: 60));
+          final streamed = await _http.send(req).timeout(timeout);
           return _decode(await http.Response.fromStream(streamed));
         } on SocketException catch (e) {
           if (attempt >= AppConfig.maxNetworkRetries) throw NetworkException(e);

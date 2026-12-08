@@ -1,18 +1,21 @@
 {% extends "admin/base.html" %}
 {% from "admin/_macros.html" import csrf with context %}
+{% from "admin/_icons.html" import icon %}
 {% block title %}Lệnh điều độ mới{% endblock %}
 {% block content %}
 <div class="head"><div><h1>Lệnh điều độ mới <span style="font-size:13px;font-weight:400;vertical-align:middle">{{ dispatch_mode_note() }}</span></h1>
 <p class="sub">Một bước: booking xuất / bill nhập, container, các điểm và giao tài xế. Tài xế nhận lệnh trên app, báo từng chặng: <b>xuất</b> lấy rỗng → đóng hàng → hạ bãi; <b>nhập</b> lấy hàng → rút hàng → trả rỗng.</p></div></div>
 <form class="card form" method="post" id="qd">{{ csrf() }}
 <h2 class="wide">1. Booking / bill</h2>
+<div class="wide"><button type="button" class="btn ghost sm docread-btn" id="bkRead">{{ icon('upload', 16) }} Đọc từ booking / D.O (PDF hoặc ảnh)</button>
+<span class="muted" style="font-size:12.5px">Tự điền số booking / bill, hãng tàu, tàu, cắt máng, loại và số lượng container.</span></div>
 <label>Loại lệnh<select name="kind" id="kind" required>
   <option value="EXPORT">Xuất (booking)</option><option value="IMPORT">Nhập (bill / D.O)</option><option value="DOMESTIC">Nội địa</option></select></label>
 <label><span id="ref_label">Số booking</span><input name="ref_no" required></label>
 <label>Khách hàng<select name="customer_id" required><option value="">— chọn —</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
 <label>Hãng tàu<select name="shipping_line_id"><option value="">—</option>{% for l in lines %}<option value="{{ l.id }}">{{ l.code }} · {{ l.name }}</option>{% endfor %}</select></label>
 <label>Tàu / chuyến<input name="vessel"></label>
-<label id="cut_lbl">Cắt máng (cut-off CY)<input type="datetime-local" name="cutoff_cy"></label>
+<label id="cut_lbl">Giờ cắt máng<input type="datetime-local" name="cutoff_cy"></label>
 <label>Hạn lưu cont<input type="date" name="storage_deadline"></label>
 <label>Hạn trả rỗng<input type="date" name="empty_return_deadline"></label>
 
@@ -51,6 +54,26 @@
   }
   kind.addEventListener('change', sync);
   sync();
+  // đọc booking / D.O: điền sẵn, điều độ xem lại rồi tạo lệnh
+  document.addEventListener('DOMContentLoaded', function () {
+    var f = document.getElementById('qd'), b = document.getElementById('bkRead');
+    if (!f || !b || !window.tmsDocRead) return;
+    window.tmsDocRead(b, { kind: 'booking', root: f, map: {
+      kind: '[name=kind]', ref_no: '[name=ref_no]', customer: '[name=customer_id]', shipping_line: '[name=shipping_line_id]',
+      vessel: function (v, all) { var el = f.querySelector('[name=vessel]'); el.value = v + (all.voyage ? ' / ' + all.voyage : ''); el.closest('label').classList.add('autofill'); },
+      cutoff: '[name=cutoff_cy]', storage_until: '[name=storage_deadline]', empty_return_until: '[name=empty_return_deadline]',
+      containers: function (list) {
+        var sz = f.querySelectorAll('[name=c_size]'), qt = f.querySelectorAll('[name=c_qty]');
+        list.slice(0, sz.length).forEach(function (c, i) {
+          if (Array.prototype.some.call(sz[i].options, function (o) { return o.value === c.size_type; })) sz[i].value = c.size_type;
+          qt[i].value = c.qty || 1; sz[i].classList.add('autofill'); qt[i].classList.add('autofill');
+        });
+      },
+      container_nos: function (list) {
+        var no = f.querySelectorAll('[name=c_no]'), qt = f.querySelectorAll('[name=c_qty]');
+        list.slice(0, no.length).forEach(function (n, i) { no[i].value = n; qt[i].value = 1; no[i].classList.add('autofill'); });
+      } }, after: sync });
+  });
 })();
 </script>
 {% endblock %}

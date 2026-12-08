@@ -485,6 +485,18 @@ def upload():
     return jsonify(attachment_out(attachment_service.save(current_user(), f.read(), f.filename))), 201
 
 
+@bp.post("/doc-read")
+@api_auth()
+def doc_read():
+    """Đọc hóa đơn / booking từ ảnh, PDF, XML hóa đơn điện tử, mã QR hoặc chữ app đã nhận dạng -> điền sẵn form."""
+    from ...services import doc_reader
+
+    f = request.files.get("file")
+    return jsonify(doc_reader.read(request.form.get("kind") or "invoice", f.read() if f else None,
+                                   f.filename if f else None, f.mimetype if f else None,
+                                   qr=request.form.get("qr"), text=request.form.get("text")))
+
+
 @bp.get("/attachments/<int:att_id>")
 @api_auth()
 def download(att_id):

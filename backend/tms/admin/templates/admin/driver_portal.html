@@ -345,6 +345,7 @@
     view.innerHTML = `<button class="btn ghost dp-back" id="back">← Quay lại</button>
       <div class="card"><h2 style="margin-top:0">Kê chi phí${trip ? ' chuyến ' + esc(trip.code) : ''}</h2>
       <div class="form dp-form">
+        <div class="wide"><button type="button" class="btn ghost docread-btn" id="eRead">📷 Chụp / chọn hóa đơn để tự điền</button></div>
         <label>Loại phí<select id="eCat">${cats.items.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
         ${trip ? '' : `<label>Chuyến<select id="eTrip"><option value="">— Không gắn chuyến —</option>${trips.items.map((t) => `<option value="${t.id}">${esc(t.code)} · ${esc(t.order_ref)}</option>`).join('')}</select></label>`}
         ${conts.length > 1 ? `<label>Container<select id="eCont"><option value="">—</option>${conts.map((c) => `<option value="${c.id}">${esc(c.no || c.size)}</option>`).join('')}</select></label>` : ''}
@@ -372,6 +373,10 @@
     };
     $('#eDoc').onchange = sync;
     sync();
+    if (window.tmsDocRead) window.tmsDocRead($('#eRead'), { kind: 'invoice', root: view, money: ['total'], attach: $('#ePhotos'),
+      map: { total: '#eTotal', vat_rate: '#eVat', invoice_no: '#eInv', invoice_date: '#eInvDate', supplier_name: '#eSup',
+        supplier_tax_code: '#eTax', description: '#eNote' },
+      after: () => { $('#eDoc').value = '1'; sync(); } });
     const added = [];
     const submit = async () => {
       const inv = val('#eDoc') === '1';

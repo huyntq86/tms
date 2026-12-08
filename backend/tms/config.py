@@ -35,6 +35,9 @@ class Config:
     JSON_AS_ASCII = False
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024
     UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/tmp/tms-uploads")
+    # Đọc chứng từ bằng AI (ảnh chụp, PDF): để trống thì chỉ đọc XML, mã QR, PDF có chữ và chữ app nhận dạng
+    DOC_AI_API_KEY = os.getenv("DOC_AI_API_KEY", "")
+    DOC_AI_MODEL = os.getenv("DOC_AI_MODEL", "claude-sonnet-5-5")
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 

@@ -360,3 +360,13 @@ td.chg > div { overflow-wrap: anywhere; }
 .tscroll { overflow-x: auto; }
 .st-wrap td:nth-child(3), .st-wrap th { white-space: nowrap; }
 .st-wrap th { font-size: 11.5px; }
+/* đọc chứng từ: ô máy điền sẵn */
+.docread-btn { display: inline-flex; align-items: center; gap: 6px; }
+.docread-status { font-size: 13px; margin-top: 6px; }
+.docread-status:empty { display: none; }
+.docread-status.busy { color: var(--muted); }
+.docread-status.ok { color: var(--ok); }
+.docread-status.err { color: var(--err); }
+.docread-status .warn { color: #8a5a00; margin-top: 2px; }
+label.autofill input, label.autofill select, input.autofill { background: #fffbe6; border-color: #e6c35c; }
+label.autofill-low input, label.autofill-low select, input.autofill-low { background: #fff0e0; border-color: #f0a050; }

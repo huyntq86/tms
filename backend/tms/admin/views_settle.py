@@ -152,3 +152,21 @@ def permissions():
     groups = [(name, rows2) for name, rows in PERM_GROUPS if (rows2 := [(p, lb) for p, lb in rows if perm_visible(p)])]
     return render_template("admin/permissions.html", roles=shown, groups=groups, eff=eff, defaults=ROLE_PERMS,
                            fixed=FIXED_ROLES, identity=IDENTITY_PERMS, counts=counts, Role=Role)
+
+
+@bp.post("/doc-read")
+@page()
+def doc_read():
+    """Web: đọc hóa đơn / booking từ ảnh, PDF, XML, mã QR -> JSON để điền sẵn form (người dùng xem lại rồi lưu)."""
+    from flask import jsonify
+
+    from ..common.errors import AppError
+    from ..services import doc_reader
+
+    f = request.files.get("file")
+    try:
+        return jsonify(doc_reader.read(request.form.get("kind") or "invoice", f.read() if f else None,
+                                       f.filename if f else None, f.mimetype if f else None,
+                                       qr=request.form.get("qr"), text=request.form.get("text")))
+    except AppError as e:
+        return jsonify({"error": {"code": e.code, "message": e.message}}), 422

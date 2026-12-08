@@ -178,7 +178,7 @@ def check_csrf():
 
 
 # Trang web tài xế được mở (khi bật "Cho phép tài xế dùng web"); mọi trang khác chuyển về cổng tài xế.
-DRIVER_WEB_ENDPOINTS = {"admin.driver_portal", "admin.driver_token", "admin.notifications", "admin.password",
+DRIVER_WEB_ENDPOINTS = {"admin.driver_portal", "admin.driver_token", "admin.notifications", "admin.password", "admin.doc_read",
                         "admin.attachment"}
 
 
