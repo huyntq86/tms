@@ -1,4 +1,4 @@
-# DAPMS – Hệ thống chấm công & tiền công tài xế container (TMS-HTP)
+# TMS – Hệ thống quản lý vận tải container (TMS-HTP)
 
 Một backend **Python/Flask + PostgreSQL** phục vụ **Web Admin** (Flask/Jinja) và **app tài xế Flutter** (Android/iOS).
 

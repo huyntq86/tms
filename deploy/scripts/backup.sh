@@ -13,7 +13,7 @@ alert() {
   echo "[backup] FAILED: $1" >&2
   if [[ -n "${ALERT_WEBHOOK:-}" ]]; then
     curl -fsS -X POST -H 'Content-Type: application/json' \
-      -d "{\"text\":\"[DAPMS] Backup thất bại $(hostname) ${STAMP}: $1\"}" "$ALERT_WEBHOOK" || true
+      -d "{\"text\":\"[TMS] Backup thất bại $(hostname) ${STAMP}: $1\"}" "$ALERT_WEBHOOK" || true
   fi
 }
 trap 'alert "line $LINENO"' ERR

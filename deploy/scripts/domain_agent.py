@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """dapms-domain-agent: chạy trên máy chủ (systemd timer mỗi phút).
 
-Hỏi console DAPMS các tên miền riêng cần thêm / gỡ -> gọi add-domain.sh (nginx + SSL) -> báo kết quả về console.
+Hỏi console TMS các tên miền riêng cần thêm / gỡ -> gọi add-domain.sh (nginx + SSL) -> báo kết quả về console.
 Chỉ dùng thư viện chuẩn Python 3. Đọc SECRET_KEY, CONSOLE_BIND, CONSOLE_PORT, CERTBOT_EMAIL từ deploy/.env.
 """
 

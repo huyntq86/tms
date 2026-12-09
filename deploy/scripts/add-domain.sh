@@ -9,7 +9,7 @@
 # Script chỉ tạo MỘT file riêng /etc/nginx/sites-available/dapms-<tên miền>.conf, kiểm tra `nginx -t` trước khi
 # reload, lỗi thì tự gỡ file vừa tạo -> không ảnh hưởng các website khác trên máy chủ.
 #
-# Biến môi trường tùy chọn: DAPMS_UPSTREAM (mặc định 127.0.0.1:8010 – cổng api DAPMS), CERTBOT_EMAIL.
+# Biến môi trường tùy chọn: DAPMS_UPSTREAM (mặc định 127.0.0.1:8010 – cổng api TMS), CERTBOT_EMAIL.
 set -euo pipefail
 
 UPSTREAM="${DAPMS_UPSTREAM:-127.0.0.1:8010}"
@@ -45,14 +45,14 @@ fi
 if [[ -n "$PUB_IP" && "$DNS_IP" != "$PUB_IP" ]]; then
   echo "CẢNH BÁO: DNS ($DNS_IP) khác IP máy chủ ($PUB_IP) – nếu không dùng Cloudflare/proxy thì cấp SSL sẽ thất bại."
 fi
-curl -fsS --max-time 5 "http://$UPSTREAM/health" >/dev/null || die "không gọi được DAPMS ở $UPSTREAM (đặt DAPMS_UPSTREAM nếu cổng khác)"
+curl -fsS --max-time 5 "http://$UPSTREAM/health" >/dev/null || die "không gọi được TMS ở $UPSTREAM (đặt DAPMS_UPSTREAM nếu cổng khác)"
 
 # 2. Khối server HTTP (certbot sẽ thêm HTTPS + chuyển hướng)
 if [[ -f "$CONF" ]]; then
   echo "Đã có $CONF – giữ nguyên, chỉ kiểm tra lại SSL."
 else
   cat > "$CONF" <<EOF
-# DAPMS / TMS – tên miền riêng của khách hàng (tạo bởi add-domain.sh $(date +%F))
+# TMS – tên miền riêng của khách hàng (tạo bởi add-domain.sh $(date +%F))
 server {
     listen 80;
     listen [::]:80;

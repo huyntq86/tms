@@ -1,4 +1,4 @@
-"""DAPMS - Hệ thống chấm công & tiền công tài xế container."""
+"""TMS - Hệ thống quản lý vận tải container."""
 
 import os
 

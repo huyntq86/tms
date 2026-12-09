@@ -16,7 +16,7 @@ command -v certbot >/dev/null || { apt-get update -qq && apt-get install -y -qq 
 chmod +x "$DIR/add-domain.sh" "$DIR/domain_agent.py"
 cat > /etc/systemd/system/dapms-domain-agent.service <<UNIT
 [Unit]
-Description=DAPMS – cấu hình nginx + SSL cho tên miền riêng của khách hàng
+Description=TMS – cấu hình nginx + SSL cho tên miền riêng của khách hàng
 After=network-online.target docker.service
 
 [Service]

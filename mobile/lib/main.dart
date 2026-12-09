@@ -11,7 +11,7 @@ void main() {
   final session = AppSession(ApiClient())..bootstrap();
   // quay lại app: tải lại quyền và module công ty (console vừa bật / tắt module thì menu đổi theo)
   WidgetsBinding.instance.addObserver(_ResumeRefresher(session));
-  runApp(DapmsApp(session: session));
+  runApp(TmsApp(session: session));
 }
 
 class _ResumeRefresher with WidgetsBindingObserver {
@@ -24,8 +24,8 @@ class _ResumeRefresher with WidgetsBindingObserver {
   }
 }
 
-class DapmsApp extends StatelessWidget {
-  const DapmsApp({super.key, required this.session});
+class TmsApp extends StatelessWidget {
+  const TmsApp({super.key, required this.session});
   final AppSession session;
 
   @override

@@ -1,4 +1,4 @@
-# API v1 – DAPMS
+# API v1 – TMS
 
 Prefix `/api/v1`, JSON UTF-8, `Authorization: Bearer <access_token>`. Phân trang `?page=&limit=` →
 `{items, page, limit, total}`. Tiền trả về dạng **chuỗi số** VND (`"450000"`) để client không làm tròn sai.

@@ -34,7 +34,7 @@ Rollback ứng dụng: `git checkout <tag cũ>` rồi `up -d --build`. Migration
 - Migration `0002` thêm ~30 bảng mới (đơn hàng, chuyến, ca, tạm ứng, chi phí, lương v2) – không sửa dữ liệu cũ.
   Kỳ lương cũ giữ cách tính `QTY`; kỳ mới theo cấu hình `payroll.default_mode`.
 - Thêm volume `uploads` (ảnh chứng từ) và service `scheduler` (chạy `flask run-alerts` mỗi 15 phút).
-- Reverse proxy phải cho phép upload ≥ 10 MB: `client_max_body_size 12m;` trong server block của DAPMS.
+- Reverse proxy phải cho phép upload ≥ 10 MB: `client_max_body_size 12m;` trong server block của TMS.
 - Tài khoản mới theo vai trò: Điều độ (DISPATCHER), Trưởng ca (SHIFT_LEAD), Thủ quỹ (CASHIER) – tạo ở Web Admin › Tài khoản.
 
 ### Nâng cấp lên v0.3 (Nhân sự, kế hoạch & công việc)

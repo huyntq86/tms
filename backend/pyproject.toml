@@ -1,7 +1,7 @@
 [project]
-name = "dapms-tms"
+name = "tms"
 version = "0.1.0"
-description = "DAPMS - Hệ thống chấm công & tiền công tài xế container"
+description = "TMS - Hệ thống quản lý vận tải container"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]

@@ -85,7 +85,7 @@ Quản lý duyệt/trả lại → Kế toán tổng hợp kỳ → Người ch�
 
 ## v0.2 – Điều độ, ca tài xế, tiền & lương theo chuyến (M13–M20)
 
-Tham chiếu nghiệp vụ hệ thống mẫu (tms.unilogistics.vn) + đặc tả `DAPMS v0.2` (Claude Doc). Các điểm chưa chốt
+Tham chiếu nghiệp vụ hệ thống mẫu (tms.unilogistics.vn) + đặc tả `TMS v0.2` (Claude Doc). Các điểm chưa chốt
 (Q13–Q30) không mã hóa cứng mà đưa thành **cấu hình** (`/admin/settings`, bảng `settings`):
 
 | Nhóm | Cấu hình chính | Mặc định |

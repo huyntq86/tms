@@ -20,7 +20,7 @@ errors=$(docker compose logs --since 5m api 2>/dev/null | grep -c '"status": 5' 
 (( errors < 20 )) || problems+=("${errors} lỗi 5xx trong 5 phút")
 
 if (( ${#problems[@]} )); then
-  msg="[DAPMS] $(hostname): $(IFS='; '; echo "${problems[*]}")"
+  msg="[TMS] $(hostname): $(IFS='; '; echo "${problems[*]}")"
   echo "$msg"
   [[ -n "${ALERT_WEBHOOK:-}" ]] && curl -fsS -X POST -H 'Content-Type: application/json' -d "{\"text\":\"$msg\"}" "$ALERT_WEBHOOK" >/dev/null
   exit 1
