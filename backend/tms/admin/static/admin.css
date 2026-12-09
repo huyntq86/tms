@@ -370,3 +370,12 @@ td.chg > div { overflow-wrap: anywhere; }
 .docread-status .warn { color: #8a5a00; margin-top: 2px; }
 label.autofill input, label.autofill select, input.autofill { background: #fffbe6; border-color: #e6c35c; }
 label.autofill-low input, label.autofill-low select, input.autofill-low { background: #fff0e0; border-color: #f0a050; }
+/* thông báo nổi sau khi bấm nút: không cần cuộn lên đầu trang để xem */
+.toasts { position: fixed; top: 64px; right: 20px; z-index: 60; display: flex; flex-direction: column; gap: 8px; max-width: min(440px, calc(100vw - 32px)); }
+.flash.toast { margin: 0; padding: 12px 40px 12px 14px; position: relative; box-shadow: 0 10px 30px rgba(16, 24, 40, .16); animation: toast-in .2s ease-out; transition: opacity .35s, transform .35s; }
+.flash.toast.out { opacity: 0; transform: translateY(-6px); }
+.toast-x { position: absolute; top: 6px; right: 6px; border: 0; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; color: inherit; opacity: .6; padding: 4px 8px; }
+.toast-x:hover { opacity: 1; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
+button.busy { opacity: .65; cursor: progress; }
+@media (max-width: 700px) { .toasts { top: auto; bottom: 16px; right: 16px; left: 16px; max-width: none; } }

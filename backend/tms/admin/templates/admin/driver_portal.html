@@ -142,10 +142,16 @@
   // ---------- điều hướng ----------
   const views = {};
   let current = 'home';
+  let currentKey = '';
   async function show(name, arg) {
+    // tải lại đúng màn đang xem (sau khi bấm nút): giữ nguyên vị trí cuộn, không chớp trang trắng
+    const key = name + ':' + (arg && typeof arg !== 'object' ? arg : (arg && arg.id) || '');
+    const refresh = key === currentKey;
+    const keepY = window.scrollY;
+    currentKey = key;
     current = name;
     document.querySelectorAll('#dpTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === name.split(':')[0]));
-    view.innerHTML = '<div class="card muted">Đang tải…</div>';
+    if (!refresh) view.innerHTML = '<div class="card muted">Đang tải…</div>';
     try {
       await views[name](arg);
       if (window.tmsMoney) window.tmsMoney.prepare(view);
@@ -153,7 +159,7 @@
       view.innerHTML = `<div class="flash error">${esc(e.message || e)}</div><button class="btn ghost" id="dpRetry">Thử lại</button>`;
       $('#dpRetry').onclick = () => show(name, arg);
     }
-    window.scrollTo(0, 0);
+    window.scrollTo(0, refresh ? keepY : 0);
   }
   document.getElementById('dpTabs').addEventListener('click', (ev) => {
     const b = ev.target.closest('button');

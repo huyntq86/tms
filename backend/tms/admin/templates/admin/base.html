@@ -59,7 +59,7 @@
     {% if NOTICE %}<div class="notice n-{{ NOTICE.level }}" role="status">{{ icon('warning' if NOTICE.level in ('warning', 'danger') else 'info', 18) }}<span>{{ NOTICE.text }}</span></div>{% endif %}
     <main>
       {% with msgs = get_flashed_messages(with_categories=true) %}
-        {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+        {% if msgs %}<div class="toasts" id="toasts" role="status" aria-live="polite">{% for cat, m in msgs %}<div class="flash toast {{ cat }}">{{ m }}<button type="button" class="toast-x" aria-label="Đóng">×</button></div>{% endfor %}</div>{% endif %}
       {% endwith %}
       {% block content %}{% endblock %}
     </main>
@@ -211,6 +211,35 @@
       if (e.ctrlKey || e.metaKey) window.open(link.href, '_blank'); else location.href = link.href;
     });
   });
+  // Sau khi bấm nút (gửi form), trang tải lại đúng chỗ đang làm thay vì nhảy lên đầu trang;
+  // thông báo kết quả hiện nổi góc trên, tự ẩn. Nút vừa bấm khóa lại để không bấm hai lần.
+  (function () {
+    var KEY = 'tms.keepScroll';
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (e) { saved = null; }
+    if (saved && saved.path === location.pathname + location.search && Date.now() - saved.t < 60000) {
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      var go = function () { window.scrollTo(0, saved.y); };
+      go(); requestAnimationFrame(go); window.addEventListener('load', go);
+    }
+    document.addEventListener('submit', function (e) {
+      var f = e.target;
+      if (e.defaultPrevented || f.target === '_blank' || (f.method || 'get').toLowerCase() !== 'post') return;
+      try { sessionStorage.setItem(KEY, JSON.stringify({ path: location.pathname + location.search, y: window.scrollY, t: Date.now() })); } catch (err) {}
+      var b = e.submitter || f.querySelector('button:not([type=button]), input[type=submit]');
+      if (b && !b.hasAttribute('data-nolock') && !f.hasAttribute('download')) {
+        setTimeout(function () { b.disabled = true; b.classList.add('busy'); }, 0);  // sau khi trình duyệt đã lấy giá trị nút
+        setTimeout(function () { b.disabled = false; b.classList.remove('busy'); }, 8000);  // tải file: mở lại nút
+      }
+    });
+    var box = document.getElementById('toasts');
+    if (box) {
+      box.addEventListener('click', function (e) { var x = e.target.closest('.toast-x'); if (x) x.parentElement.remove(); });
+      box.querySelectorAll('.toast').forEach(function (t) {
+        if (!t.classList.contains('error')) setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 400); }, 4500);
+      });
+    }
+  })();
   // Bảng rộng hơn khung (nhiều cột): cuộn ngang trong khung thay vì tràn ra ngoài trang
   if (window.innerWidth > 700) document.querySelectorAll('main table').forEach(function (t) {
     var p = t.parentElement;
