@@ -5,8 +5,8 @@
 .dp-order { margin: 6px 0 2px; padding: 8px 10px; border-radius: 8px; background: #f1f6fc; font-size: 13.5px; }
 .dp-order.miss { background: #fff4e0; color: #8a5a00; }
 .dp-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 14px; padding-bottom: 2px; }
-.dp-tabs button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 7px 14px; cursor: pointer; font: inherit; }
-.dp-tabs button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.dp-tabs button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 7px 15px; cursor: pointer; font: inherit; font-weight: 600; color: var(--ink-2); }
+.dp-tabs button.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
 .dp-row { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
 .dp-row > :first-child { min-width: 0; }
 .dp-item { cursor: pointer; }
@@ -14,9 +14,20 @@
 .dp-amt { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dp-kv { display: grid; grid-template-columns: minmax(110px, 40%) 1fr; gap: 4px 12px; margin: 8px 0; }
 .dp-kv dt { color: var(--muted); } .dp-kv dd { margin: 0; overflow-wrap: anywhere; }
-.dp-legs { list-style: none; padding: 0; margin: 8px 0; }
-.dp-legs li { padding: 8px 10px; border-left: 3px solid var(--line); margin-bottom: 6px; }
-.dp-legs li.DONE { border-color: var(--ok); } .dp-legs li.ARRIVED { border-color: var(--accent); } .dp-legs li.next { background: #fff8ee; }
+.dp-legs { list-style: none; padding: 0; margin: 4px 0; }
+.dp-legs li { position: relative; padding: 2px 0 16px 40px; }
+.dp-legs li::before { content: attr(data-n); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; font-size: 12.5px; background: #fff; border: 2px solid var(--field); color: var(--muted); z-index: 1; }
+.dp-legs li::after { content: ""; position: absolute; left: 13px; top: 30px; bottom: 0; width: 2px; background: var(--line); }
+.dp-legs li:last-child::after { display: none; }
+.dp-legs li.DONE::before { content: "✓"; background: var(--ok); border-color: var(--ok); color: #fff; } .dp-legs li.DONE::after { background: var(--ok); }
+.dp-legs li.ARRIVED::before { background: var(--info); border-color: var(--info); color: #fff; box-shadow: 0 0 0 4px var(--info-bg); }
+.dp-legs li.next > .dp-row { background: var(--warn-bg); border-radius: 10px; padding: 8px 10px; margin: -6px 0 0 -6px; }
+.dp-chat { display: grid; gap: 8px; max-height: 360px; overflow-y: auto; padding: 2px; }
+.dp-msg { max-width: 86%; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--gray-bg); font-size: 14px; }
+.dp-msg small { display: block; color: var(--muted); font-size: 11.5px; margin-bottom: 2px; }
+.dp-msg.me { justify-self: end; background: var(--brand-soft); border-radius: 14px 4px 14px 14px; }
+.dp-send { display: flex; gap: 8px; margin-top: 10px; } .dp-send input { flex: 1; }
 .dp-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .dp-stats .card { margin: 0; }
 .dp-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -246,7 +257,15 @@
     const conts = (t.containers || []).map((c) => c.no || c.size).join(', ');
     return `<div class="card dp-item" data-trip="${t.id}"><div class="dp-row"><div>
       <strong>${esc(t.code)}</strong> · ${esc(kindLabel(t.order_kind))} ${esc(t.order_ref)}<div class="muted">${esc(t.customer || '')}${conts ? ' · ' + esc(conts) : ''}</div>
-      <div class="muted">${(t.legs || []).map((l) => esc(l.location || l.label)).join(' → ')}</div></div>${t.handed_over ? badge('CANCELLED', 'Đã chuyển người khác') : badge(t.status, t.status_label)}</div></div>`;
+      ${legBar(t.legs || [])}</div>${t.handed_over ? badge('CANCELLED', 'Đã chuyển người khác') : badge(t.status, t.status_label)}</div></div>`;
+  }
+  function legBar(legs) {
+    if (!legs.length) return '';
+    const cur = legs.find((l) => ['ARRIVED', 'PENDING'].includes(l.status));
+    const dots = legs.map((l, i) => (i ? `<span class="bar ${['DONE', 'SKIPPED', 'ARRIVED'].includes(l.status) ? 'DONE' : ''}"></span>` : '')
+      + `<span class="dot ${esc(l.status)}"></span>`).join('');
+    return `<div class="legbar" style="margin-top:8px"><div class="dots">${dots}</div><div class="now">${cur
+      ? `<b>${cur.seq}/${legs.length}</b> · ${esc(cur.label)}${cur.location ? ' · ' + esc(cur.location) : ''}` : `Đã xong ${legs.length} chặng`}</div></div>`;
   }
   function bindTripCards() {
     view.querySelectorAll('[data-trip]').forEach((el) => { el.onclick = () => show('trip', Number(el.dataset.trip)); });
@@ -278,14 +297,14 @@
     if (mine && t.status === 'ASSIGNED') {
       html += `<div class="dp-actions"><button class="btn" id="accept">Nhận lệnh</button><button class="btn danger" id="reject">Từ chối</button></div>`;
     }
-    html += '</div><div class="dp-sec">Container</div>';
-    html += t.containers.map((c) => `<div class="card"><div class="form dp-form">
+    html += '</div>';
+    const contHtml = '<div class="dp-sec">Container</div>' + t.containers.map((c) => `<div class="card"><div class="form dp-form">
       <label>Loại<input value="${esc(c.size)}" disabled></label>
       <label>Số cont<input data-cno="${c.id}" ${mine ? '' : 'disabled'} value="${esc(c.no || '')}" style="text-transform:uppercase" placeholder="VD TGHU1234567"></label>
       <label>Số seal<input data-cseal="${c.id}" value="${esc(c.seal || '')}"></label>
       <label>Ảnh cửa cont / seal<input type="file" data-cph="${c.id}" accept="image/*" multiple></label>
       ${mine ? `<div><button class="btn ghost" data-csave="${c.id}">Lưu số cont</button></div>` : ''}</div></div>`).join('') || '<div class="card empty">Chưa có container</div>';
-    html += '<div class="dp-sec">Các chặng</div><div class="card"><ul class="dp-legs">' + t.legs.map((l) => `<li class="${esc(l.status)} ${l.id === t.next_leg_id ? 'next' : ''}">
+    html += '<div class="dp-sec">Các chặng</div><div class="card"><ul class="dp-legs">' + t.legs.map((l) => `<li data-n="${l.seq}" class="${esc(l.status)} ${l.id === t.next_leg_id ? 'next' : ''}">
       <div class="dp-row"><div><strong>${l.seq}. ${esc(l.label)}</strong> · ${esc(l.location || '—')}<div class="muted">${esc(l.address || '')}</div>
       ${legOrder(l)}
       <div class="muted">${l.arrived_at ? 'Đến ' + hm(l.arrived_at) : ''}${l.done_at ? ' · Xong ' + hm(l.done_at) : ''}</div></div>${badge(l.status, l.status_label)}</div></li>`).join('') + '</ul>';
@@ -300,6 +319,12 @@
       }
     }
     html += '</div>';
+    const msgs = await get(`/trips/${id}/messages`).catch(() => ({ items: [] }));
+    html += `<div class="dp-sec">Trao đổi với điều độ</div><div class="card"><div class="dp-chat" id="chat">${msgs.items.map((m) =>
+      `<div class="dp-msg ${m.mine ? 'me' : ''}"><small>${esc(m.mine ? 'Bạn' : (m.by || 'Điều độ'))} · ${dmyhm(m.at)}</small>${esc(m.text)}</div>`).join('')
+      || '<p class="muted" style="margin:0">Chưa có tin nhắn. Hỏi điều độ về lệnh, cổng, giờ hạ… tại đây.</p>'}</div>
+      ${mine ? '<div class="dp-send"><input id="msgText" maxlength="500" placeholder="Nhắn điều độ…"><button class="btn" id="msgSend">Gửi</button></div>' : ''}</div>`;
+    html += contHtml;
     if (running) {
       html += `<div class="dp-sec">Báo sự cố</div><div class="card"><div class="form dp-form">
         <label>Loại<select id="incKind"><option value="WAITING">Chờ lâu ở cảng / kho</option><option value="BREAKDOWN">Hỏng xe</option>
@@ -334,6 +359,12 @@
     if ($('#arrive')) $('#arrive').onclick = (ev) => run(ev.target, ms('ARRIVE'), 'Đã báo đến', reload);
     if ($('#done')) $('#done').onclick = (ev) => run(ev.target, ms('DONE', async () => ({
       photo_ids: await upload($('#legPhotos')), note: val('#legNote') || null })), 'Đã báo hoàn thành chặng', reload);
+    const chat = $('#chat'); if (chat) chat.scrollTop = chat.scrollHeight;
+    if ($('#msgSend')) {
+      const send = (ev) => { const text = val('#msgText').trim(); if (text) run(ev.target, () => post(`/trips/${id}/messages`, { text }, { idem: uuid() }), 'Đã gửi tin cho điều độ', reload); };
+      $('#msgSend').onclick = send;
+      $('#msgText').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); send({ target: $('#msgSend') }); } };
+    }
     if ($('#incSend')) $('#incSend').onclick = (ev) => run(ev.target, async () => post(`/me/trips/${id}/incident`, {
       kind: val('#incKind'), note: val('#incNote'), photo_ids: await upload($('#incPhotos')), ...(await where()) }, { idem: uuid() }),
     'Đã báo sự cố cho điều độ', reload);

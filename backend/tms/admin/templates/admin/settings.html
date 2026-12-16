@@ -2,8 +2,9 @@
 {% from "admin/_macros.html" import csrf with context %}
 {% block title %}Cấu hình{% endblock %}
 {% block content %}
-<h1>Cấu hình nghiệp vụ</h1><p class="sub">Các lựa chọn chính sách (cách tính tiền chuyến, ca, tạm ứng, lương). Mỗi thay đổi được ghi nhật ký; chỉ ảnh hưởng tính toán từ lúc lưu.</p>
-<form method="post">{{ csrf() }}
+<div class="head"><div><h1>Cấu hình nghiệp vụ</h1><p class="sub">Các lựa chọn chính sách (cách tính tiền chuyến, ca, tạm ứng, lương). Mỗi thay đổi được ghi nhật ký; chỉ ảnh hưởng tính toán từ lúc lưu.</p></div></div>
+<div class="toc-wrap"><nav class="toc" id="toc" aria-label="Mục cấu hình"></nav>
+<form method="post" id="cfgForm">{{ csrf() }}
 {% set mode_keys = ('dispatch.mode', 'dispatch.require_open_shift', 'dispatch.require_shift_to_accept', 'dispatch.duty_enabled') %}
 {% set ns = namespace(mode='TRIP', open_shift=True, to_accept=True, duty=False) %}
 {% for group, items in groups.items() %}{% for it in items %}{% if it.key == 'dispatch.mode' %}{% set ns.mode = it.value %}{% elif it.key == 'dispatch.require_open_shift' %}{% set ns.open_shift = it.value %}{% elif it.key == 'dispatch.require_shift_to_accept' %}{% set ns.to_accept = it.value %}{% elif it.key == 'dispatch.duty_enabled' %}{% set ns.duty = it.value %}{% endif %}{% endfor %}{% endfor %}
@@ -61,6 +62,21 @@
 {% elif it.kind == 'money' %}<input name="{{ it.key }}" value="{{ it.value }}" data-money>
 {% else %}<input name="{{ it.key }}" value="{{ it.value }}">{% endif %}
 <span class="muted">Mặc định: {{ choice_label(it.key, it.default) if it.choices else (it.default | vnd if it.kind == 'money' else human_value(it.default)) }}</span></td></tr>{% endfor %}</table></div>{% endif %}{% endfor %}
-{% if has_perm(P.SETTINGS) %}<button class="btn">Lưu cấu hình</button>{% endif %}
-</form>
+{% if has_perm(P.SETTINGS) %}<div class="savebar"><span class="muted" id="dirty">Chưa có thay đổi</span><button class="btn">Lưu cấu hình</button></div>{% endif %}
+</form></div>
+<script>
+(function () {
+  var toc = document.getElementById('toc'), f = document.getElementById('cfgForm'), links = [];
+  f.querySelectorAll(':scope > .card').forEach(function (c, i) {
+    var h = c.querySelector('h2'); if (!h) return;
+    if (!c.id) c.id = 'cfg-' + i;
+    var a = document.createElement('a'); a.href = '#' + c.id; a.textContent = h.textContent.trim(); toc.appendChild(a); links.push([a, c]);
+  });
+  function spy() { var cur = links[0]; links.forEach(function (l) { if (l[1].getBoundingClientRect().top < 140) cur = l; });
+    links.forEach(function (l) { l[0].classList.toggle('on', l === cur); }); }
+  window.addEventListener('scroll', spy, { passive: true }); spy();
+  var d = document.getElementById('dirty');
+  if (d) f.addEventListener('input', function () { d.textContent = 'Có thay đổi chưa lưu'; d.style.color = 'var(--warn)'; });
+})();
+</script>
 {% endblock %}

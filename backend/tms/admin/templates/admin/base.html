@@ -147,6 +147,84 @@
     if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') { e.preventDefault(); q.focus(); }
   });
   // Điện thoại / trong app: bảng thành thẻ (gắn nhãn cột cho từng ô); bảng quá nhiều cột thì cuộn ngang
+  // Danh sách có ô chọn "Trạng thái" trên đầu trang -> thẻ trạng thái bấm một lần (giữ nguyên bộ lọc khác)
+  (function statusTabs() {
+    var sel = document.querySelector('.head > form.actions select[name=status]');
+    if (!sel || sel.options.length > 9 || document.querySelector('main .tabs')) return;
+    var form = sel.form, lbl = sel.closest('label');
+    var bar = document.createElement('div'); bar.className = 'tabs';
+    Array.prototype.forEach.call(sel.options, function (o) {
+      var a = document.createElement('a'); a.href = '#'; a.textContent = o.textContent.replace(/^[—\s-]+|[—\s-]+$/g, '') || 'Tất cả';
+      if (o.selected) a.className = 'on';
+      a.addEventListener('click', function (e) { e.preventDefault(); sel.value = o.value;
+        var pg = form.querySelector('[name=page]'); if (pg) pg.value = '';
+        form.requestSubmit ? form.requestSubmit() : form.submit(); });
+      bar.appendChild(a);
+    });
+    if (lbl) lbl.hidden = true; else sel.hidden = true;
+    var head = form.closest('.head'); head.parentNode.insertBefore(bar, head.nextSibling);
+    if (!form.querySelector('label:not([hidden]) input, label:not([hidden]) select')) form.hidden = true;
+  })();
+  // Form tạo mới đặt trên danh sách: thu gọn, mở bằng nút ở đầu trang (danh sách lên ngay tầm mắt)
+  (function collapseCreateForms() {
+    var head = document.querySelector('main > .head');
+    var list = document.querySelector('main .card table');
+    if (!head || !list) return;
+    var listCard = list.closest('.card');
+    var forms = Array.prototype.filter.call(document.querySelectorAll('main > form.card.form, main > .grid > form.card.form'), function (f) {
+      var h = f.querySelector('h2'); if (!h || f.dataset.keep !== undefined) return false;
+      var first = f.compareDocumentPosition(listCard) & Node.DOCUMENT_POSITION_FOLLOWING;
+      return first && /^(Nhập|Tạo|Thêm|Lập|Đăng ký|Nhập từ|Giao)/.test(h.textContent.trim()) && !f.querySelector('.autofill');
+    });
+    if (!forms.length) return;
+    var bar = head.querySelector(':scope > .actions:not(form)');
+    if (!bar) { bar = document.createElement('div'); bar.className = 'actions';
+      var ff = head.querySelector(':scope > form'); head.insertBefore(bar, ff || null); }
+    forms.forEach(function (f, i) {
+      var h = f.querySelector('h2'), title = h.textContent.trim();
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn' + (i ? ' ghost' : '');
+      btn.innerHTML = '<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+      btn.appendChild(document.createTextNode(' ' + title.replace(/\s*\(.*\)$/, '')));
+      var wrap = f.parentElement.classList.contains('grid') ? f : f;
+      wrap.classList.add('collapsible'); wrap.hidden = true;
+      var close = document.createElement('button'); close.type = 'button'; close.className = 'iconbtn cl-x'; close.title = 'Đóng';
+      close.innerHTML = '<svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+      close.addEventListener('click', function () { wrap.hidden = true; btn.hidden = false; syncGrid(); });
+      f.appendChild(close);
+      btn.addEventListener('click', function () { wrap.hidden = false; btn.hidden = true; syncGrid();
+        var el = f.querySelector('input:not([type=hidden]), select'); if (el) el.focus(); });
+      bar.appendChild(btn);
+      function syncGrid() { var g = f.parentElement; if (g.classList.contains('grid')) g.hidden = !g.querySelector(':scope > :not([hidden])'); }
+      syncGrid();
+    });
+  })();
+  // Ô thao tác trong bảng có ô nhập (ý kiến, số HĐ...): gom vào nút "Xử lý" mở bảng nổi
+  document.querySelectorAll('main table td > form.actions').forEach(function (f) {
+    if (!f.querySelector('input:not([type=hidden]):not([type=checkbox]), select, textarea')) return;
+    var d = document.createElement('details'); d.className = 'act';
+    var sm = document.createElement('summary'); sm.className = 'btn sm'; sm.textContent = 'Xử lý';
+    f.parentNode.insertBefore(d, f); d.appendChild(sm); d.appendChild(f);
+    f.classList.add('stack');
+  });
+  // Cột thao tác cuối không tiêu đề: gộp vào cột trạng thái ngay trước đó (bảng gọn, nút luôn trong tầm nhìn)
+  document.querySelectorAll('main table').forEach(function (t) {
+    var ths = t.querySelectorAll('thead th'); if (ths.length < 4) return;
+    var last = ths[ths.length - 1], prev = ths[ths.length - 2];
+    if (last.textContent.trim() || !/^(TT|Trạng thái)$/i.test(prev.textContent.trim())) return;
+    t.querySelectorAll('tbody tr, :scope > tr').forEach(function (tr) {
+      var cells = tr.children; if (cells.length !== ths.length) return;
+      var a = cells[cells.length - 1], b = cells[cells.length - 2];
+      if (a.children.length || a.textContent.trim()) { var box = document.createElement('div'); box.className = 'actions'; box.style.marginTop = '8px';
+        while (a.firstChild) box.appendChild(a.firstChild); b.appendChild(box); }
+      a.remove();
+    });
+    last.remove();
+  });
+  // Khối chỉ chứa bảng (+ phân trang): bảng tràn sát mép khối
+  document.querySelectorAll('main .card').forEach(function (c) {
+    var f = c.firstElementChild;
+    if (f && f.tagName === 'TABLE' && !c.classList.contains('flush')) c.classList.add('flush');
+  });
   function cardify() {
     if (window.innerWidth > 700) return;
     document.querySelectorAll('main table:not(.kv):not(.cards):not(.nocard)').forEach(function (t) {

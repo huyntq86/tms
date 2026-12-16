@@ -1,9 +1,16 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import csrf, badge with context %}
+{% from "admin/_macros.html" import csrf, badge, legbar with context %}
 {% block title %}Đơn {{ o.ref_no }}{% endblock %}
 {% block content %}
 <div class="head"><div><h1>{{ OrderKind.LABELS[o.kind] }} <span class="mono">{{ o.ref_no }}</span> {{ badge(o.status, OrderStatus.LABELS.get(o.status)) }}</h1>
-<p class="sub"><a href="{{ url_for('admin.orders') }}">‹ Đơn hàng</a> · {{ o.customer.name }} · {{ o.shipping_line.name if o.shipping_line else 'chưa có hãng tàu' }} · Tàu {{ o.vessel or '—' }} · Cắt máng {{ o.cutoff_cy | dt }}</p></div></div>
+<p class="sub">{{ o.customer.name }}</p></div></div>
+<div class="facts">
+  <div><div class="k">Khách hàng</div><div class="v">{{ o.customer.name }}</div></div>
+  <div><div class="k">Hãng tàu · Tàu</div><div class="v">{{ o.shipping_line.name if o.shipping_line else '—' }}<small>{{ o.vessel or 'chưa có tàu / chuyến' }}</small></div></div>
+  <div><div class="k">Cắt máng</div><div class="v">{{ o.cutoff_cy | dt }}</div></div>
+  <div><div class="k">Hạn lưu cont · trả rỗng</div><div class="v">{{ o.storage_deadline | dmy }}<small>trả rỗng {{ o.empty_return_deadline | dmy }}</small></div></div>
+  <div><div class="k">Container · chuyến</div><div class="v">{{ o.containers|length }} cont<small>{{ trips|length }} chuyến</small></div></div>
+</div>
 {% set editable = has_perm(P.DISPATCH) and o.status not in ('DONE', 'CANCELLED') %}
 <div class="grid g2">
 <div class="card"><h2>Container ({{ o.containers|length }})</h2>
@@ -26,9 +33,9 @@
 {% if editable %}<form method="post" class="actions">{{ csrf() }}<input type="hidden" name="action" value="trips">
 <label style="flex-direction:row"><input type="checkbox" name="per_container" value="1" checked style="width:auto"> Mỗi container 1 chuyến</label>
 <button class="btn">Tạo chuyến cho cont chưa có chuyến</button></form>{% endif %}</div>
-<table><thead><tr><th>Chuyến</th><th>Cont</th><th>Chặng</th><th>Tài xế / xe</th><th>TT</th></tr></thead>
+<table><thead><tr><th>Chuyến</th><th>Cont</th><th>Tiến độ</th><th>Tài xế / xe</th><th>TT</th></tr></thead>
 {% for t in trips %}<tr><td><a class="mono" href="{{ url_for('admin.trip_detail', trip_id=t.id) }}">{{ t.code }}</a></td><td class="mono">{{ t.containers|map(attribute='container_no')|map('default', '?')|join(', ') }}</td>
-<td><div class="legs">{% for lg in t.legs %}<span class="leg {{ lg.status }}">{{ LegType.LABELS.get(lg.leg_type) }}</span>{% endfor %}</div></td>
+<td>{{ legbar(t.legs) }}</td>
 <td>{{ t.driver.full_name if t.driver else (t.partner.name if t.partner else '—') }} {{ t.vehicle.license_plate if t.vehicle else '' }}</td><td>{{ badge(t.status, TripStatus.LABELS.get(t.status)) }}</td></tr>
 {% else %}<tr><td colspan="5" class="empty">Chưa có chuyến</td></tr>{% endfor %}</table></div>
 {% if editable %}

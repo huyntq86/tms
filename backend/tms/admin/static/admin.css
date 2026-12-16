@@ -682,3 +682,31 @@ td details.act[open] > form, .ws-main details.act:last-child[open] > form { left
 .tabs a b { background: var(--gray-bg); color: var(--ink-2); border-radius: 999px; font-size: 12px; padding: 0 8px; line-height: 20px; }
 .tabs a.on b { background: var(--brand); color: var(--brand-ink); }
 .head > form.actions label.grow { flex: 1 1 220px; }
+
+/* Form tạo mới thu gọn / bảng thao tác dạng xếp dọc */
+form.collapsible { position: relative; animation: pop-in .15s ease-out; }
+form.collapsible .cl-x { position: absolute; top: 10px; right: 10px; }
+details.act > form.stack { display: grid; gap: 8px; }
+details.act > form.stack input { width: 100% !important; }
+details.act > form.stack .btn { width: 100%; }
+td details.act { margin: 0; }
+/* Trang cấu hình dài: mục lục bên trái */
+.toc-wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.toc { position: sticky; top: calc(var(--top-h) + 16px); display: grid; gap: 2px; padding: 8px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); max-height: calc(100vh - var(--top-h) - 32px); overflow-y: auto; }
+.toc a { padding: 7px 10px; border-radius: 8px; color: var(--ink-2); font-size: 13.5px; font-weight: 500; }
+.toc a:hover { background: var(--gray-bg); text-decoration: none; }
+.toc a.on { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.toc-wrap .card { scroll-margin-top: calc(var(--top-h) + 16px); }
+@media (max-width: 1000px) { .toc-wrap { grid-template-columns: 1fr; } .toc { position: static; display: flex; overflow-x: auto; } .toc a { white-space: nowrap; } }
+.savebar { position: sticky; bottom: 0; z-index: 15; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 12px 16px;
+  margin-top: 8px; background: rgba(255,255,255,.95); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+[hidden] { display: none !important; }
+.form { align-content: start; }
+.head > .actions:not(form) { margin-left: auto; }
+/* Ô chữ trong bảng không bị bóp còn 1 từ / dòng; bảng quá rộng thì cuộn ngang trong khối */
+main td:not(.num):not(.empty):not(:has(> input[type=checkbox])) { min-width: 92px; }
+main td.thumbs { min-width: 60px; }
+table.kv td, table.kv th, table.plain td { min-width: 0 !important; }
+.toc-wrap > * { min-width: 0; }
+td.mono, td .mono { overflow-wrap: anywhere; }

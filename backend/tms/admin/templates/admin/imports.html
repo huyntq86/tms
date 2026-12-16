@@ -18,7 +18,7 @@
   </form>
   <div class="card">
     <h2>Cột theo từng loại</h2>
-    <table>{% for k, s in specs.items() %}<tr><td class="mono">{{ k }}</td><td class="mono">{{ s.columns | join(', ') }}</td><td class="muted">bắt buộc: {{ s.required | join(', ') }}</td></tr>{% endfor %}</table>
+    <table class="kv">{% for k, s in specs.items() %}<tr><td class="mono">{{ k }}</td><td class="mono">{{ s.columns | join(', ') }}</td><td class="muted">bắt buộc: {{ s.required | join(', ') }}</td></tr>{% endfor %}</table>
   </div>
 </div>
 {% if result %}

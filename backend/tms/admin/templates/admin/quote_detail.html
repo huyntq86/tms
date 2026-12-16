@@ -11,6 +11,8 @@
     {% if q.order_id %}<a class="btn ghost" href="{{ url_for('admin.order_detail', order_id=q.order_id) }}">Xem lệnh đã tạo</a>{% endif %}
   </div></div>
 
+{% set order = ['SUBMITTED', 'PENDING', 'APPROVED', 'ACCEPTED', 'ORDERED'] %}{% set cur = order.index(q.status) if q.status in order else (3 if q.status == 'DECLINED' else -1) %}
+<div class="steps">{% for k, l in [('SUBMITTED', 'Khách gửi yêu cầu'), ('PENDING', 'Định giá'), ('APPROVED', 'Duyệt & gửi khách'), ('ACCEPTED', 'Khách đồng ý' if q.status != 'DECLINED' else 'Khách không đồng ý'), ('ORDERED', 'Tạo lệnh')] %}<span class="{{ 'done' if loop.index0 < cur else ('now' if loop.index0 == cur else '') }}">{{ loop.index }}. {{ l }}</span>{% endfor %}</div>
 {% if q.reason and q.status == S.SUBMITTED %}<div class="flash error">Bị trả lại: {{ q.reason }}</div>{% endif %}
 {% if q.status == S.REJECTED %}<div class="flash error">Không nhận vận chuyển: {{ q.reason }}</div>{% endif %}
 {% if q.customer_reply %}<div class="flash info">Khách ghi chú: {{ q.customer_reply }}</div>{% endif %}

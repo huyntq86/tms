@@ -1,11 +1,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 {% if BRAND.logo_ver %}<link rel="icon" href="{{ url_for('admin.brand_logo', v=BRAND.logo_ver) }}">{% endif %}
+<link rel="stylesheet" href="{{ url_for('admin.static', filename='fonts.css') }}">
 {% include "admin/_brand.html" %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2522;background:#f4f6f3}
+body{margin:0;font:15px/1.55 "Be Vietnam Pro","Segoe UI",Roboto,Arial,sans-serif;color:#101828;background:#f5f6f8;-webkit-font-smoothing:antialiased}
 header.pt{background:var(--brand);color:var(--brand-ink);padding:14px 20px}
 header.pt .in{max-width:1180px;margin:auto;display:flex;gap:12px;align-items:center}
 header.pt .mark{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-weight:700}
@@ -14,10 +15,10 @@ header.pt h1{font-size:18px;margin:0}header.pt .sub{opacity:.8;font-size:13px}
 main{max-width:1180px;margin:20px auto;padding:0 16px}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start}
 @media (max-width:860px){.cols{grid-template-columns:1fr}}
-.card{background:#fff;border:1px solid #e3e7e1;border-radius:12px;padding:18px}
+.card{background:#fff;border:1px solid #e4e7ec;border-radius:16px;padding:22px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
 .card h2{font-size:16px;margin:0 0 12px}
-label{display:block;font-size:13px;color:#4b5651;margin-bottom:10px}
-input,select,textarea{display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid #cfd6cf;border-radius:8px;font:inherit;background:#fff}
+label{display:block;font-size:13px;font-weight:500;color:#344054;margin-bottom:12px}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid #d0d5dd;border-radius:8px;font:inherit;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--brand-line);border-color:var(--brand)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn{display:inline-flex;align-items:center;gap:6px;background:var(--brand);color:var(--brand-ink);border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
