@@ -5,7 +5,8 @@
 {% block content %}
 <div class="head"><div><h1>Lệnh điều độ mới <span style="font-size:13px;font-weight:400;vertical-align:middle">{{ dispatch_mode_note() }}</span></h1>
 <p class="sub">Một bước: booking xuất / bill nhập, container, các điểm và giao tài xế. Tài xế nhận lệnh trên app, báo từng chặng: <b>xuất</b> lấy rỗng → đóng hàng → hạ bãi; <b>nhập</b> lấy hàng → rút hàng → trả rỗng.</p></div></div>
-<form class="card form" method="post" id="qd" enctype="multipart/form-data">{{ csrf() }}
+{% if pre %}<div class="flash info">Tạo lệnh từ báo giá <b>{{ pre.code }}</b> (khách đã đồng ý): đã điền sẵn loại lệnh, khách hàng, container, các điểm và quãng đường.{% if pre.missing %} Cần chọn thêm: {{ pre.missing|join(', ') }}.{% endif %}</div>{% endif %}
+<form class="card form" method="post" id="qd" enctype="multipart/form-data">{{ csrf() }}{% if pre %}<input type="hidden" name="quote_id" value="{{ pre.quote_id }}">{% endif %}
 <h2 class="wide">1. Booking / bill</h2>
 <div class="wide"><button type="button" class="btn ghost sm docread-btn" id="bkRead">{{ icon('upload', 16) }} Đọc từ booking / D.O (PDF hoặc ảnh)</button>
 <span class="muted" style="font-size:12.5px">Tự điền số booking / bill, hãng tàu, tàu, cắt máng, loại và số lượng container.</span></div>
@@ -85,4 +86,15 @@
   });
 })();
 </script>
+{% if pre %}<script>
+(function () {
+  var pre = {{ pre|tojson }}, f = document.getElementById('qd');
+  function set(name, v) { var el = f.querySelector('[name=' + name + ']'); if (el && v != null && v !== '') { el.value = v; el.classList.add('autofill'); } }
+  set('kind', pre.kind); f.querySelector('[name=kind]').dispatchEvent(new Event('change'));
+  set('customer_id', pre.customer_id); set('distance_km', pre.distance_km); set('note', pre.note);
+  Object.keys(pre.locs).forEach(function (k) { set(k, pre.locs[k]); });
+  var sz = f.querySelectorAll('[name=c_size]'), qt = f.querySelectorAll('[name=c_qty]');
+  pre.containers.slice(0, sz.length).forEach(function (c, i) { sz[i].value = c.size_type; qt[i].value = c.qty; sz[i].classList.add('autofill'); });
+})();
+</script>{% endif %}
 {% endblock %}

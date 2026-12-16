@@ -74,6 +74,7 @@ from .ops import (  # noqa: E402
     TripStatus,
 )
 from .payroll import AdjStatus, Payroll, PayrollAdjustment, PayrollDetail, PayrollPeriod, PeriodStatus
+from .sales import QuoteRequest, QuoteStatus
 from .system import AuditLog, IdempotencyKey
 
 __all__ = [
@@ -90,7 +91,7 @@ __all__ = [
     "OrderStatus", "ShiftStatus", "Trip", "TripContainer", "TripEvent", "TripLeg", "TripStatus",
     "AdvStatus", "Advance", "DriverAllowance", "ExpStatus", "Expense", "LedgerEntry", "PayItem", "PayrollLine",
     "RateBasis", "RateUnit", "SalaryProfile", "Settlement", "SurchargeKind", "SurchargeRule", "TripPayLine",
-    "TripRate", "MgrStatus", "ReqStatus", "SettlementRequest",
+    "TripRate", "MgrStatus", "ReqStatus", "SettlementRequest", "QuoteRequest", "QuoteStatus",
 ]
 
 

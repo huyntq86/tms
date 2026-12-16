@@ -213,6 +213,17 @@ def _home_todo() -> list[tuple[str, int, str]]:
     if enabled("finance") and has_perm(u, P.CASH):
         add("Tạm ứng đã duyệt chờ chi", "admin.advances",
             select(func.count(Advance.id)).where(Advance.status == AdvStatus.APPROVED))
+    if enabled("quote"):
+        from ..models import QuoteRequest, QuoteStatus
+
+        if has_perm(u, P.QUOTE_MANAGE):
+            add("Yêu cầu báo giá chờ định giá", "admin.quotes",
+                select(func.count(QuoteRequest.id)).where(QuoteRequest.status == QuoteStatus.SUBMITTED))
+            add("Khách đồng ý báo giá – chờ tạo lệnh", "admin.quotes",
+                select(func.count(QuoteRequest.id)).where(QuoteRequest.status == QuoteStatus.ACCEPTED))
+        if has_perm(u, P.QUOTE_APPROVE):
+            add("Báo giá chờ duyệt", "admin.quotes",
+                select(func.count(QuoteRequest.id)).where(QuoteRequest.status == QuoteStatus.PENDING))
     if has_perm(u, P.LEAVE_APPROVE):
         add("Đơn nghỉ chờ duyệt", "admin.leaves",
             select(func.count(LeaveRequest.id)).where(LeaveRequest.status == "PENDING"))

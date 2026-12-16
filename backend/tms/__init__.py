@@ -47,6 +47,10 @@ def create_app(env: str | None = None, overrides: dict | None = None) -> Flask:
 
     app.register_blueprint(admin_bp)
 
+    from .portal import bp as portal_bp
+
+    app.register_blueprint(portal_bp)
+
     from .cli import register_cli
 
     register_cli(app)
@@ -167,6 +171,8 @@ def _module_guard(app: Flask) -> None:
         # thay vì lỗi, để app bản cũ vẫn đăng nhập được
         if request.method == "GET" and request.path.rstrip("/").endswith(("/api/v1/work-types", "/api/v1/areas")):
             return jsonify({"items": [], "total": 0, "limit": 0, "offset": 0})
+        if m == "quote" and not request.path.startswith(("/admin", "/api/")):  # cổng khách: như không tồn tại
+            return "Không tìm thấy trang", 404
         if request.path.startswith("/api/"):
             return jsonify({"error": {"code": "MODULE_DISABLED", "field_errors": {},
                                       "message": f"Công ty chưa sử dụng chức năng: {name}",

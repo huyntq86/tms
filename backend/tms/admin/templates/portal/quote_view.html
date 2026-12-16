@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<title>Báo giá {{ q.code }} · {{ BRAND.name }}</title>
+<meta name="csrf" content="{{ csrf }}">
+<meta name="robots" content="noindex">
+{% include "portal/_head.html" %}
+</head>
+<body>
+{% include "portal/_header.html" %}
+<main>
+<div class="cols">
+<div class="card">
+  <h2>Báo giá {{ q.code }}
+    {% if show_price %}<span class="badge b-{{ q.status }}">{{ S.LABELS[q.status] }}</span>
+    {% elif q.status == S.REJECTED %}<span class="badge b-REJECTED">Không nhận vận chuyển</span>
+    {% else %}<span class="badge">Đang xử lý</span>{% endif %}</h2>
+  <table>
+    <tr><th>Khách hàng</th><td>{{ q.company_name or '' }}{% if q.company_name %} · {% endif %}{{ q.contact_name }}</td></tr>
+    <tr><th>Loại hàng</th><td>{{ {'EXPORT': 'Hàng xuất', 'IMPORT': 'Hàng nhập', 'DOMESTIC': 'Nội địa'}.get(q.kind, q.kind) }}{% if q.pickup_date %} · ngày {{ q.pickup_date.strftime('%d/%m/%Y') }}{% endif %}</td></tr>
+    <tr><th>Lấy hàng</th><td>{{ q.origin_text }}</td></tr>
+    <tr><th>Giao hàng</th><td>{{ q.dest_text }}</td></tr>
+    <tr><th>Container</th><td>{% for c in q.containers %}{{ c.qty }} × {{ c.size_type }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+    <tr><th>Quãng đường</th><td>{{ '%.1f'|format(q.km_for_price or q.route_km or 0)|replace('.', ',') }} km{% if q.route_minutes %} · khoảng {{ q.route_minutes // 60 }} giờ {{ q.route_minutes % 60 }} phút chạy xe{% endif %}</td></tr>
+  </table>
+
+  {% if show_price %}
+    <p class="muted" style="margin:16px 0 2px">Giá vận chuyển</p>
+    <div class="price">{{ '{:,.0f}'.format(q.price or 0).replace(',', '.') }} đ</div>
+    {% if q.price_note %}<p style="white-space:pre-line">{{ q.price_note }}</p>{% endif %}
+    {% if q.valid_until %}<p class="muted">Báo giá có hiệu lực đến hết ngày {{ q.valid_until.strftime('%d/%m/%Y') }}.</p>{% endif %}
+    {% if q.status == S.APPROVED and not expired %}
+      <div id="msg"></div>
+      <label>Ghi chú gửi kèm (không bắt buộc)<input id="note" maxlength="255"></label>
+      <button class="btn" data-ok="1">✓ Đồng ý báo giá</button>
+      <button class="btn warn" data-ok="0">Không đồng ý</button>
+    {% elif q.status == S.APPROVED and expired %}
+      <div class="err">Báo giá đã hết hiệu lực. Vui lòng gửi yêu cầu mới hoặc liên hệ công ty.</div>
+    {% elif q.status in (S.ACCEPTED, S.ORDERED) %}
+      <div class="ok">Quý khách đã đồng ý báo giá. Công ty sẽ liên hệ để sắp xếp xe.</div>
+    {% elif q.status == S.DECLINED %}
+      <div class="err" style="background:#f4f4f2;color:#4b5651">Quý khách đã không đồng ý báo giá này.</div>
+    {% endif %}
+  {% elif q.status == S.REJECTED %}
+    <div class="err">Rất tiếc, công ty chưa thể nhận vận chuyển yêu cầu này{% if q.reason %}: {{ q.reason }}{% endif %}.</div>
+  {% else %}
+    <div class="ok" style="background:var(--brand-soft);color:inherit">Bộ phận kinh doanh đang kiểm tra và duyệt giá. Quý khách vui lòng quay lại đường dẫn này sau, hoặc công ty sẽ liên hệ qua số {{ q.phone }}.</div>
+  {% endif %}
+  <p style="margin-top:18px"><a href="{{ url_for('portal.quote_form') }}">+ Gửi yêu cầu báo giá khác</a></p>
+</div>
+<div><div id="map"></div></div>
+</div>
+</main>
+<footer class="pt">{{ BRAND.name }}{% if TENANT_CODE %} · MST {{ TENANT_CODE }}{% endif %}</footer>
+<script>
+(function () {
+  var geo = {{ (q.route_geometry or [])|tojson }};
+  var a = [{{ q.origin_lat or 0 }}, {{ q.origin_lng or 0 }}], b = [{{ q.dest_lat or 0 }}, {{ q.dest_lng or 0 }}];
+  var map = L.map('map');
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  var col = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#0f5c4c';
+  var line = L.polyline(geo.length ? geo : [a, b], { color: col, weight: 5, opacity: .85 }).addTo(map);
+  L.circleMarker(a, { radius: 9, color: '#fff', weight: 3, fillColor: '#1a7f4b', fillOpacity: 1 }).addTo(map).bindTooltip('Lấy hàng', { permanent: true, direction: 'top', offset: [0, -8] });
+  L.circleMarker(b, { radius: 9, color: '#fff', weight: 3, fillColor: '#c0392b', fillOpacity: 1 }).addTo(map).bindTooltip('Giao hàng', { permanent: true, direction: 'top', offset: [0, -8] });
+  map.fitBounds(line.getBounds(), { padding: [40, 40] });
+  var CSRF = document.querySelector('meta[name=csrf]').content;
+  document.querySelectorAll('[data-ok]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var ok = btn.dataset.ok === '1';
+      if (!ok && !confirm('Xác nhận không đồng ý báo giá này?')) return;
+      document.querySelectorAll('[data-ok]').forEach(function (x) { x.disabled = true; });
+      fetch(location.pathname + '/phan-hoi', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+        body: JSON.stringify({ accept: ok, note: document.getElementById('note').value }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (d.error) { document.getElementById('msg').innerHTML = '<div class="err"></div>'; document.querySelector('#msg .err').textContent = d.error.message;
+            document.querySelectorAll('[data-ok]').forEach(function (x) { x.disabled = false; }); return; }
+          location.reload();
+        });
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -16,6 +16,7 @@ MODULES: dict[str, tuple[str, str]] = {
     "finance": ("Chi phí, tạm ứng & giải trừ", "Chi phí chuyến, giải trừ theo chuyến, đề nghị giải trừ, tạm ứng, công nợ, thưởng / phạt"),
     "payroll": ("Lương tài xế", "Kỳ lương, tính và chốt lương tài xế, phiếu lương, file chuyển khoản"),
     "reports": ("Báo cáo & lãi lỗ", "Tổng hợp chi phí, lãi lỗ chuyến, báo cáo vận hành"),
+    "quote": ("Cổng báo giá khách hàng", "Khách gửi yêu cầu báo giá, tự tính quãng đường, đề xuất giá, duyệt rồi gửi khách"),
     "hr": ("Nhân sự văn phòng", "Hồ sơ nhân viên, bảng công, lương nhân viên, bảo hiểm, thuế TNCN"),
     "plan": ("Kế hoạch & công việc", "Công việc, nhắc việc, kế hoạch mốc thời gian"),
     "mobile": ("Ứng dụng di động", "Đăng nhập và dùng app TMS (tài xế và nhân viên)"),
@@ -27,6 +28,7 @@ MODULE_SECTIONS: list[tuple[str, tuple[str, ...]]] = [
     ("Tài xế & đội xe", ("attendance",)),
     ("Kế toán", ("finance", "payroll")),
     ("Báo cáo", ("reports",)),
+    ("Kinh doanh", ("quote",)),
     ("Nhân sự", ("hr",)),
     ("Tiện ích", ("plan", "mobile")),
 ]
@@ -40,6 +42,7 @@ ADMIN_PATHS: dict[str, tuple[str, ...]] = {
     "payroll": ("/periods", "/payroll-periods", "/reports", "/hr/driver-payslips"),
     "reports": ("/profit", "/reports2", "/cost-dashboard"),
     "hr": ("/hr", "/me/payslips"),
+    "quote": ("/quotes",),
     "plan": ("/plan", "/tasks"),
 }
 API_PATHS: dict[str, tuple[str, ...]] = {
@@ -73,6 +76,8 @@ def module_for_path(path: str) -> str | None:
         if not _match(rest, MOBILE_OPEN):
             return "mobile"
         return None
+    if path == "/bao-gia" or path.startswith("/bao-gia/"):
+        return "quote"
     if path.startswith("/admin"):
         rest = path[len("/admin"):] or "/"
         for key, prefixes in ADMIN_PATHS.items():
@@ -125,6 +130,7 @@ PERM_MODULE: dict[str, str] = {
     "report.profit": "reports",
     "hr.view": "hr", "hr.manage": "hr", "hr.payroll": "hr",
     "task.manage": "plan",
+    "quote.manage": "quote", "quote.approve": "quote",
 }
 
 # Vai trò gắn với một module: module tắt thì không chọn vai trò này khi tạo tài khoản mới
@@ -141,6 +147,7 @@ def setting_modules(key: str, group: str) -> tuple[str, ...]:
         "Tiền chuyến": ("payroll", "reports"), "Doanh thu": ("reports",), "Điều độ": ("dispatch",),
         "Ca làm việc": ("tracking",), "Lương": ("payroll",), "Bảo hiểm & thuế": ("payroll", "hr"),
         "Nhân sự": ("hr",), "Kế hoạch": ("plan",), "Tạm ứng": ("finance",), "Chi phí": ("finance",),
+        "Báo giá": ("quote",),
     }.get(group, ())
 
 

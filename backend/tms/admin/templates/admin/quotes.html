@@ -1,0 +1,32 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import badge, pager with context %}
+{% block title %}Yêu cầu báo giá{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Yêu cầu báo giá</h1>
+  <p class="sub">Khách gửi yêu cầu → hệ thống tính tuyến đường & đề xuất giá → nhân viên định giá → người duyệt duyệt giá → khách xem giá qua đường dẫn riêng và xác nhận → tạo lệnh điều độ.</p></div>
+<form method="get" class="actions" data-mem="quotes">
+  <label>Trạng thái<select name="status"><option value="">Tất cả</option><option value="open" {{ 'selected' if request.args.status == 'open' }}>Đang xử lý</option>
+    {% for k, l in S.LABELS.items() %}<option value="{{ k }}" {{ 'selected' if request.args.status == k }}>{{ l }}{% if counts.get(k) %} ({{ counts[k] }}){% endif %}</option>{% endfor %}</select></label>
+  <label>Tìm<input name="q" value="{{ request.args.q or '' }}" placeholder="Mã, khách, SĐT, địa chỉ"></label><button class="btn ghost">Lọc</button></form></div>
+
+<div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+  <div style="flex:1;min-width:260px"><b>Đường dẫn cổng báo giá gửi khách</b>{% if not public_on %} <span class="badge b-REJECTED">Đang tắt</span>{% endif %}<br>
+    <span class="mono" id="plink">{{ portal_url }}</span></div>
+  <button type="button" class="btn ghost sm" onclick="navigator.clipboard.writeText(document.getElementById('plink').textContent);this.textContent='Đã chép'">Chép đường dẫn</button>
+  <a class="btn ghost sm" href="{{ portal_url }}" target="_blank" rel="noopener">Mở cổng / nhập thay khách</a>
+  {% if has_perm(P.SETTINGS) %}<a class="btn ghost sm" href="{{ url_for('admin.settings') }}#quote-settings">Cấu hình giá theo km</a>{% endif %}
+</div>
+
+<div class="card"><table>
+  <thead><tr><th>Mã</th><th>Ngày gửi</th><th>Khách hàng</th><th>Tuyến</th><th>Container</th><th class="num">Km</th><th class="num">Giá đề xuất</th><th class="num">Giá báo khách</th><th>Trạng thái</th></tr></thead>
+  {% for q in data['items'] %}<tr class="rowlink" data-href="{{ url_for('admin.quote_detail', qid=q.id) }}">
+    <td><a class="mono" href="{{ url_for('admin.quote_detail', qid=q.id) }}">{{ q.code }}</a></td><td>{{ q.created_at | dt }}</td>
+    <td>{{ q.company_name or q.contact_name }}<div class="muted" style="font-size:12px">{{ q.phone }}</div></td>
+    <td style="max-width:320px">{{ q.origin_text|truncate(45) }} → {{ q.dest_text|truncate(45) }}</td>
+    <td>{% for c in q.containers %}{{ c.qty }}×{{ c.size_type }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+    <td class="num">{{ ('%.1f'|format(q.km_for_price or q.route_km or 0))|replace('.', ',') }}</td>
+    <td class="num">{{ q.suggested_price | vnd }}</td><td class="num">{{ q.price | vnd }}</td>
+    <td>{{ badge(q.status, S.LABELS.get(q.status)) }}</td></tr>
+  {% else %}<tr><td colspan="9" class="empty">Chưa có yêu cầu báo giá</td></tr>{% endfor %}
+</table>{{ pager(data, 'admin.quotes') }}</div>
+{% endblock %}

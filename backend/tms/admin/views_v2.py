@@ -225,6 +225,11 @@ def dispatch_new():
             pickup_order=leg_order("po"), drop_order=leg_order("do"), pickup_files=files("po_file"),
             drop_files=files("do_file"))
         o = r["order"]
+        if qid := f_int("quote_id"):  # lệnh tạo từ báo giá khách đã đồng ý
+            from ..services import quote_service
+
+            quote_service.mark_ordered(g.user, qid, o.id)
+            db.session.commit()
         msg = f"Đã tạo lệnh {o.ref_no}: {len(r['trips'])} chuyến"
         if r["assigned"]:
             msg += f", đã giao {len(r['assigned'])} chuyến cho tài xế (tài xế nhận thông báo trên app)"
@@ -237,7 +242,7 @@ def dispatch_new():
     busy = dict(db.session.execute(select(Trip.driver_id, func.count()).where(
         Trip.driver_id.isnot(None), Trip.status.in_(TripStatus.ACTIVE)).group_by(Trip.driver_id)).all())
     return render_template(
-        "admin/dispatch_new.html", OrderKind=OrderKind, drivers=_drivers(), on_shift=on_shift, busy=busy,
+        "admin/dispatch_new.html", OrderKind=OrderKind, pre=_prefill_from_quote(a_int("quote")), drivers=_drivers(), on_shift=on_shift, busy=busy,
         on_leave=dispatch_service.on_leave_ids(),
         trip_mode=dispatch_service.trip_mode(),
         customers=db.session.scalars(select(Customer).where(Customer.active.is_(True)).order_by(Customer.name)).all(),
@@ -246,6 +251,22 @@ def dispatch_new():
                                      .order_by(Location.kind, Location.name)).all(),
         equip=dispatch_service.equipment_board(),
         sizes=["20DC", "40DC", "40HC", "45HC", "20RF", "40RF", "20OT", "40OT", "20FR", "40FR"])
+
+
+def _prefill_from_quote(qid: int | None) -> dict | None:
+    """Điền sẵn lệnh điều độ từ báo giá khách đã đồng ý: khách, loại, điểm đi / đến, container, km, ghi chú."""
+    from ..models import QuoteRequest, QuoteStatus
+
+    q = db.session.get(QuoteRequest, qid) if qid else None
+    if not q or q.status != QuoteStatus.ACCEPTED:
+        return None
+    o, d = q.origin_location_id, q.dest_location_id
+    locs = {"loc_b_id": o, "loc_c_id": d} if q.kind == OrderKind.EXPORT else {"loc_a_id": o, "loc_b_id": d}
+    return {"quote_id": q.id, "code": q.code, "kind": q.kind, "customer_id": q.customer_id,
+            "containers": q.containers or [], "distance_km": q.km_for_price or q.route_km,
+            "locs": {k: v for k, v in locs.items() if v},
+            "missing": [x for x, v in (("khách hàng", q.customer_id), ("điểm lấy hàng", o), ("điểm giao hàng", d)) if not v],
+            "note": f"Theo báo giá {q.code}: {q.origin_text} → {q.dest_text}"[:255]}
 
 
 @bp.route("/orders/<int:order_id>", methods=["GET", "POST"])

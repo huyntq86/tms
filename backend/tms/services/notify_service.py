@@ -55,6 +55,14 @@ def role_users(*roles: str) -> list[int]:
     return list(db.session.scalars(select(User.id).where(User.role.in_(roles), User.status == UserStatus.ACTIVE)))
 
 
+def users_with(perm: str) -> list[int]:
+    """Người dùng đang hoạt động có quyền `perm` (theo vai trò, gồm tùy chỉnh của công ty)."""
+    from ..common.rbac import ROLE_PERMS, role_perms
+
+    roles = [r for r in ROLE_PERMS if perm in role_perms(r)]
+    return role_users(*roles) if roles else []
+
+
 def _push(user_ids, title, body):
     """Đẩy thông báo qua Firebase Cloud Messaging (legacy HTTP) nếu có FCM_SERVER_KEY; không có thì bỏ qua."""
     key = os.getenv("FCM_SERVER_KEY")

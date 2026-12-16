@@ -1,0 +1,105 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import csrf, badge with context %}
+{% block title %}Báo giá {{ q.code }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>{% endblock %}
+{% block content %}
+{% set editable = q.status in (S.SUBMITTED, S.PENDING) %}
+<div class="head"><div><h1>Báo giá {{ q.code }} {{ badge(q.status, S.LABELS.get(q.status)) }}</h1>
+  <p class="sub">Gửi lúc {{ q.created_at | dt }}{% if q.source == 'PORTAL' %} qua cổng báo giá{% endif %}{% if q.priced_at %} · định giá {{ q.priced_at | dt }}{% if users.get(q.priced_by) %} bởi {{ users[q.priced_by].full_name or users[q.priced_by].username }}{% endif %}{% endif %}{% if q.approved_at %} · duyệt {{ q.approved_at | dt }}{% if users.get(q.approved_by) %} bởi {{ users[q.approved_by].full_name or users[q.approved_by].username }}{% endif %}{% endif %}</p></div>
+  <div class="actions">
+    {% if q.status == S.ACCEPTED and can_order %}<a class="btn" href="{{ url_for('admin.dispatch_new', quote=q.id) }}">Tạo lệnh điều độ</a>{% endif %}
+    {% if q.order_id %}<a class="btn ghost" href="{{ url_for('admin.order_detail', order_id=q.order_id) }}">Xem lệnh đã tạo</a>{% endif %}
+  </div></div>
+
+{% if q.reason and q.status == S.SUBMITTED %}<div class="flash error">Bị trả lại: {{ q.reason }}</div>{% endif %}
+{% if q.status == S.REJECTED %}<div class="flash error">Không nhận vận chuyển: {{ q.reason }}</div>{% endif %}
+{% if q.customer_reply %}<div class="flash info">Khách ghi chú: {{ q.customer_reply }}</div>{% endif %}
+
+<div class="grid g2">
+<div class="card">
+  <h2>Yêu cầu của khách</h2>
+  <table class="kv">
+    <tr><th>Khách hàng</th><td>{{ q.company_name or '—' }}{% if q.customer %} <span class="badge b-APPROVED">Khách cũ: {{ q.customer.name }}</span>{% endif %}</td></tr>
+    <tr><th>Người liên hệ</th><td>{{ q.contact_name }} · <a href="tel:{{ q.phone }}">{{ q.phone }}</a>{% if q.email %} · <a href="mailto:{{ q.email }}">{{ q.email }}</a>{% endif %}</td></tr>
+    <tr><th>Loại hàng</th><td>{{ OrderKind.LABELS.get(q.kind, q.kind) }}{% if q.pickup_date %} · ngày {{ q.pickup_date | dmy }}{% endif %}</td></tr>
+    <tr><th>Container</th><td>{% for c in q.containers %}{{ c.qty }} × {{ c.size_type }}{% if not loop.last %}, {% endif %}{% endfor %}{% if q.weight_kg %} · {{ q.weight_kg }} kg/cont{% endif %}</td></tr>
+    <tr><th>Lấy hàng</th><td>{{ q.origin_text }}{% if q.origin_location %}<div class="muted">≈ {{ q.origin_location.name }} (địa điểm trong danh mục)</div>{% endif %}</td></tr>
+    <tr><th>Giao hàng</th><td>{{ q.dest_text }}{% if q.dest_location %}<div class="muted">≈ {{ q.dest_location.name }} (địa điểm trong danh mục)</div>{% endif %}</td></tr>
+    <tr><th>Tuyến đường</th><td><b>{{ ('%.1f'|format(q.route_km or 0))|replace('.', ',') }} km</b>{% if q.route_minutes %} · ~{{ q.route_minutes // 60 }} giờ {{ q.route_minutes % 60 }} phút{% endif %}
+      <div class="muted">{{ 'Tuyến đường bộ ngắn nhất (bản đồ OpenStreetMap)' if q.route_source == 'osrm' else 'Ước tính theo đường chim bay × 1,3 – nên kiểm tra lại' }}</div></td></tr>
+    {% if q.note %}<tr><th>Ghi chú</th><td style="white-space:pre-line">{{ q.note }}</td></tr>{% endif %}
+  </table>
+  <div id="qmap" style="height:320px;border-radius:10px;margin-top:12px"></div>
+</div>
+
+<div>
+<div class="card">
+  <h2>Định giá</h2>
+  <table>
+    <thead><tr><th>Container</th><th>Cách tính</th><th class="num">Đề xuất</th></tr></thead>
+    {% for l in q.suggest_detail or [] %}<tr><td>{{ l.qty }} × {{ l.size_type }}</td><td>{{ l.how }}</td><td class="num">{{ l.amount | vnd }}</td></tr>{% endfor %}
+    <tr><th colspan="2">Tổng giá đề xuất</th><th class="num">{{ q.suggested_price | vnd }}</th></tr>
+  </table>
+  {% if editable and can_price %}
+  <form method="post" class="form" style="margin-top:10px">{{ csrf() }}<input type="hidden" name="action" value="reprice">
+    <label>Km tính giá (vd cộng chặng về bãi)<input name="km_for_price" type="number" step="0.1" min="0" value="{{ q.km_for_price or q.route_km }}"></label>
+    <div><button class="btn ghost">Tính lại đề xuất</button></div></form>
+  <form method="post" class="form" style="margin-top:6px">{{ csrf() }}<input type="hidden" name="action" value="price">
+    <input type="hidden" name="km_for_price" value="{{ q.km_for_price or q.route_km }}">
+    <label>Khách hàng trong danh mục<select name="customer_id"><option value="">— khách mới —</option>{% for c in customers %}<option value="{{ c.id }}" {{ 'selected' if c.id == q.customer_id }}>{{ c.name }}</option>{% endfor %}</select></label>
+    <label>Giá báo khách (đ) *<input data-money name="price" required value="{{ (q.price or q.suggested_price or '') | int if (q.price or q.suggested_price) else '' }}"></label>
+    <label class="wide">Điều kiện gửi khách<textarea name="price_note" rows="3">{{ q.price_note or 'Giá chưa gồm VAT. Đã gồm phí cầu đường. Chưa gồm phí nâng hạ, lưu cont, lưu xe quá 4 giờ.' }}</textarea></label>
+    <div><button class="btn">{{ 'Cập nhật giá chờ duyệt' if q.status == S.PENDING else 'Gửi giá chờ duyệt' }}</button></div></form>
+  {% else %}
+  <p style="margin-top:12px">Giá báo khách: <b style="font-size:20px">{{ q.price | vnd }} đ</b></p>
+  {% if q.price_note %}<p class="muted" style="white-space:pre-line">{{ q.price_note }}</p>{% endif %}
+  {% endif %}
+</div>
+
+{% if q.status == S.PENDING and can_approve %}
+<div class="card">
+  <h2>Duyệt giá</h2>
+  <p>Giá chờ duyệt: <b style="font-size:20px">{{ q.price | vnd }} đ</b>{% if q.suggested_price %} <span class="muted">(đề xuất {{ q.suggested_price | vnd }} đ{% if q.suggested_price and q.price %}, {{ '%+.0f'|format((q.price - q.suggested_price) / q.suggested_price * 100) }}%{% endif %})</span>{% endif %}</p>
+  <form method="post" style="display:inline">{{ csrf() }}<input type="hidden" name="action" value="approve"><button class="btn">✓ Duyệt – cho khách xem giá</button></form>
+  <details style="margin-top:10px"><summary>Trả lại để định giá lại</summary>
+    <form method="post" class="form">{{ csrf() }}<input type="hidden" name="action" value="send_back">
+      <label class="wide">Lý do<input name="reason" required></label><div><button class="btn ghost">Trả lại</button></div></form></details>
+</div>
+{% endif %}
+
+{% if q.status in (S.APPROVED, S.ACCEPTED, S.DECLINED, S.ORDERED) %}
+<div class="card">
+  <h2>Gửi khách</h2>
+  <p>Đường dẫn báo giá riêng của khách{% if q.valid_until %} (hiệu lực đến {{ q.valid_until | dmy }}){% endif %}:</p>
+  <p class="mono" id="qlink" style="word-break:break-all">{{ link }}</p>
+  <textarea id="qmsg" rows="4" style="width:100%">Kính gửi {{ q.company_name or q.contact_name }}, {{ BRAND.name }} gửi báo giá {{ q.code }} vận chuyển {% for c in q.containers %}{{ c.qty }}x{{ c.size_type }}{% if not loop.last %}, {% endif %}{% endfor %} từ {{ q.origin_text|truncate(60) }} đến {{ q.dest_text|truncate(60) }}: {{ q.price | vnd }} đ. Xem chi tiết và xác nhận tại: {{ link }}</textarea>
+  <div class="actions" style="margin-top:6px">
+    <button type="button" class="btn ghost sm" onclick="navigator.clipboard.writeText(document.getElementById('qlink').textContent);this.textContent='Đã chép'">Chép đường dẫn</button>
+    <button type="button" class="btn ghost sm" onclick="navigator.clipboard.writeText(document.getElementById('qmsg').value);this.textContent='Đã chép'">Chép tin nhắn (Zalo / SMS)</button>
+    {% if q.email %}<a class="btn ghost sm" href="mailto:{{ q.email }}?subject={{ ('Báo giá ' ~ q.code)|urlencode }}&body={{ ('Xem báo giá và xác nhận tại: ' ~ link)|urlencode }}">Gửi email</a>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if q.status in (S.SUBMITTED, S.PENDING, S.APPROVED) and (can_price or can_approve) %}
+<details class="card"><summary>Không nhận vận chuyển yêu cầu này</summary>
+  <form method="post" class="form">{{ csrf() }}<input type="hidden" name="action" value="reject">
+    <label class="wide">Lời nhắn gửi khách<input name="reason" required placeholder="VD: Hết xe trong ngày yêu cầu"></label><div><button class="btn ghost">Báo không nhận</button></div></form></details>
+{% endif %}
+</div>
+</div>
+<script>
+(function () {
+  var geo = {{ (q.route_geometry or [])|tojson }};
+  var a = [{{ q.origin_lat or 0 }}, {{ q.origin_lng or 0 }}], b = [{{ q.dest_lat or 0 }}, {{ q.dest_lng or 0 }}];
+  if (!window.L) return;
+  var map = L.map('qmap');
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  var col = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#0f5c4c';
+  var line = L.polyline(geo.length ? geo : [a, b], { color: col, weight: 5, opacity: .85 }).addTo(map);
+  L.circleMarker(a, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a7f4b', fillOpacity: 1 }).addTo(map).bindTooltip('Lấy hàng');
+  L.circleMarker(b, { radius: 8, color: '#fff', weight: 3, fillColor: '#c0392b', fillOpacity: 1 }).addTo(map).bindTooltip('Giao hàng');
+  map.fitBounds(line.getBounds(), { padding: [30, 30] });
+})();
+</script>
+{% endblock %}

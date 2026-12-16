@@ -28,7 +28,8 @@ def my_menu():
     if user.role == Role.DRIVER:
         return jsonify({"items": []})
     items = [{"key": ep.split(".", 1)[1], "label": label, "section": sec["title"], "icon": sec["icon"],
-              "path": url_for(ep)} for sec in menu_sections(user) for label, ep in sec["items"]]
+              "path": url_for(ep)} for sec in menu_sections(user) for label, ep in sec["items"]
+             if ep.startswith("admin.")]  # trang công khai (cổng báo giá) không mở trong app
     return jsonify({"items": items})
 
 

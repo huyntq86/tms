@@ -38,6 +38,11 @@ class Config:
     # Đọc chứng từ bằng AI (ảnh chụp, PDF): để trống thì chỉ đọc XML, mã QR, PDF có chữ và chữ app nhận dạng
     DOC_AI_API_KEY = os.getenv("DOC_AI_API_KEY", "")
     DOC_AI_MODEL = os.getenv("DOC_AI_MODEL", "claude-sonnet-5-5")
+    # Cổng báo giá: tìm địa chỉ (Nominatim / OpenStreetMap) và tính tuyến đường (OSRM). Có thể trỏ sang máy chủ
+    # riêng; để trống ROUTING_URL thì chỉ ước tính theo đường chim bay × hệ số đường bộ
+    GEOCODE_URL = os.getenv("GEOCODE_URL", "https://nominatim.openstreetmap.org")
+    ROUTING_URL = os.getenv("ROUTING_URL", "https://router.project-osrm.org")
+    MAP_USER_AGENT = os.getenv("MAP_USER_AGENT", "TMS-quote/1.0 (container transport)")
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 

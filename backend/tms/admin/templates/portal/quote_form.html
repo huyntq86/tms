@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<title>Yêu cầu báo giá · {{ BRAND.name }}</title>
+<meta name="csrf" content="{{ csrf }}">
+{% include "portal/_head.html" %}
+<style>
+.ac{position:relative}
+.ac ul{position:absolute;z-index:1000;left:0;right:0;top:100%;margin:2px 0 0;padding:4px 0;list-style:none;background:#fff;border:1px solid #cfd6cf;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:280px;overflow:auto}
+.ac li{padding:8px 10px;cursor:pointer;font-size:14px}.ac li:hover,.ac li.on{background:var(--brand-soft)}
+.ac li .k{font-size:11px;color:var(--brand);font-weight:600;margin-right:6px}
+.pick{font-size:12px;margin-top:4px;color:var(--brand);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.pick.on{font-weight:700}
+.conts .c{display:grid;grid-template-columns:1fr 90px 34px;gap:8px;margin-bottom:6px}
+.conts .c select,.conts .c input{margin-top:0}
+.x{border:0;background:#f1f3f0;border-radius:8px;cursor:pointer}
+#routeInfo{display:none}
+</style>
+</head>
+<body>
+{% include "portal/_header.html" %}
+<main>
+{% if not enabled %}
+  <div class="card"><h2>Tạm ngừng nhận yêu cầu báo giá trực tuyến</h2><p>Quý khách vui lòng liên hệ trực tiếp với công ty để được báo giá.</p></div>
+{% else %}
+<div class="cols">
+<form class="card" id="qf" autocomplete="off" novalidate>
+  <h2>Yêu cầu báo giá vận chuyển container</h2>
+  <p class="muted" style="margin-top:-6px">Nhập điểm lấy hàng và điểm giao hàng, hệ thống tự tính quãng đường theo tuyến tối ưu. Giá sẽ được bộ phận kinh doanh kiểm tra, duyệt và gửi qua đường dẫn riêng của quý khách.</p>
+  <div class="row2">
+    <label>Loại hàng<select name="kind">
+      <option value="{{ OrderKind.EXPORT }}">Hàng xuất (kho → cảng)</option>
+      <option value="{{ OrderKind.IMPORT }}">Hàng nhập (cảng → kho)</option>
+      <option value="{{ OrderKind.DOMESTIC }}" selected>Nội địa</option></select></label>
+    <label>Ngày cần vận chuyển<input type="date" name="pickup_date"></label>
+  </div>
+  <label class="ac">Điểm lấy hàng *<input name="origin_text" placeholder="Gõ địa chỉ, tên cảng / KCN…" required><ul hidden></ul>
+    <button type="button" class="pick" data-pick="origin">📍 Chọn trên bản đồ</button></label>
+  <label class="ac">Điểm giao hàng *<input name="dest_text" placeholder="Gõ địa chỉ, tên cảng / KCN…" required><ul hidden></ul>
+    <button type="button" class="pick" data-pick="dest">📍 Chọn trên bản đồ</button></label>
+  <div style="margin-bottom:10px"><span style="font-size:13px;color:#4b5651">Container *</span>
+    <div class="conts" id="conts"></div>
+    <button type="button" class="btn ghost" id="addC" style="padding:6px 12px;font-size:13px">+ Thêm loại container</button></div>
+  <label>Trọng lượng hàng mỗi cont (kg, nếu biết)<input type="number" name="weight_kg" min="0" max="40000"></label>
+  <div class="row2">
+    <label>Công ty<input name="company_name" maxlength="200"></label>
+    <label>Người liên hệ *<input name="contact_name" maxlength="120" required></label>
+  </div>
+  <div class="row2">
+    <label>Điện thoại *<input name="phone" inputmode="tel" maxlength="20" required></label>
+    <label>Email<input type="email" name="email" maxlength="120"></label>
+  </div>
+  <label>Ghi chú (hàng đặc biệt, giờ giấc, yêu cầu thêm…)<textarea name="note" rows="2" maxlength="2000"></textarea></label>
+  <div id="msg"></div>
+  <button class="btn" type="submit" id="send">Gửi yêu cầu báo giá</button>
+</form>
+<div>
+  <div id="map"></div>
+  <div class="card" id="routeInfo" style="margin-top:12px">
+    <h2>Tuyến đường đề xuất</h2>
+    <div class="stat"><div>Quãng đường<b id="rKm">—</b></div><div>Thời gian chạy xe<b id="rMin">—</b></div></div>
+    <p class="muted" id="rNote" style="margin-bottom:0"></p>
+  </div>
+</div>
+</div>
+{% endif %}
+</main>
+<footer class="pt">{{ BRAND.name }}{% if TENANT_CODE %} · MST {{ TENANT_CODE }}{% endif %}</footer>
+{% if enabled %}
+<script>
+(function () {
+  var CSRF = document.querySelector('meta[name=csrf]').content;
+  var base = {{ url_for('portal.quote_form')|tojson }};
+  var f = document.getElementById('qf'), msg = document.getElementById('msg');
+  var pt = { origin: null, dest: null }, marks = {}, line = null, picking = null;
+  var map = L.map('map').setView([10.80, 106.70], 10);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  var colors = { origin: '#1a7f4b', dest: '#c0392b' };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function setPoint(which, p, label) {
+    pt[which] = p;
+    if (label != null) f[which + '_text'].value = label;
+    if (marks[which]) map.removeLayer(marks[which]);
+    marks[which] = L.circleMarker([p.lat, p.lng], { radius: 9, color: '#fff', weight: 3, fillColor: colors[which], fillOpacity: 1 })
+      .addTo(map).bindTooltip(which === 'origin' ? 'Lấy hàng' : 'Giao hàng', { permanent: true, direction: 'top', offset: [0, -8] });
+    if (pt.origin && pt.dest) drawRoute(); else map.setView([p.lat, p.lng], 13);
+  }
+  function drawRoute() {
+    fetch(base + '/tuyen-duong', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+      body: JSON.stringify({ origin_lat: pt.origin.lat, origin_lng: pt.origin.lng, dest_lat: pt.dest.lat, dest_lng: pt.dest.lng }) })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        if (!r.km) return;
+        if (line) map.removeLayer(line);
+        var col = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#0f5c4c';
+        line = L.polyline(r.geometry, { color: col, weight: 5, opacity: .85, dashArray: r.source === 'osrm' ? null : '8 8' }).addTo(map);
+        map.fitBounds(line.getBounds(), { padding: [40, 40] });
+        document.getElementById('routeInfo').style.display = 'block';
+        document.getElementById('rKm').textContent = String(r.km).replace('.', ',') + ' km';
+        var h = Math.floor(r.minutes / 60), m = r.minutes % 60;
+        document.getElementById('rMin').textContent = (h ? h + ' giờ ' : '') + m + ' phút';
+        document.getElementById('rNote').textContent = r.source === 'osrm'
+          ? 'Tuyến đường bộ ngắn nhất trong các phương án tìm được. Giá báo chính thức do bộ phận kinh doanh xác nhận.'
+          : 'Quãng đường ước tính (chưa tính được tuyến chi tiết) – bộ phận kinh doanh sẽ kiểm tra lại.';
+      }).catch(function () {});
+  }
+  // gợi ý địa chỉ
+  ['origin', 'dest'].forEach(function (which) {
+    var inp = f[which + '_text'], ul = inp.parentNode.querySelector('ul'), timer = null, items = [];
+    inp.addEventListener('input', function () {
+      pt[which] = null; clearTimeout(timer);
+      var q = inp.value.trim();
+      if (q.length < 3) { ul.hidden = true; return; }
+      timer = setTimeout(function () {
+        fetch(base + '/dia-chi?q=' + encodeURIComponent(q)).then(function (r) { return r.ok ? r.json() : { items: [] }; }).then(function (d) {
+          items = d.items || [];
+          ul.innerHTML = items.length ? items.map(function (it, i) {
+            return '<li data-i="' + i + '">' + (it.known ? '<span class="k">CẢNG / DEPOT</span>' : '') + esc(it.label) + '</li>';
+          }).join('') : '<li class="muted">Không tìm thấy – thử gõ ngắn hơn hoặc chọn trên bản đồ</li>';
+          ul.hidden = false;
+        });
+      }, 450);
+    });
+    ul.addEventListener('mousedown', function (e) {
+      var li = e.target.closest('li[data-i]'); if (!li) return;
+      e.preventDefault();
+      var it = items[+li.dataset.i];
+      setPoint(which, { lat: it.lat, lng: it.lng, location_id: it.location_id || null }, it.label);
+      ul.hidden = true;
+    });
+    inp.addEventListener('blur', function () { setTimeout(function () { ul.hidden = true; }, 150); });
+  });
+  // chọn trên bản đồ
+  document.querySelectorAll('.pick').forEach(function (b) {
+    b.addEventListener('click', function () {
+      picking = b.dataset.pick;
+      document.querySelectorAll('.pick').forEach(function (x) { x.classList.toggle('on', x === b); });
+      b.textContent = '👆 Bấm vào bản đồ để chọn điểm';
+      document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+  map.on('click', function (e) {
+    if (!picking) return;
+    var which = picking; picking = null;
+    document.querySelectorAll('.pick').forEach(function (x) { x.classList.remove('on'); x.textContent = '📍 Chọn trên bản đồ'; });
+    var p = { lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) };
+    var inp = f[which + '_text'];
+    setPoint(which, p, inp.value.trim() || ('Vị trí ' + p.lat + ', ' + p.lng));
+  });
+  // container
+  var sizes = {{ sizes|list|tojson }};
+  function addC(size, qty) {
+    var d = document.createElement('div'); d.className = 'c';
+    d.innerHTML = '<select name="c_size">' + sizes.map(function (s) {
+      return '<option' + (s === size ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
+      '<input type="number" name="c_qty" min="1" max="200" value="' + (qty || 1) + '" title="Số lượng">' +
+      '<button type="button" class="x" title="Bỏ">✕</button>';
+    d.querySelector('.x').onclick = function () { if (document.querySelectorAll('#conts .c').length > 1) d.remove(); };
+    document.getElementById('conts').appendChild(d);
+  }
+  addC('40HC', 1);
+  document.getElementById('addC').onclick = function () { addC('20DC', 1); };
+  // gửi
+  f.addEventListener('submit', function (e) {
+    e.preventDefault(); msg.innerHTML = '';
+    if (!pt.origin || !pt.dest) { msg.innerHTML = '<div class="err">Vui lòng chọn điểm lấy hàng và điểm giao hàng từ danh sách gợi ý hoặc trên bản đồ.</div>'; return; }
+    var conts = [];
+    document.querySelectorAll('#conts .c').forEach(function (c) {
+      conts.push({ size_type: c.querySelector('select').value, qty: +c.querySelector('input').value || 1 }); });
+    var body = { kind: f.kind.value, pickup_date: f.pickup_date.value || null, containers: conts, weight_kg: f.weight_kg.value || null,
+      company_name: f.company_name.value, contact_name: f.contact_name.value, phone: f.phone.value, email: f.email.value, note: f.note.value,
+      origin_text: f.origin_text.value, origin_lat: pt.origin.lat, origin_lng: pt.origin.lng, origin_location_id: pt.origin.location_id || null,
+      dest_text: f.dest_text.value, dest_lat: pt.dest.lat, dest_lng: pt.dest.lng, dest_location_id: pt.dest.location_id || null };
+    var btn = document.getElementById('send'); btn.disabled = true; btn.textContent = 'Đang gửi…';
+    fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return { error: { message: r.status === 429 ? 'Bạn gửi quá nhiều lần, vui lòng thử lại sau.' : 'Có lỗi, vui lòng thử lại.' } }; }); })
+      .then(function (d) {
+        btn.disabled = false; btn.textContent = 'Gửi yêu cầu báo giá';
+        if (d.error) { msg.innerHTML = '<div class="err">' + esc(d.error.message) + '</div>'; return; }
+        f.innerHTML = '<h2>Đã nhận yêu cầu báo giá ' + esc(d.code) + '</h2><div class="ok">Cảm ơn quý khách! Bộ phận kinh doanh sẽ kiểm tra và duyệt giá trong thời gian sớm nhất.</div>' +
+          '<p>Lưu lại đường dẫn sau để xem báo giá và xác nhận:</p><p><a class="btn" href="' + esc(d.url) + '">Xem trạng thái báo giá</a></p>' +
+          '<p class="muted" style="word-break:break-all">' + esc(location.origin + d.url) + '</p>';
+      }).catch(function () { btn.disabled = false; btn.textContent = 'Gửi yêu cầu báo giá'; msg.innerHTML = '<div class="err">Mất kết nối, vui lòng thử lại.</div>'; });
+  });
+})();
+</script>
+{% endif %}
+</body>
+</html>

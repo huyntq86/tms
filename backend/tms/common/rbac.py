@@ -59,6 +59,8 @@ class P:
     HR_MANAGE = "hr.manage"               # sửa hồ sơ, hợp đồng, người phụ thuộc, bảng công
     HR_PAYROLL = "hr.payroll"             # tính lương nhân viên, bảo hiểm, thuế TNCN
     TASK_MANAGE = "task.manage"           # giao / quản lý công việc của người khác
+    QUOTE_MANAGE = "quote.manage"         # xem yêu cầu báo giá, định giá
+    QUOTE_APPROVE = "quote.approve"       # duyệt giá trước khi gửi khách
 
 
 # Quyền "định danh" của tài xế (dùng để nhận biết người thao tác là tài xế): không cấp cho vai trò khác
@@ -106,6 +108,10 @@ PERM_GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
         (P.REPORT_EXPORT, "Xuất báo cáo, file chuyển khoản"),
         (P.PROFIT_VIEW, "Xem doanh thu / lãi lỗ, dashboard chi phí"),
     ]),
+    ("Kinh doanh & báo giá", [
+        (P.QUOTE_MANAGE, "Xem yêu cầu báo giá của khách, định giá, tạo lệnh từ báo giá"),
+        (P.QUOTE_APPROVE, "Duyệt giá trước khi gửi khách"),
+    ]),
     ("Nhân sự & công việc", [
         (P.HR_VIEW, "Xem hồ sơ nhân sự, hợp đồng"),
         (P.HR_MANAGE, "Sửa hồ sơ, hợp đồng, bảng công nhân viên"),
@@ -132,22 +138,24 @@ ROLE_PERMS: dict[str, set[str]] = {
     },
     Role.DISPATCHER: {
         P.CATALOG_VIEW, P.OPS_CATALOG, P.DISPATCH, P.TRACK_VIEW, P.ATT_VIEW, P.REPORT_VIEW, P.EXPENSE_VIEW,
+        P.QUOTE_MANAGE,
     },
     Role.SHIFT_LEAD: {
         P.CATALOG_VIEW, P.OPS_CATALOG, P.DISPATCH, P.TRACK_VIEW, P.TRIP_APPROVE, P.SHIFT_REVIEW, P.DUTY,
         P.ATT_VIEW, P.ATT_REVIEW, P.REPORT_VIEW, P.ADV_APPROVE, P.PAYITEM_CREATE, P.LEAVE_APPROVE, P.EXPENSE_VIEW,
-        P.PERIOD_VIEW, P.TASK_MANAGE,
+        P.PERIOD_VIEW, P.TASK_MANAGE, P.QUOTE_MANAGE,
     },
     Role.MANAGER: {
         P.ATT_REVIEW, P.ATT_VIEW, P.CATALOG_VIEW, P.REPORT_VIEW, P.PERIOD_VIEW, P.TRACK_VIEW, P.TRIP_APPROVE,
         P.SHIFT_REVIEW, P.FLEET_MANAGE, P.ADV_APPROVE, P.PAYITEM_CREATE, P.PAYITEM_APPROVE, P.LEAVE_APPROVE,
         P.EXPENSE_VIEW, P.DUTY, P.OPS_CATALOG, P.TASK_MANAGE, P.EXPENSE_MGR, P.PROFIT_VIEW,
+        P.QUOTE_MANAGE, P.QUOTE_APPROVE,
     },
     Role.ACCOUNTANT: {
         P.ATT_VIEW, P.ATT_REVOKE, P.CATALOG_VIEW, P.CATALOG_MANAGE, P.PRICING_MANAGE, P.PERIOD_VIEW,
         P.PERIOD_MANAGE, P.PAYROLL_VIEW, P.ADJ_CREATE, P.REPORT_VIEW, P.REPORT_EXPORT, P.IMPORT,
         P.PAYRULES, P.PAYITEM_CREATE, P.EXPENSE_REVIEW, P.EXPENSE_VIEW, P.SETTLEMENT, P.SETTINGS, P.OPS_CATALOG,
-        P.HR_VIEW, P.HR_PAYROLL, P.PROFIT_VIEW,
+        P.HR_VIEW, P.HR_PAYROLL, P.PROFIT_VIEW, P.QUOTE_MANAGE,
     },
     Role.CASHIER: {P.CATALOG_VIEW, P.CASH, P.EXPENSE_VIEW, P.REPORT_VIEW},
     Role.CLOSER: {

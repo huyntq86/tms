@@ -267,7 +267,7 @@ def test_console_modules_per_tenant(mt):
     tok = lr.get_json()["access_token"]
     h = {"Authorization": f"Bearer {tok}"}
     me = client.get(f"/t/{B}/api/v1/auth/me", headers=h).get_json()
-    assert set(me["modules_off"]) == {"dispatch", "finance"}
+    assert set(me["modules_off"]) == {"dispatch", "finance", "quote"}
     r = client.get(f"/t/{B}/api/v1/trips", headers=h)
     assert r.status_code == 403 and r.get_json()["error"]["code"] == "MODULE_DISABLED"
     assert client.get(f"/t/{B}/api/v1/advances", headers=h).status_code == 403
