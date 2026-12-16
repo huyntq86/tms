@@ -16,7 +16,9 @@ MODULES: dict[str, tuple[str, str]] = {
     "finance": ("Chi phí, tạm ứng & giải trừ", "Chi phí chuyến, giải trừ theo chuyến, đề nghị giải trừ, tạm ứng, công nợ, thưởng / phạt"),
     "payroll": ("Lương tài xế", "Kỳ lương, tính và chốt lương tài xế, phiếu lương, file chuyển khoản"),
     "reports": ("Báo cáo & lãi lỗ", "Tổng hợp chi phí, lãi lỗ chuyến, báo cáo vận hành"),
-    "quote": ("Cổng báo giá khách hàng", "Khách gửi yêu cầu báo giá, tự tính quãng đường, đề xuất giá, duyệt rồi gửi khách"),
+    "quote": ("Kinh doanh – Báo giá khách hàng",
+              "Cổng cho khách gửi yêu cầu báo giá, tự tính tuyến đường, đề xuất giá bán, duyệt giá rồi gửi khách, "
+              "tạo lệnh khi khách đồng ý"),
     "hr": ("Nhân sự văn phòng", "Hồ sơ nhân viên, bảng công, lương nhân viên, bảo hiểm, thuế TNCN"),
     "plan": ("Kế hoạch & công việc", "Công việc, nhắc việc, kế hoạch mốc thời gian"),
     "mobile": ("Ứng dụng di động", "Đăng nhập và dùng app TMS (tài xế và nhân viên)"),
@@ -154,6 +156,18 @@ def setting_modules(key: str, group: str) -> tuple[str, ...]:
 def perm_visible(perm: str) -> bool:
     m = PERM_MODULE.get(perm)
     return m is None or m not in disabled()
+
+
+# Module tùy chọn (bán riêng): mặc định TẮT với mọi công ty, chỉ bật khi console bật cho công ty đó
+OPTIONAL_MODULES: tuple[str, ...] = ("quote",)
+
+
+def effective_off(modules_off: str | None, modules_on: str | None) -> tuple[str, ...]:
+    """Module tắt thực tế = module tắt đã lưu + module tùy chọn chưa được bật."""
+    off = {x for x in (modules_off or "").split(",") if x}
+    on = {x for x in (modules_on or "").split(",") if x}
+    off |= {k for k in OPTIONAL_MODULES if k not in on}
+    return tuple(sorted(off))
 
 
 def normalize(keys) -> list[str]:

@@ -394,13 +394,14 @@ def _routes(app: Flask):
                             s.commit()
                     flash("Đã yêu cầu cấu hình lại tên miền, kết quả sau khoảng 1 phút", "success")
                 elif act == "modules":
-                    from ..modules import MODULES, normalize
+                    from ..modules import MODULES, OPTIONAL_MODULES, normalize
 
                     on = set(request.form.getlist("module"))
                     off = normalize([k for k in MODULES if k not in on])
                     with store.session() as s:
                         row = s.get(Tenant, t.id)
-                        row.modules_off = ",".join(off) or None
+                        row.modules_off = ",".join(k for k in off if k not in OPTIONAL_MODULES) or None
+                        row.modules_on = ",".join(k for k in OPTIONAL_MODULES if k in on) or None
                         row.backup_auto = request.form.get("backup_auto") == "1"
                         s.commit()
                     store.invalidate(code)
@@ -436,11 +437,12 @@ def _routes(app: Flask):
         newpw = session.pop("new_pw", None)
         if newpw and newpw.get("code") != code:
             newpw = None
-        from ..modules import MODULE_SECTIONS, MODULES
+        from ..modules import MODULE_SECTIONS, MODULES, OPTIONAL_MODULES, effective_off
 
-        off = set((t.modules_off or "").split(","))
+        off = set(effective_off(t.modules_off, getattr(t, "modules_on", None)))
         return render_template("console/tenant.html", t=t, st=registry.stats(t), logs=logs, newpw=newpw,
                                modules=[(k, v[0], v[1], k not in off) for k, v in MODULES.items()],
+                               optional_modules=OPTIONAL_MODULES,
                                module_sections=MODULE_SECTIONS,
                                backups=backup.list_backups(code), backup_keep=backup.keep_count(),
                                job=registry.domain_job(t.domain), DS=DomainStatus,

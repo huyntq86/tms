@@ -257,6 +257,16 @@ def test_console_modules_per_tenant(mt):
     client, registry, store = mt
     token = _console(client)
     pw = registry.reset_admin_password(B, "admin", "test")
+    # module tùy chọn (Kinh doanh – báo giá) mặc định tắt: cổng khách không mở, menu không có
+    assert client.get(f"/t/{B}/bao-gia").status_code == 404
+    tok0 = _login(client, B, "admin", pw).get_json()["access_token"]
+    me0 = client.get(f"/t/{B}/api/v1/auth/me", headers={"Authorization": f"Bearer {tok0}"}).get_json()
+    assert "quote" in me0["modules_off"] and "dispatch" not in me0["modules_off"]
+    from tms.modules import MODULES
+
+    client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "modules", "module": list(MODULES)})
+    assert client.get(f"/t/{B}/bao-gia").status_code == 200
+    assert client.get(f"/t/{A}/bao-gia").status_code == 404  # công ty khác không bị ảnh hưởng
     # tắt điều độ, tài chính và app di động cho công ty B; A không bị ảnh hưởng
     keep = ["tracking", "attendance", "payroll", "reports", "hr", "plan", "mobile"]
     r = client.post(f"/console/tenants/{B}", data={"_csrf": token, "action": "modules", "module": keep,

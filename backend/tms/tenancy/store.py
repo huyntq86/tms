@@ -50,6 +50,7 @@ class Tenant(Base):
     max_vehicles: Mapped[int | None] = mapped_column(Integer)  # gói thuê bao: số xe đầu kéo đang hoạt động
     max_trailers: Mapped[int | None] = mapped_column(Integer)  # gói thuê bao: số romooc đang hoạt động
     modules_off: Mapped[str | None] = mapped_column(String(255))  # module tắt, cách nhau dấu phẩy
+    modules_on: Mapped[str | None] = mapped_column(String(255))  # module tùy chọn đã bật (mặc định tắt)
     backup_auto: Mapped[bool] = mapped_column(default=True)  # sao lưu tự động hằng ngày
     note: Mapped[str | None] = mapped_column(Text)
     last_error: Mapped[str | None] = mapped_column(Text)
@@ -187,6 +188,7 @@ def ensure_console_db():
         c.execute(text("ALTER TABLE tenants ADD COLUMN IF NOT EXISTS domain VARCHAR(253)"))
         c.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_tenants_domain ON tenants (domain)"))
         c.execute(text("ALTER TABLE tenants ADD COLUMN IF NOT EXISTS modules_off VARCHAR(255)"))
+        c.execute(text("ALTER TABLE tenants ADD COLUMN IF NOT EXISTS modules_on VARCHAR(255)"))
         c.execute(text("ALTER TABLE tenants ADD COLUMN IF NOT EXISTS backup_auto BOOLEAN NOT NULL DEFAULT TRUE"))
         c.execute(text("ALTER TABLE tenants ADD COLUMN IF NOT EXISTS max_vehicles INTEGER"))
         c.execute(text("ALTER TABLE tenants ADD COLUMN IF NOT EXISTS max_trailers INTEGER"))
@@ -210,6 +212,7 @@ def lookup(code: str) -> dict | None:
             "id": t.id, "tax_code": t.tax_code, "name": t.name, "label": t.label, "status": t.status,
             "db_name": t.db_name, "db_url": t.db_url, "upload_dir": t.upload_dir, "is_legacy": t.is_legacy, "max_users": t.max_users,
             "max_vehicles": t.max_vehicles, "max_trailers": t.max_trailers, "domain": t.domain, "modules_off": t.modules_off,
+            "modules_on": t.modules_on,
             "updated": t.updated_at.isoformat() if t.updated_at else "",
         }
     _cache[code] = (now, val)

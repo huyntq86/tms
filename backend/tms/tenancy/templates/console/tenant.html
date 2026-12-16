@@ -50,7 +50,7 @@
 <p class="sub">Bật / tắt từng phần cho công ty này. Module tắt sẽ ẩn khỏi menu web và app, trang và API báo "chưa kích hoạt". Dữ liệu không bị xóa; bật lại là dùng tiếp. Phần lõi (trang chủ, hồ sơ tài xế, xe, nghỉ phép, danh mục, cấu hình, tài khoản, nhật ký, giao diện) luôn bật.</p>
 {% for sec_name, keys in module_sections %}<div style="font-weight:600;margin:12px 0 6px">{{ sec_name }}</div>
 <div class="modgrid">{% for key, name, desc, on in modules if key in keys %}
-<label class="mod {{ 'on' if on }}"><input type="checkbox" name="module" value="{{ key }}" {{ 'checked' if on }}><span><strong>{{ name }}</strong><small>{{ desc }}</small></span></label>
+<label class="mod {{ 'on' if on }}"><input type="checkbox" name="module" value="{{ key }}" {{ 'checked' if on }}><span><strong>{{ name }}</strong>{% if key in optional_modules %} <em style="font-size:11px;font-style:normal;background:#fff1dc;color:#a86500;border-radius:99px;padding:1px 7px">Tùy chọn – mặc định tắt</em>{% endif %}<small>{{ desc }}</small></span></label>
 {% endfor %}</div>{% endfor %}
 <label class="mod on" style="margin-top:10px"><input type="checkbox" name="backup_auto" value="1" {{ 'checked' if t.backup_auto }}><span><strong>Sao lưu tự động hằng ngày</strong><small>Mỗi ngày một bản (sau 2 giờ sáng), giữ {{ backup_keep }} bản tự động gần nhất</small></span></label>
 <div class="actions" style="margin-top:12px"><button class="btn">Lưu module</button></div>

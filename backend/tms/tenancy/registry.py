@@ -70,8 +70,11 @@ def overrides_for(t: dict | Tenant, via_domain: bool = False) -> dict:
 
 
 def _modules_off(t: dict | Tenant) -> tuple[str, ...]:
-    raw = t.get("modules_off") if isinstance(t, dict) else t.modules_off
-    return tuple(x for x in (raw or "").split(",") if x)
+    from ..modules import effective_off
+
+    if isinstance(t, dict):
+        return effective_off(t.get("modules_off"), t.get("modules_on"))
+    return effective_off(t.modules_off, t.modules_on)
 
 
 def build_app(t: dict | Tenant, via_domain: bool = False):
@@ -85,7 +88,7 @@ def get_app(info: dict, via_domain: bool = False):
     via_domain: bản phục vụ tên miền riêng (đường dẫn gốc "/"), tách khỏi bản phục vụ /t/<MST>."""
     key = info["tax_code"] + ("@domain" if via_domain else "")
     stamp = (f"{info['db_name']}|{info['db_url']}|{info['updated']}|{info.get('max_users')}|{info.get('domain')}"
-             f"|{info.get('modules_off')}|{info.get('max_vehicles')}|{info.get('max_trailers')}")
+             f"|{info.get('modules_off')}|{info.get('modules_on')}|{info.get('max_vehicles')}|{info.get('max_trailers')}")
     cur = _apps.get(key)
     if cur and cur[0] == stamp:
         return cur[1]
