@@ -7,6 +7,7 @@ import '../../core/format.dart';
 import '../../core/pending_store.dart';
 import '../../core/session.dart';
 import '../../widgets/common.dart';
+import '../../widgets/theme.dart';
 import 'trip_detail_screen.dart';
 
 /// Trang chủ v0.2: ca làm việc (vào ca / kết thúc ca có GPS), lệnh đang chạy, số liệu tháng, hàng đợi offline.
@@ -281,25 +282,33 @@ class TripTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final legs = (trip['legs'] as List).cast<Map<String, dynamic>>();
-    final next = legs.where((l) => l['id'] == trip['next_leg_id']).toList();
     final conts = (trip['containers'] as List).map((c) => c['no'] ?? c['size']).join(', ');
     return Card(
-      child: ListTile(
-        title: Row(children: [
-          OrderKindBadge(trip['order_kind'] as String?),
-          const SizedBox(width: 6),
-          Expanded(child: Text('${trip['code']} · ${trip['order_ref']}', overflow: TextOverflow.ellipsis)),
-        ]),
-        subtitle: Text([
-          '${trip['customer'] ?? ''} · $conts',
-          if (next.isNotEmpty) 'Tiếp: ${next.first['label']} – ${next.first['location'] ?? ''}',
-        ].join('\n')),
-        isThreeLine: next.isNotEmpty,
-        trailing: TripStatusChip(trip['status'] as String, trip['status_label'] as String?),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: () async {
           await Navigator.push(context, MaterialPageRoute(builder: (_) => TripDetailScreen(tripId: trip['id'] as int)));
           onChanged?.call();
         },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              OrderKindBadge(trip['order_kind'] as String?),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: Text('${trip['code']}',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15), overflow: TextOverflow.ellipsis)),
+              TripStatusChip(trip['status'] as String, trip['status_label'] as String?),
+            ]),
+            const SizedBox(height: 4),
+            Text('${trip['customer'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w500)),
+            Text([trip['order_ref'], if (conts.isNotEmpty) conts].join(' · '),
+                style: const TextStyle(color: Ui.muted, fontSize: 13)),
+            const SizedBox(height: 10),
+            LegProgress(legs),
+          ]),
+        ),
       ),
     );
   }
@@ -332,18 +341,7 @@ class TripStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = switch (status) {
-      'ASSIGNED' => (const Color(0xFFFFF1DC), const Color(0xFFA86500)),
-      'ACCEPTED' || 'IN_PROGRESS' => (const Color(0xFFE3ECF8), const Color(0xFF2A5D9F)),
-      'COMPLETED' || 'APPROVED' || 'LOCKED' => (const Color(0xFFE0F2E7), const Color(0xFF1F7A46)),
-      'CANCELLED' => (const Color(0xFFF1E6E6), const Color(0xFF7A4A4A)),
-      _ => (Colors.grey.shade200, Colors.black87),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(color: c.$1, borderRadius: BorderRadius.circular(20)),
-      child: Text(label ?? status, style: TextStyle(color: c.$2, fontWeight: FontWeight.w600, fontSize: 12)),
-    );
+    return Pill(label ?? status, tone: Pill.toneOf(status));
   }
 }
 

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../../widgets/attachments.dart';
 import '../../widgets/common.dart';
+import '../../widgets/theme.dart';
 import 'money_screen.dart';
 import 'settlement_screen.dart';
 import 'shift_screen.dart' show OrderKindBadge, TripStatusChip;
@@ -25,8 +26,41 @@ class TripDetailScreen extends StatefulWidget {
 class _TripDetailScreenState extends State<TripDetailScreen> {
   Map<String, dynamic>? _t;
   Map<String, dynamic>? _exp;
+  List<Map<String, dynamic>> _msgs = [];
+  final _msgCtl = TextEditingController();
   Object? _error;
   bool _busy = false;
+
+  @override
+  void dispose() {
+    _msgCtl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadMessages() async {
+    try {
+      final r = await AppScope.read(context).api.get('/api/v1/trips/${widget.tripId}/messages');
+      if (mounted) setState(() => _msgs = (r['items'] as List).cast<Map<String, dynamic>>());
+    } catch (_) {
+      // máy chủ bản cũ chưa có tin nhắn chuyến: bỏ qua
+    }
+  }
+
+  /// Trao đổi với điều độ ngay trong chuyến (điều độ nhận thông báo, lưu vào nhật ký chuyến).
+  Future<void> _sendMessage() async {
+    final text = _msgCtl.text.trim();
+    if (text.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await AppScope.read(context).api.post('/api/v1/trips/${widget.tripId}/messages', body: {'text': text});
+      _msgCtl.clear();
+      await _loadMessages();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   void initState() {
@@ -43,6 +77,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         _t = t;
         _error = null;
       });
+      _loadMessages();
       if (t['status'] != 'ASSIGNED') {
         final e = await api.get('/api/v1/me/trips/${widget.tripId}/expenses');
         if (mounted) setState(() => _exp = e);
@@ -232,8 +267,24 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           Expanded(child: FilledButton(onPressed: _busy ? null : _accept, child: const Text('Nhận lệnh'))),
         ]),
       const SizedBox(height: 8),
-      Text('Các chặng', style: theme.textTheme.titleMedium),
-      for (final lg in legs) _legCard(lg, running && lg['id'] == t['next_leg_id']),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
+        child: Row(children: [
+          Expanded(child: Text('Các chặng', style: theme.textTheme.titleMedium)),
+          Text('${legs.where((l) => l['status'] == 'DONE').length}/${legs.length} xong', style: const TextStyle(color: Ui.muted)),
+        ]),
+      ),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+          child: Column(children: [
+            for (var i = 0; i < legs.length; i++)
+              _legCard(legs[i], running && legs[i]['id'] == t['next_leg_id'], last: i == legs.length - 1),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 8),
+      _chatSection(theme, mine),
       const SizedBox(height: 8),
       if (running)
         OutlinedButton.icon(
@@ -343,48 +394,129 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     );
   }
 
-  Widget _legCard(Map<String, dynamic> lg, bool isNext) {
-    final st = lg['status'] as String;
-    final icon = switch (st) {
-      'DONE' => const Icon(Icons.check_circle, color: Color(0xFF1F7A46)),
-      'ARRIVED' => const Icon(Icons.place, color: Color(0xFF2A5D9F)),
-      'SKIPPED' => const Icon(Icons.remove_circle_outline, color: Colors.grey),
-      _ => const Icon(Icons.radio_button_unchecked),
-    };
+  Widget _chatSection(ThemeData theme, bool mine) {
     return Card(
-      color: isNext ? const Color(0xFFF2F8F6) : null,
       child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            icon,
+            const Icon(Icons.chat_bubble_outline, size: 20, color: Ui.info),
             const SizedBox(width: 8),
-            Expanded(child: Text('${lg['seq']}. ${lg['label']}', style: const TextStyle(fontWeight: FontWeight.w600))),
-            if (lg['wait_minutes'] != null) Text('chờ ${lg['wait_minutes']}\''),
+            Expanded(child: Text('Trao đổi với điều độ', style: theme.textTheme.titleMedium)),
+          ]),
+          const SizedBox(height: 10),
+          if (_msgs.isEmpty)
+            const Text('Chưa có tin nhắn. Hỏi điều độ về lệnh, cổng, giờ hạ… tại đây.', style: TextStyle(color: Ui.muted)),
+          for (final m in _msgs)
+            Align(
+              alignment: m['mine'] == true ? Alignment.centerRight : Alignment.centerLeft,
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 300),
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 9),
+                decoration: BoxDecoration(
+                  color: m['mine'] == true ? theme.colorScheme.primary.withValues(alpha: .1) : Ui.grayBg,
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(m['mine'] == true ? 14 : 4),
+                    topRight: Radius.circular(m['mine'] == true ? 4 : 14),
+                    bottomLeft: const Radius.circular(14),
+                    bottomRight: const Radius.circular(14),
+                  ),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${m['mine'] == true ? 'Bạn' : (m['by'] ?? 'Điều độ')} · ${formatDateTime(m['at'] as String?)}',
+                      style: const TextStyle(fontSize: 11.5, color: Ui.muted)),
+                  const SizedBox(height: 2),
+                  Text('${m['text']}', style: const TextStyle(fontSize: 14.5)),
+                ]),
+              ),
+            ),
+          if (mine) ...[
+            const SizedBox(height: 4),
+            Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _msgCtl,
+                  maxLength: 500,
+                  minLines: 1,
+                  maxLines: 3,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _sendMessage(),
+                  decoration: const InputDecoration(hintText: 'Nhắn điều độ…', counterText: ''),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(onPressed: _busy ? null : _sendMessage, icon: const Icon(Icons.send_rounded)),
+            ]),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _legCard(Map<String, dynamic> lg, bool isNext, {bool last = false}) {
+    final st = lg['status'] as String;
+    final (Color dotBg, Color dotFg, Widget dotChild) = switch (st) {
+      'DONE' => (Ui.ok, Colors.white, const Icon(Icons.check, size: 16, color: Colors.white)),
+      'ARRIVED' => (Ui.info, Colors.white, Text('${lg['seq']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+      'SKIPPED' => (Ui.grayBg, Ui.faint, const Icon(Icons.remove, size: 16, color: Ui.faint)),
+      _ => (Colors.white, Ui.muted, Text('${lg['seq']}', style: const TextStyle(color: Ui.muted, fontWeight: FontWeight.w700))),
+    };
+    // Đường nối giữa các chặng vẽ bằng Stack (không dùng IntrinsicHeight để tránh lỗi đo với ảnh / nút)
+    return Stack(children: [
+      if (!last) Positioned(left: 13, top: 30, bottom: 0, width: 2, child: ColoredBox(color: st == 'DONE' ? Ui.ok : Ui.line)),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+              color: dotBg, shape: BoxShape.circle, border: Border.all(color: st == 'PENDING' ? Ui.field : dotBg, width: 2)),
+          child: dotChild,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: isNext ? const EdgeInsets.all(10) : EdgeInsets.zero,
+            decoration: isNext ? BoxDecoration(color: Ui.warnBg, borderRadius: BorderRadius.circular(10)) : null,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('${lg['label']}', style: TextStyle(fontWeight: FontWeight.w600, color: dotFg == Ui.faint ? Ui.faint : Ui.ink))),
+            if (lg['wait_minutes'] != null) Text('chờ ${lg['wait_minutes']}\'', style: const TextStyle(color: Ui.muted)),
           ]),
           Padding(
-            padding: const EdgeInsets.only(left: 32, top: 2),
-            child: Text([lg['location'] ?? 'Chưa có địa điểm', if (lg['address'] != null) lg['address']].join(' · ')),
+            padding: const EdgeInsets.only(top: 2),
+            child: Text([lg['location'] ?? 'Chưa có địa điểm', if (lg['address'] != null) lg['address']].join(' · '),
+                style: const TextStyle(color: Ui.muted)),
           ),
           if (lg['order_label'] != null) _orderBoxFor(context, lg),
           if (lg['arrived_at'] != null || lg['done_at'] != null)
             Padding(
-              padding: const EdgeInsets.only(left: 32, top: 2),
+              padding: const EdgeInsets.only(top: 2),
               child: Text('Đến ${formatDateTime(lg['arrived_at'] as String?)} · Xong ${formatDateTime(lg['done_at'] as String?)}',
                   style: TextStyle(color: Colors.grey.shade700)),
             ),
           if (isNext)
             Padding(
-              padding: const EdgeInsets.only(top: 8, left: 32),
-              child: Wrap(spacing: 8, runSpacing: 8, children: [
-                if (st == 'PENDING')
-                  OutlinedButton(onPressed: _busy ? null : () => _milestone(lg, 'ARRIVE'), child: const Text('Đã đến')),
-                FilledButton(onPressed: _busy ? null : () => _milestone(lg, 'DONE'), child: const Text('Hoàn thành')),
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(children: [
+                if (st == 'PENDING') ...[
+                  Expanded(
+                      child: OutlinedButton(
+                          onPressed: _busy ? null : () => _milestone(lg, 'ARRIVE'), child: const Text('Đã đến'))),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                    child: FilledButton(
+                        onPressed: _busy ? null : () => _milestone(lg, 'DONE'), child: const Text('Hoàn thành'))),
               ]),
             ),
-        ]),
-      ),
-    );
+            ]),
+          ),
+        ),
+      ]),
+    ]);
   }
 }
 
@@ -410,7 +542,7 @@ Widget _orderBoxFor(BuildContext context, Map<String, dynamic> lg) {
         ),
       );
   return Container(
-    margin: const EdgeInsets.only(left: 32, top: 6),
+    margin: const EdgeInsets.only(top: 6),
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
       color: no == null ? const Color(0xFFFFF4E0) : const Color(0xFFF1F6FC),

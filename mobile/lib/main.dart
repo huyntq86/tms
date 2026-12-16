@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'widgets/theme.dart';
+
 import 'core/api_client.dart';
 import 'core/session.dart';
 import 'screens/home_screen.dart';
@@ -40,17 +42,7 @@ class TmsApp extends StatelessWidget {
           return MaterialApp(
             title: session.brandName,
             debugShowCheckedModeBanner: false,
-            theme: ThemeData(
-              colorScheme: ColorScheme.fromSeed(seedColor: brand, primary: brand, secondary: session.brandAccent),
-              useMaterial3: true,
-              appBarTheme: const AppBarTheme(centerTitle: false),
-              inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-              cardTheme: CardThemeData(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12), side: BorderSide(color: brand.withValues(alpha: .12))),
-              ),
-            ),
+            theme: buildTheme(brand, session.brandAccent),
             // Cỡ chữ hệ thống rất lớn làm vỡ bố cục: giới hạn 0,9–1,3 lần (vẫn tôn trọng cài đặt người dùng)
             builder: (context, child) {
               final mq = MediaQuery.of(context);

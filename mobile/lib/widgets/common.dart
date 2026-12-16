@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../core/format.dart';
 import '../core/session.dart';
+import 'theme.dart';
 
 String errorText(Object e) {
   if (e is ApiException) return e.fullMessage;
@@ -28,20 +29,7 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = {
-      'DRAFT': (Colors.grey.shade200, Colors.grey.shade800),
-      'SUBMITTED': (const Color(0xFFFFF1DC), const Color(0xFFA86500)),
-      'RETURNED': (const Color(0xFFFBE4E2), const Color(0xFFB4322A)),
-      'APPROVED': (const Color(0xFFE0F2E7), const Color(0xFF1F7A46)),
-      'LOCKED': (const Color(0xFFDDE6F3), const Color(0xFF2A5D9F)),
-    };
-    final c = colors[status] ?? (Colors.grey.shade200, Colors.black87);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(color: c.$1, borderRadius: BorderRadius.circular(20)),
-      child: Text(statusLabels[status] ?? status,
-          style: TextStyle(color: c.$2, fontWeight: FontWeight.w600, fontSize: 12)),
-    );
+    return Pill(statusLabels[status] ?? status, tone: Pill.toneOf(status));
   }
 }
 
