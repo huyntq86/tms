@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models.dart';
 import 'api_client.dart';
 import 'outbox.dart';
+import 'push.dart';
 
 enum SessionState { loading, signedOut, signedIn }
 
@@ -75,6 +78,7 @@ class AppSession extends ChangeNotifier {
       if (ok) {
         await _loadProfile();
         state = SessionState.signedIn;
+        unawaited(Push.instance.register(api));
       } else {
         state = SessionState.signedOut;
       }
@@ -95,6 +99,7 @@ class AppSession extends ChangeNotifier {
     notice = null;
     state = SessionState.signedIn;
     notifyListeners();
+    unawaited(Push.instance.register(api));
   }
 
   /// Tài xế dùng giao diện tài xế; các vai trò khác dùng giao diện quản lý theo quyền.
@@ -141,6 +146,7 @@ class AppSession extends ChangeNotifier {
       ((user?['tenant'] as Map<String, dynamic>?)?['name'] as String?) ?? (api.tenantName.isNotEmpty ? api.tenantName : '');
 
   Future<void> logout() async {
+    await Push.instance.unregister(api);
     await api.logout();
     user = null;
     driver = null;

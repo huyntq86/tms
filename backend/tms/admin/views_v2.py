@@ -752,7 +752,21 @@ def brand_logo():
 @bp.route("/notifications", methods=["GET", "POST"])
 @page()
 def notifications():
+    from ..services import push_service
+
     if request.method == "POST":
+        if request.form.get("action") == "push_test":
+            devs = push_service.devices_of(g.user.id)
+            if not push_service.configured():
+                flash("Máy chủ chưa cấu hình Firebase – xem hướng dẫn cài đặt thông báo đẩy", "error")
+            elif not devs:
+                flash("Tài khoản chưa đăng nhập app TMS trên điện thoại nào (hoặc chưa cho phép thông báo)", "error")
+            else:
+                ok = sum(push_service.send_one(d.token, "TMS · thông báo thử",
+                                               "Điện thoại này đã nhận được thông báo từ hệ thống",
+                                               {"kind": "test", "link": "/notifications"}) == "ok" for d in devs)
+                flash(f"Đã gửi thử tới {ok}/{len(devs)} điện thoại", "success" if ok else "error")
+            return redirect(url_for("admin.notifications"))
         db.session.execute(update(Notification).where(Notification.user_id == g.user.id,
                                                       Notification.read_at.is_(None)).values(read_at=utcnow()))
         db.session.commit()
@@ -769,7 +783,8 @@ def notifications():
         if not groups or groups[-1][0] != label:
             groups.append((label, []))
         groups[-1][1].append(n)
-    return render_template("admin/notifications.html", data=data, groups=groups)
+    return render_template("admin/notifications.html", data=data, groups=groups,
+                           push_on=push_service.configured(), devices=push_service.devices_of(g.user.id))
 
 
 @bp.get("/notifications/<int:nid>/open")

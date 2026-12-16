@@ -212,3 +212,16 @@ __all__ = [
     "Location", "Maintenance", "Notification", "Partner", "Setting", "ShippingLine", "Trailer",
 ]
 
+
+class PushDevice(Model):
+    """Điện thoại nhận thông báo đẩy (Firebase Cloud Messaging) của một người dùng."""
+
+    __tablename__ = "push_devices"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token: Mapped[str] = mapped_column(String(512), unique=True)
+    platform: Mapped[str] = mapped_column(String(16), default="android")
+    app_version: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+

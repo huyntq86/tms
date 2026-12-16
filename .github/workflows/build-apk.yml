@@ -25,6 +25,7 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
     defaults:
       run:
         working-directory: mobile
@@ -43,7 +44,10 @@ jobs:
       - name: Icon ứng dụng
         run: dart run flutter_launcher_icons
       - name: Build APK
-        run: flutter build apk --release --dart-define=API_BASE_URL=$API_BASE_URL
+        run: |
+          EXTRA=""
+          if [ -f firebase_defines.json ]; then EXTRA="--dart-define-from-file=firebase_defines.json"; fi
+          flutter build apk --release --dart-define=API_BASE_URL=$API_BASE_URL $EXTRA
       - name: Đặt tên file
         id: name
         run: |
@@ -76,6 +80,7 @@ jobs:
             - Tên ứng dụng **TMS**, icon mới
             - Đăng nhập theo **Mã số thuế công ty** (để trống = công ty gốc)
             - Nhận lệnh phải đang trong ca; check-out tự trả lệnh chưa chạy; báo mốc sai vị trí được ghi nhận
+            - Thông báo đẩy về điện thoại: ${{ steps.setup.outputs.push == 'true' && 'đã bật (Firebase)' || 'chưa cấu hình Firebase' }}
 
             Cài đặt: tải file `.apk` bên dưới trên điện thoại Android → mở → cho phép "cài ứng dụng không rõ nguồn".
             ${{ steps.setup.outputs.signed == 'true' && 'Ký bằng khóa phát hành cố định: cài đè lên bản trước được.' || '⚠️ Bản này ký bằng khóa tạm: nếu máy đã có bản cũ, gỡ bản cũ trước khi cài.' }}

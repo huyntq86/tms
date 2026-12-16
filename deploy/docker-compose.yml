@@ -43,6 +43,8 @@ services:
     expose: ["8000"]
     volumes:
       - uploads:/data/uploads
+      # Khóa Firebase (thông báo đẩy về điện thoại): deploy/secrets/firebase-service-account.json – không đưa lên git
+      - ./secrets:/run/tms-secrets:ro
 
   # Cảnh báo định kỳ (giấy tờ hết hạn, bảo trì, cắt máng, lệnh chưa nhận, quên check-out, tạm ứng quá hạn)
   # + xóa vị trí GPS quá hạn lưu. Không cần cron trên máy chủ.
@@ -56,6 +58,7 @@ services:
     volumes:
       - uploads:/data/uploads
       - backups:/data/backups
+      - ./secrets:/run/tms-secrets:ro
     # 15 phút / lần: cảnh báo; nhiều công ty thì kiểm tra sao lưu tự động hằng ngày (sau BACKUP_HOUR giờ)
     command: ["sh", "-c", "while true; do if [ \"$${MULTI_TENANT:-0}\" = 1 ]; then flask --app wsgi:console_app tenants run-alerts; flask --app wsgi:console_app tenants backup --due; else flask --app wsgi run-alerts; fi || true; sleep 900; done"]
     healthcheck:

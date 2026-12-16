@@ -1,9 +1,6 @@
-"""Thông báo trong hệ thống (chuông trên web, danh sách trên app) + đẩy FCM nếu đã cấu hình."""
+"""Thông báo trong hệ thống (chuông trên web, danh sách trên app) + đẩy về điện thoại qua Firebase nếu đã cấu hình."""
 
-import json
 import logging
-import os
-import urllib.request
 
 from sqlalchemy import select
 
@@ -16,7 +13,7 @@ log = logging.getLogger("tms.notify")
 def notify(user_ids, kind: str, title: str, body: str | None = None, link: str | None = None,
            dedup_key: str | None = None) -> int:
     """Thêm thông báo vào session hiện tại (commit cùng nghiệp vụ). Bỏ qua nếu dedup_key đã có cho user."""
-    n = 0
+    added = []
     for uid in {u for u in user_ids if u}:
         if dedup_key and db.session.scalar(
             select(Notification.id).where(Notification.user_id == uid, Notification.dedup_key == dedup_key)
@@ -24,10 +21,10 @@ def notify(user_ids, kind: str, title: str, body: str | None = None, link: str |
             continue
         db.session.add(Notification(user_id=uid, kind=kind, title=title[:200], body=body, link=link,
                                     dedup_key=dedup_key))
-        n += 1
-    if n:
-        _push(user_ids, title, body)
-    return n
+        added.append(uid)
+    if added:
+        _push(added, title, body, kind, link)
+    return len(added)
 
 
 def driver_user(driver_id: int | None) -> int | None:
@@ -63,17 +60,14 @@ def users_with(perm: str) -> list[int]:
     return role_users(*roles) if roles else []
 
 
-def _push(user_ids, title, body):
-    """Đẩy thông báo qua Firebase Cloud Messaging (legacy HTTP) nếu có FCM_SERVER_KEY; không có thì bỏ qua."""
-    key = os.getenv("FCM_SERVER_KEY")
-    if not key:
-        return
-    for uid in user_ids:
-        topic = f"/topics/user-{uid}"
-        payload = json.dumps({"to": topic, "notification": {"title": title, "body": body or ""}}).encode()
-        req = urllib.request.Request("https://fcm.googleapis.com/fcm/send", data=payload, method="POST",
-                                     headers={"Authorization": f"key={key}", "Content-Type": "application/json"})
-        try:
-            urllib.request.urlopen(req, timeout=3)  # noqa: S310
-        except Exception:  # pragma: no cover - mạng ngoài
-            log.warning("fcm_push_failed")
+def _push(user_ids, title, body, kind=None, link=None):
+    """Đẩy về điện thoại (Firebase Cloud Messaging) sau khi giao dịch commit; chưa cấu hình FCM thì bỏ qua."""
+    from flask import current_app
+
+    from . import push_service
+
+    try:
+        push_service.queue(user_ids, title, body, {"kind": kind, "link": link,
+                                                   "tenant": current_app.config.get("TENANT_CODE")})
+    except Exception:  # noqa: BLE001 - thông báo đẩy không được làm hỏng nghiệp vụ
+        log.warning("fcm_queue_failed", exc_info=True)

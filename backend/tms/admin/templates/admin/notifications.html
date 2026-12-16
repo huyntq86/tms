@@ -18,4 +18,12 @@
   </a>{% endfor %}
 {% else %}<div class="empty-state">{{ icon('bell', 28) }}<b>{{ 'Không có thông báo chưa đọc' if request.args.get('f') == 'unread' else 'Chưa có thông báo' }}</b><span>Thông báo về chuyến, duyệt, hạn lệnh… sẽ hiện ở đây.</span></div>{% endfor %}
 {{ pager(data, 'admin.notifications') }}</div>
+<div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+  <span class="fi-ic" style="width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand)">{{ icon('bell', 18) }}</span>
+  <div style="flex:1;min-width:240px"><b>Thông báo về điện thoại</b><div class="muted" style="font-size:13px">
+    {% if not push_on %}Máy chủ chưa bật thông báo đẩy (Firebase). Thông báo vẫn hiện ở chuông và trong app.
+    {% elif devices %}{{ devices|length }} điện thoại đang nhận thông báo của bạn · lần cuối {{ devices[0].last_seen_at | ago }}{% if devices[0].app_version %} · app {{ devices[0].app_version }}{% endif %}
+    {% else %}Đăng nhập app TMS trên điện thoại và cho phép thông báo để nhận tin ngay cả khi không mở app.{% endif %}</div></div>
+  {% if push_on and devices %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="push_test"><button class="btn ghost">Gửi thử về điện thoại</button></form>{% endif %}
+</div>
 {% endblock %}

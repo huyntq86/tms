@@ -17,3 +17,9 @@ mobile/android/local.properties
 mobile/android/key.properties
 mobile/**/*.jks
 mobile/ios/Pods/
+
+# Khóa Firebase / bí mật triển khai
+deploy/secrets/*
+!deploy/secrets/README.md
+mobile/firebase_defines.json
+mobile/android/app/google-services.json

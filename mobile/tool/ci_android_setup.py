@@ -20,7 +20,7 @@ def manifest():
     m = APP / "src" / "main" / "AndroidManifest.xml"
     s = m.read_text()
     s = re.sub(r'android:label="[^"]*"', f'android:label="{APP_LABEL}"', s, count=1)
-    perms = ["INTERNET", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"]
+    perms = ["INTERNET", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"]
     add = "".join(f'    <uses-permission android:name="android.permission.{p}"/>\n'
                   for p in perms if f"android.permission.{p}\"" not in s)
     s = s.replace("<application", add + "    <application", 1)
@@ -87,11 +87,44 @@ def proguard():
         rules.write_text(old + extra)
 
 
+def firebase():
+    """Thông báo đẩy: đọc google-services.json (GitHub Secret FIREBASE_GOOGLE_SERVICES_JSON, nội dung gốc hoặc base64)
+    -> firebase_defines.json cho `flutter build --dart-define-from-file`. Không có thì app chạy không thông báo đẩy."""
+    import json
+
+    raw = os.getenv("FIREBASE_GOOGLE_SERVICES_JSON", "").strip()
+    if not raw:
+        print("::warning::Chưa có FIREBASE_GOOGLE_SERVICES_JSON – app không nhận thông báo đẩy (Firebase).")
+        return False
+    if not raw.startswith("{"):
+        raw = base64.b64decode(raw).decode()
+    gs = json.loads(raw)
+    pkg = os.getenv("ANDROID_PACKAGE", "vn.dapms.dapms_driver")
+    clients = gs.get("client") or []
+    client = next((c for c in clients if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == pkg),
+                  None)
+    if client is None:
+        names = [c.get("client_info", {}).get("android_client_info", {}).get("package_name") for c in clients]
+        sys.exit(f"google-services.json không có ứng dụng Android '{pkg}' (đang có: {names}). "
+                 f"Thêm app Android với package {pkg} trong Firebase Console rồi tải lại file.")
+    defines = {
+        "FIREBASE_API_KEY": client["api_key"][0]["current_key"],
+        "FIREBASE_APP_ID": client["client_info"]["mobilesdk_app_id"],
+        "FIREBASE_SENDER_ID": gs["project_info"]["project_number"],
+        "FIREBASE_PROJECT_ID": gs["project_info"]["project_id"],
+    }
+    (ROOT / "firebase_defines.json").write_text(json.dumps(defines))
+    print("Firebase: dự án", defines["FIREBASE_PROJECT_ID"], "| app", pkg)
+    return True
+
+
 if __name__ == "__main__":
     manifest()
     proguard()
     signed = signing()
+    push = firebase()
     out = os.getenv("GITHUB_OUTPUT")
     if out:
         with open(out, "a") as f:
             f.write(f"signed={'true' if signed else 'false'}\n")
+            f.write(f"push={'true' if push else 'false'}\n")

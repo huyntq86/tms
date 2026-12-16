@@ -80,3 +80,34 @@ def driver_me():
     out = driver_out(d)
     out["default_vehicle"] = {"id": v.id, "license_plate": v.license_plate} if v else None
     return jsonify({"driver": out})
+
+
+# ------------------------------------------------------------------ thông báo đẩy (Firebase)
+
+class PushTokenIn(BaseModel):
+    token: str = Field(min_length=20, max_length=512)
+    platform: str = Field(default="android", max_length=16)
+    app_version: str | None = Field(default=None, max_length=32)
+
+
+@bp.post("/me/push-token")
+@api_auth()
+def register_push_token():
+    """App báo mã thiết bị Firebase sau khi đăng nhập / khi Firebase cấp mã mới."""
+    from ...services import push_service
+
+    b = parse_body(PushTokenIn)
+    push_service.register(current_user().id, b.token, b.platform, b.app_version)
+    return jsonify({"ok": True, "push_enabled": push_service.configured()})
+
+
+@bp.delete("/me/push-token")
+@api_auth()
+def unregister_push_token():
+    """Đăng xuất: ngừng gửi thông báo về máy này."""
+    from ...services import push_service
+
+    token = ((request.get_json(silent=True) or {}).get("token") or request.args.get("token") or "").strip()
+    if token:
+        push_service.unregister(token, current_user().id)
+    return "", 204
