@@ -25,7 +25,7 @@ from ...common.serializers_v2 import (
     shift_out,
     trip_out,
 )
-from ...common.timeutil import business_date, utcnow
+from ...common.timeutil import business_date, to_local_iso, utcnow
 from ...extensions import db
 from ...models import (
     ExpenseCategory,
@@ -281,6 +281,29 @@ def my_trip_expenses(trip_id):
 def post_incident(trip_id):
     b = parse_body(IncidentIn)
     ev = dispatch_service.incident(current_user(), trip_id, **b.model_dump())
+    return jsonify({"id": ev.id}), 201
+
+
+class MessageIn(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+@bp.get("/trips/<int:trip_id>/messages")
+@api_auth()
+def trip_messages(trip_id):
+    """Trao đổi trong chuyến (điều độ ↔ tài xế), cũ trước mới sau."""
+    t = dispatch_service.get_trip(current_user(), trip_id)
+    items = [{"id": e.id, "text": e.note, "at": to_local_iso(e.at), "mine": e.actor_id == current_user().id,
+              "by": (e.actor.full_name or e.actor.username) if e.actor else None}
+             for e in dispatch_service.events(t) if e.event_type == "MESSAGE"]
+    return jsonify({"items": items})
+
+
+@bp.post("/trips/<int:trip_id>/messages")
+@api_auth()
+@idempotent(required=False)
+def post_trip_message(trip_id):
+    ev = dispatch_service.post_message(current_user(), trip_id, parse_body(MessageIn).text)
     return jsonify({"id": ev.id}), 201
 
 

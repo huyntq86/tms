@@ -431,3 +431,25 @@ def test_leg_orders_pickup_and_drop(app, api):
         from tms.common.errors import Forbidden
         with pytest.raises(Forbidden):
             dispatch_service.set_leg_order(drv, trips[0], drop["id"], {"no": "X"})
+
+
+def test_trip_messages_between_dispatch_and_driver(app, api):
+    """Tin nhắn trong chuyến: điều độ nhắn -> tài xế nhận thông báo, đọc được; tài xế trả lời -> điều độ nhận."""
+    from tms.extensions import db
+    from tms.models import Notification, User
+    from tms.services import dispatch_service
+
+    with app.app_context():
+        dd = db.session.scalar(db.select(User).where(User.username == "dieudo"))
+        cust = db.session.execute(db.text("select id from customers limit 1")).scalar()
+        r = dispatch_service.quick_dispatch(dd, "EXPORT", "BKMSG001", cust, [{"size_type": "40HC", "qty": 1}], driver_id=1)
+        tid = r["trips"][0].id
+    r = api.post("dieudo", f"/api/v1/trips/{tid}/messages", json={"text": "Đổi sang cổng 3"})
+    assert r.status_code == 201, r.get_json()
+    items = api.get("taixe1", f"/api/v1/trips/{tid}/messages").get_json()["items"]
+    assert items[0]["text"] == "Đổi sang cổng 3" and not items[0]["mine"]
+    assert api.post("taixe1", f"/api/v1/trips/{tid}/messages", json={"text": "Dạ"}).status_code == 201
+    with app.app_context():
+        kinds = [n.kind for n in db.session.scalars(db.select(Notification))]
+        assert kinds.count("trip.message") >= 2
+    assert api.post("taixe1", f"/api/v1/trips/{tid}/messages", json={"text": ""}).status_code == 422

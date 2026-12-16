@@ -148,7 +148,7 @@ SPEC: dict[str, tuple] = {
     "brand.slogan": ("", "str", "Giao diện", "Dòng giới thiệu trên trang đăng nhập", None),
     "brand.primary": ("#0f5c4c", "color", "Giao diện", "Màu chủ đạo", None),
     "brand.accent": ("#d97a17", "color", "Giao diện", "Màu nhấn (nút cảnh báo, điểm nhấn)", None),
-    "brand.sidebar": ("dark", "choice", "Giao diện", "Kiểu thanh menu", ["dark", "brand", "light"]),
+    "brand.sidebar": ("light", "choice", "Giao diện", "Kiểu thanh menu", ["dark", "brand", "light"]),
     "brand.logo_ver": (0, "int", "Giao diện", "Phiên bản logo (tự tăng khi tải logo mới)", None),
     "notice.enabled": (False, "bool", "Thông báo hệ thống", "Hiện thanh thông báo", None),
     "notice.text": ("", "str", "Thông báo hệ thống", "Nội dung thông báo", None),

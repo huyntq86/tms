@@ -44,9 +44,9 @@ def palette(primary: str, accent: str, sidebar: str) -> dict[str, str]:
     p = {"brand": primary, "brand-ink": _ink_on(primary), "accent": accent, "accent-ink": _ink_on(accent),
          "brand-soft": _shade(primary, 0.94, 0.6), "brand-line": _shade(primary, 0.82, 0.6)}
     if sidebar == "light":
-        p.update({"side-bg": "#ffffff", "side-ink": "#3a4440", "side-muted": "#8a948f", "side-hover": _shade(primary, 0.95, 0.5),
-                  "side-active": _shade(primary, 0.9, 0.7), "side-active-ink": _shade(primary, 0.25),
-                  "side-line": "#e6e9e3"})
+        p.update({"side-bg": "#ffffff", "side-ink": "#344054", "side-muted": "#98a2b3", "side-hover": "#f2f4f7",
+                  "side-active": _shade(primary, 0.94, 0.6), "side-active-ink": _shade(primary, 0.28),
+                  "side-line": "#e4e7ec"})
     elif sidebar == "brand":
         p.update({"side-bg": _shade(primary, 0.22), "side-ink": "#e8f0ec", "side-muted": _shade(primary, 0.7, 0.4),
                   "side-hover": _shade(primary, 0.3), "side-active": _shade(primary, 0.4), "side-active-ink": "#ffffff",

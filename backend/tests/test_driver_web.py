@@ -88,7 +88,12 @@ def test_notification_trip_link_opens_portal(app, api):
     c = app.test_client()
     _login(c, "taixe1")
     html = c.get("/admin/notifications").data.decode()
-    assert f'/admin/driver#trip-{tid}"' in html and f'href="/trips/{tid}"' not in html
+    import re
+
+    opens = re.findall(r'href="(/admin/notifications/\d+/open)"', html)
+    assert opens and f'href="/trips/{tid}"' not in html
+    targets = [c.get(u).headers.get("Location", "") for u in opens]
+    assert any(t.endswith(f"/admin/driver#trip-{tid}") for t in targets), targets
     with app.test_request_context():
         from flask import g
 

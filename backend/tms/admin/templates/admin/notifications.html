@@ -1,8 +1,21 @@
 {% extends "admin/base.html" %}
 {% from "admin/_macros.html" import csrf, pager with context %}
+{% from "admin/_icons.html" import icon %}
 {% block title %}Thông báo{% endblock %}
 {% block content %}
-<div class="head"><h1>Thông báo</h1><form method="post">{{ csrf() }}<button class="btn sm ghost">Đánh dấu đã đọc tất cả</button></form></div>
-<div class="card"><table>{% for n in data['items'] %}<tr style="{{ 'font-weight:600' if not n.read_at }}"><td>{{ n.created_at | dt }}</td><td>{% if n.link %}<a href="{{ n.link | tl }}">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}{% if n.body %}<div class="muted">{{ n.body }}</div>{% endif %}</td></tr>
-{% else %}<tr><td class="empty">Không có thông báo</td></tr>{% endfor %}</table>{{ pager(data, 'admin.notifications') }}</div>
+<div class="head"><div><h1>Thông báo</h1><p class="sub">Việc được giao, tin nhắn chuyến, cảnh báo hạn lệnh, duyệt / trả lại… Bấm vào thông báo để mở đúng trang.</p></div>
+  <div class="actions">
+    <div class="seg"><a href="{{ url_for('admin.notifications') }}" class="{{ 'on' if request.args.get('f') != 'unread' }}">Tất cả</a><a href="{{ url_for('admin.notifications', f='unread') }}" class="{{ 'on' if request.args.get('f') == 'unread' }}">Chưa đọc{% if unread %} <b>{{ unread }}</b>{% endif %}</a></div>
+    {% if unread %}<form method="post">{{ csrf() }}<button class="btn ghost">{{ icon('tick', 16) }} Đánh dấu đã đọc tất cả</button></form>{% endif %}
+  </div></div>
+<div class="card flush nlist">
+{% for day, items in groups %}<div class="nl-day">{{ day }}</div>
+  {% for n in items %}{% set ic = notif_icon(n.kind) %}
+  <a class="nl-row k-{{ ic[1] }}{{ ' unread' if not n.read_at }}" href="{{ url_for('admin.notification_open', nid=n.id) }}">
+    <span class="fi-ic">{{ icon(ic[0], 16) }}</span>
+    <span class="nl-b"><span class="nl-t">{{ n.title }}</span>{% if n.body %}<span class="nl-d">{{ n.body }}</span>{% endif %}</span>
+    <span class="nl-m"><time title="{{ n.created_at | dt }}">{{ n.created_at | ago }}</time>{% if not n.read_at %}<i class="udot" aria-label="Chưa đọc"></i>{% endif %}</span>
+  </a>{% endfor %}
+{% else %}<div class="empty-state">{{ icon('bell', 28) }}<b>{{ 'Không có thông báo chưa đọc' if request.args.get('f') == 'unread' else 'Chưa có thông báo' }}</b><span>Thông báo về chuyến, duyệt, hạn lệnh… sẽ hiện ở đây.</span></div>{% endfor %}
+{{ pager(data, 'admin.notifications') }}</div>
 {% endblock %}

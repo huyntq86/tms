@@ -1,34 +1,32 @@
 {% extends "admin/base.html" %}
 {% from "admin/_macros.html" import csrf, badge with context %}
+{% from "admin/_icons.html" import icon %}
 {% block title %}Chuyến {{ t.code }}{% endblock %}
 {% macro act(label, action, cls='ghost') %}<details class="act"><summary class="btn sm {{ cls }}">{{ label }}</summary>
 <form method="post" class="form" style="grid-template-columns:1fr">{{ csrf() }}<input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="version" value="{{ t.version }}">{{ caller() }}<div><button class="btn sm">Xác nhận</button></div></form></details>{% endmacro %}
 {% block content %}
 <div class="head"><div>
-<h1>Chuyến <span class="mono">{{ t.code }}</span> {{ badge(t.status, TripStatus.LABELS.get(t.status)) }}</h1>
-<p class="sub"><a href="{{ url_for('admin.trips') }}">‹ Bảng điều độ</a> · Đơn <a href="{{ url_for('admin.order_detail', order_id=t.order.id) }}" class="mono">{{ t.order.ref_no }}</a> · {{ t.order.customer.name }} · cắt máng {{ t.order.cutoff_cy | dt }}</p></div>
-<div>{% if has_perm(P.TRACK_VIEW) %}<a class="btn sm ghost" href="{{ url_for('admin.tracking', trip_id=t.id) }}">Xem lộ trình</a>{% endif %}</div></div>
+<h1>Chuyến {{ t.code }} {{ badge(t.status, TripStatus.LABELS.get(t.status)) }}</h1>
+<p class="sub">Đơn <a href="{{ url_for('admin.order_detail', order_id=t.order.id) }}">{{ t.order.ref_no }}</a> · {{ t.order.customer.name }}</p></div>
+<div class="actions">{% if has_perm(P.TRACK_VIEW) %}<a class="btn ghost" href="{{ url_for('admin.tracking', trip_id=t.id) }}">{{ icon('pin', 16) }} Xem lộ trình</a>{% endif %}</div></div>
 {% if t.reject_reason and t.status == 'PLANNED' %}<div class="warnbox">Tài xế đã từ chối: {{ t.reject_reason }}</div>{% endif %}
-<div class="grid g3">
-  <div class="card"><h2>Container</h2>{% for c in t.containers %}<div class="mono">{{ c.container_no or '(chưa có số)' }} · {{ c.size_type }} · seal {{ c.seal_no or '—' }}</div>{% endfor %}</div>
-  <div class="card"><h2>Phân công</h2>
-    {% if t.partner %}Thuê ngoài: <strong>{{ t.partner.name }}</strong> · {{ t.partner_cost | vnd }} đ
-    {% else %}Tài xế: <strong>{{ t.driver.full_name if t.driver else '—' }}</strong><br>Xe: <span class="mono">{{ t.vehicle.license_plate if t.vehicle else '—' }}</span> · Romooc: <span class="mono">{{ t.trailer.plate if t.trailer else '—' }}</span>{% endif %}
-    {% if t.dispatch_note %}<p class="muted">{{ t.dispatch_note }}</p>{% endif %}</div>
-  <div class="card"><h2>Tiền chuyến</h2>
-    {% if t.pay_lines %}<table>{% for p in t.pay_lines %}<tr><td>{{ p.description }}</td><td class="num">{{ p.amount | vnd }}</td></tr>{% endfor %}
-      <tfoot><tr><td>Cộng</td><td class="num">{{ t.pay_lines|sum(attribute='amount') | vnd }}</td></tr></tfoot></table>
-    {% elif preview %}<p class="muted">Dự tính (chưa duyệt):</p><table>{% for ln in preview.lines %}<tr><td>{{ ln.description }}</td><td class="num">{{ ln.amount | vnd }}</td></tr>{% endfor %}
-      <tfoot><tr><td>Cộng</td><td class="num">{{ preview.total | vnd }}</td></tr></tfoot></table>
-      {% if preview.missing %}<div class="warnbox">Chưa có đơn giá: {{ preview.missing|join(', ') }} — thêm bảng giá hoặc đặt tiền tay.</div>{% endif %}
-    {% else %}<span class="muted">Tính khi chuyến hoàn thành.</span>{% endif %}
-    {% if t.pay_override is not none %}<p>Tiền tay: <strong>{{ t.pay_override | vnd }}</strong> — {{ t.pay_override_reason }}</p>{% endif %}
-    {% if t.revenue_amount is not none %}<p class="muted">Doanh thu: {{ t.revenue_amount | vnd }}</p>{% endif %}
-  </div>
+<div class="facts">
+  <div><div class="k">Container</div><div class="v">{% for c in t.containers %}{{ c.container_no or '(chưa có số)' }} <small>{{ c.size_type }}{% if c.seal_no %} · seal {{ c.seal_no }}{% endif %}</small>{% endfor %}</div></div>
+  {% if t.partner %}<div><div class="k">Thuê ngoài</div><div class="v">{{ t.partner.name }}<small>{{ t.partner_cost | vnd }} đ</small></div></div>
+  {% else %}<div><div class="k">Tài xế</div><div class="v">{{ t.driver.full_name if t.driver else '—' }}{% if t.driver %}<small>{{ t.driver.driver_code }}</small>{% endif %}</div></div>
+  <div><div class="k">Xe · Romooc</div><div class="v">{{ t.vehicle.license_plate if t.vehicle else '—' }}<small>{{ t.trailer.plate if t.trailer else 'chưa có romooc' }}</small></div></div>{% endif %}
+  <div><div class="k">Cắt máng</div><div class="v">{{ t.order.cutoff_cy | dt }}</div></div>
+  <div><div class="k">Tiền chuyến tài xế</div><div class="v">{% if t.pay_lines %}{{ t.pay_lines|sum(attribute='amount') | vnd }} đ{% elif preview %}{{ preview.total | vnd }} đ<small>dự tính</small>{% else %}<span class="muted" style="font-weight:500">Tính khi hoàn thành</span>{% endif %}</div></div>
 </div>
-<div class="card"><h2>Chặng</h2><table>
-<thead><tr><th>#</th><th>Việc</th><th>Địa điểm</th><th>Lệnh hãng tàu / cảng</th><th>Đến</th><th>Xong</th><th>Chờ</th><th>TT</th><th></th></tr></thead>
-{% for lg in t.legs %}<tr><td>{{ lg.seq }}</td><td>{{ LegType.LABELS.get(lg.leg_type) }}</td><td>{{ lg.location.name if lg.location else '—' }}</td>
+{% if t.dispatch_note %}<div class="flash info">Ghi chú điều độ: {{ t.dispatch_note }}</div>{% endif %}
+<div class="workspace"><div class="ws-main">
+<div class="card"><div class="sec-h"><h2>Tiến độ</h2><span class="muted">{{ t.legs|selectattr('status', 'equalto', 'DONE')|list|length }}/{{ t.legs|length }} chặng xong</span></div>
+<div class="stepper">{% for lg in t.legs %}<div class="s {{ lg.status }}"><div class="n">{{ '✓' if lg.status == 'DONE' else lg.seq }}</div>
+  <div class="t">{{ LegType.LABELS.get(lg.leg_type) }}</div><div class="l">{{ lg.location.name if lg.location else 'Chưa chọn điểm' }}</div>
+  <div class="tm">{% if lg.done_at %}Xong {{ lg.done_at | dt }}{% elif lg.arrived_at %}Đến {{ lg.arrived_at | dt }}{% else %}{{ LegStatus.LABELS.get(lg.status) }}{% endif %}</div></div>{% endfor %}</div></div>
+<div class="card flush"><div class="sec-h pad"><h2>Chặng & lệnh hãng tàu</h2></div><table>
+<thead><tr><th>Chặng</th><th>Lệnh hãng tàu / cảng</th><th>Thời gian</th><th>Trạng thái</th></tr></thead>
+{% for lg in t.legs %}<tr><td><b>{{ lg.seq }}. {{ LegType.LABELS.get(lg.leg_type) }}</b><div class="muted">{{ lg.location.name if lg.location else '—' }}</div></td>
 <td class="legorder">{% if lg.leg_type in LegType.ORDER_LABELS %}
   <div class="muted">{{ LegType.ORDER_LABELS[lg.leg_type] }}</div>
   {% if lg.order_no %}<div>Số <strong class="mono">{{ lg.order_no }}</strong>{% if lg.order_pin %} · PIN <span class="mono">{{ lg.order_pin }}</span>{% endif %}</div>
@@ -48,12 +46,13 @@
     <div><button class="btn sm">Lưu lệnh{{ ' & báo tài xế' if t.driver_id }}</button></div></form></details>
   {% endif %}
 {% else %}<span class="muted">—</span>{% endif %}</td>
-<td>{{ lg.arrived_at | dt }}</td><td>{{ lg.done_at | dt }}</td><td>{{ (lg.wait_minutes ~ "'") if lg.wait_minutes is not none else '' }}</td><td>{{ badge(lg.status, LegStatus.LABELS.get(lg.status)) }}</td>
-<td>{% if has_perm(P.DISPATCH) and t.status in ('ACCEPTED', 'IN_PROGRESS') and lg.status in ('PENDING', 'ARRIVED') %}
+<td class="nowrap" style="font-size:13px">{% if lg.arrived_at %}<div><span class="muted">Đến</span> {{ lg.arrived_at | dt }}</div>{% endif %}{% if lg.done_at %}<div><span class="muted">Xong</span> {{ lg.done_at | dt }}</div>{% endif %}{% if lg.wait_minutes %}<div class="muted">Chờ {{ lg.wait_minutes }} phút</div>{% endif %}{% if not lg.arrived_at and not lg.done_at %}<span class="muted">—</span>{% endif %}</td>
+<td>{{ badge(lg.status, LegStatus.LABELS.get(lg.status)) }}<div class="actions" style="margin-top:6px">{% if has_perm(P.DISPATCH) and t.status in ('ACCEPTED', 'IN_PROGRESS') and lg.status in ('PENDING', 'ARRIVED') %}
   {% call act('Báo mốc thay', 'milestone') %}<input type="hidden" name="leg_id" value="{{ lg.id }}"><label>Mốc<select name="kind"><option value="ARRIVE">Đến nơi</option><option value="DONE">Hoàn thành</option></select></label><label>Thời điểm thực tế<input type="datetime-local" name="at"></label><label>Ghi chú (bắt buộc ghi lý do)<input name="note" required></label>{% endcall %}
   {% call act('Bỏ chặng', 'skip') %}<input type="hidden" name="leg_id" value="{{ lg.id }}"><label>Lý do<input name="reason" required></label>{% endcall %}
-{% endif %}</td></tr>{% endfor %}</table></div>
+{% endif %}</div></td></tr>{% endfor %}</table></div>
 
+<div class="grid g2">
 <div class="card"><h2>Thao tác</h2>
 {% if has_perm(P.DISPATCH) %}
   {% if t.status in ('PLANNED', 'ASSIGNED') %}
@@ -79,18 +78,65 @@
   {% if t.status == 'APPROVED' %}{% call act('Thu hồi duyệt', 'revoke', 'danger') %}<label>Lý do<input name="reason" required></label>{% endcall %}{% endif %}
 {% endif %}
 </div>
+<div class="card"><h2>Tiền chuyến tài xế</h2>
+    {% if t.pay_lines %}<table>{% for p in t.pay_lines %}<tr><td>{{ p.description }}</td><td class="num">{{ p.amount | vnd }}</td></tr>{% endfor %}
+      <tfoot><tr><td>Cộng</td><td class="num">{{ t.pay_lines|sum(attribute='amount') | vnd }}</td></tr></tfoot></table>
+    {% elif preview %}<p class="muted">Dự tính (chưa duyệt):</p><table>{% for ln in preview.lines %}<tr><td>{{ ln.description }}</td><td class="num">{{ ln.amount | vnd }}</td></tr>{% endfor %}
+      <tfoot><tr><td>Cộng</td><td class="num">{{ preview.total | vnd }}</td></tr></tfoot></table>
+      {% if preview.missing %}<div class="warnbox">Chưa có đơn giá: {{ preview.missing|join(', ') }} — thêm bảng giá hoặc đặt tiền tay.</div>{% endif %}
+    {% else %}<span class="muted">Tính khi chuyến hoàn thành.</span>{% endif %}
+    {% if t.pay_override is not none %}<p>Tiền tay: <strong>{{ t.pay_override | vnd }}</strong> — {{ t.pay_override_reason }}</p>{% endif %}
+    {% if t.revenue_amount is not none %}<p class="muted">Doanh thu: {{ t.revenue_amount | vnd }}</p>{% endif %}
+  </div>
+</div>
 
-<div class="grid g2">
-<div class="card"><h2>Nhật ký chuyến</h2><ul class="tl">
-{% for e, photos in evs %}<li><strong>{{ EVENT_LABELS.get(e.event_type, e.event_type) }}</strong> · {{ e.at | dt }} · {{ e.actor.full_name if e.actor else '' }}
-  {% if e.late_sync %}<span class="badge b-PENDING">gửi trễ</span>{% endif %}{% if e.mock_location %}<span class="badge b-REJECTED">GPS giả</span>{% endif %}{% if e.data and e.data.off_site_m %}<span class="badge b-NEEDS_REVIEW">cách địa điểm {{ (e.data.off_site_m / 1000) | round(1) }} km</span>{% endif %}
-  {% if e.lat %}<a class="muted" target="_blank" href="https://www.openstreetmap.org/?mlat={{ e.lat }}&mlon={{ e.lng }}#map=16/{{ e.lat }}/{{ e.lng }}">📍</a>{% endif %}
-  {% if e.note %}<div>{{ e.note }}</div>{% endif %}
-  {% if photos %}<div class="thumbs">{% for p in photos %}<a target="_blank" href="{{ url_for('admin.attachment', att_id=p.id) }}">{% if p.mime.startswith('image') %}<img src="{{ url_for('admin.attachment', att_id=p.id) }}" alt="">{% else %}{{ p.filename }}{% endif %}</a>{% endfor %}</div>{% endif %}
-</li>{% else %}<li class="muted">Chưa có sự kiện</li>{% endfor %}</ul></div>
-<div class="card" style="overflow-x:auto"><h2>Chi phí của chuyến · {{ exp_total | vnd }}</h2><table>
+<div class="card flush"><div class="sec-h pad"><h2>Chi phí của chuyến</h2><b>{{ exp_total | vnd }} đ</b></div><table>
 <thead><tr><th>Loại phí</th><th>Cont</th><th>Hóa đơn</th><th class="num">Số tiền</th><th>Trạng thái</th><th>Hồ sơ</th></tr></thead>
 {% for e in exps %}<tr><td>{{ e.category.name }}{% if e.note %}<div class="muted">{{ e.note }}</div>{% endif %}</td><td class="mono">{{ e.container.container_no if e.container else '' }}</td><td>{{ e.invoice_no or '' }}</td><td class="num">{{ e.total | vnd }}</td><td>{{ badge(e.status, ExpStatus.LABELS.get(e.status)) }}</td>
 <td>{% for p in exp_files.get(e.id, []) %}<a target="_blank" href="{{ url_for('admin.attachment', att_id=p.id) }}">{% if p.mime.startswith('image') %}<img src="{{ url_for('admin.attachment', att_id=p.id) }}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:4px;margin-right:4px">{% else %}📄 {{ p.filename }}{% endif %}</a>{% endfor %}</td></tr>{% else %}<tr><td class="empty" colspan="6">Chưa có</td></tr>{% endfor %}</table></div>
 </div>
+<aside class="ws-side"><div class="card activity" id="activity">
+  <div class="sec-h"><h2>Hoạt động & trao đổi</h2><span class="muted">{{ evs|length }}</span></div>
+  {% if has_perm(P.DISPATCH) or has_perm(P.TRIP_APPROVE) %}
+  <form method="post" class="composer">{{ csrf() }}<input type="hidden" name="action" value="message">
+    <textarea name="text" rows="2" maxlength="500" required placeholder="{{ 'Nhắn cho tài xế ' ~ t.driver.full_name ~ '…' if t.driver else 'Ghi chú vào nhật ký chuyến…' }}"></textarea>
+    <div class="composer-bar"><span class="muted">{{ 'Tài xế nhận thông báo trên app' if t.driver else 'Chưa giao tài xế' }}</span><button class="btn sm">{{ icon('send', 15) }} Gửi</button></div>
+  </form>{% endif %}
+  <div class="feed-tabs" role="tablist"><button type="button" class="on" data-f="all">Tất cả</button><button type="button" data-f="MESSAGE">Tin nhắn</button><button type="button" data-f="leg">Mốc chặng</button></div>
+  <div class="feed">
+  {% for day, items in feed %}<div class="feed-day">{{ day }}</div>
+    {% for e, photos, kind in items %}
+    <div class="fi k-{{ kind[1] }}{{ ' msg' if e.event_type == 'MESSAGE' }}{{ ' mine' if e.event_type == 'MESSAGE' and e.actor_id == g.user.id }}" data-t="{{ e.event_type }}" data-leg="{{ 1 if e.event_type in ('ARRIVE', 'DONE', 'SKIP', 'INCIDENT') else 0 }}">
+      <span class="fi-ic">{{ icon(kind[0], 15) }}</span>
+      <div class="fi-b">
+        <div class="fi-h"><b>{{ e.actor.full_name if e.actor else 'Hệ thống' }}</b>{% if e.event_type != 'MESSAGE' %} · {{ EVENT_LABELS.get(e.event_type, e.event_type) }}{% endif %}<time title="{{ e.at | dt }}">{{ (e.at | dt)[-5:] }}</time></div>
+        {% if e.note %}<div class="fi-t">{{ e.note }}</div>{% endif %}
+        {% if e.late_sync or e.mock_location or (e.data and e.data.off_site_m) or e.lat %}<div class="fi-tags">
+          {% if e.late_sync %}<span class="badge b-PENDING">gửi trễ</span>{% endif %}{% if e.mock_location %}<span class="badge b-REJECTED">GPS giả</span>{% endif %}
+          {% if e.data and e.data.off_site_m %}<span class="badge b-NEEDS_REVIEW">cách địa điểm {{ (e.data.off_site_m / 1000) | round(1) }} km</span>{% endif %}
+          {% if e.lat %}<a target="_blank" href="https://www.openstreetmap.org/?mlat={{ e.lat }}&mlon={{ e.lng }}#map=16/{{ e.lat }}/{{ e.lng }}">{{ icon('pin', 13) }} Vị trí</a>{% endif %}</div>{% endif %}
+        {% if photos %}<div class="thumbs">{% for p in photos %}<a target="_blank" href="{{ url_for('admin.attachment', att_id=p.id) }}">{% if p.mime.startswith('image') %}<img src="{{ url_for('admin.attachment', att_id=p.id) }}" alt="">{% else %}{{ p.filename }}{% endif %}</a>{% endfor %}</div>{% endif %}
+      </div></div>
+    {% endfor %}
+  {% else %}<div class="empty">Chưa có hoạt động</div>{% endfor %}
+  </div>
+</div></aside>
+</div>
+<script>
+(function () {
+  var tabs = document.querySelectorAll('.feed-tabs button');
+  tabs.forEach(function (b) { b.addEventListener('click', function () {
+    tabs.forEach(function (x) { x.classList.toggle('on', x === b); });
+    var f = b.dataset.f;
+    document.querySelectorAll('.feed .fi').forEach(function (it) {
+      it.hidden = !(f === 'all' || (f === 'leg' ? it.dataset.leg === '1' : it.dataset.t === f)); });
+    document.querySelectorAll('.feed .feed-day').forEach(function (d) {
+      var n = d.nextElementSibling, any = false;
+      while (n && !n.classList.contains('feed-day')) { if (!n.hidden) any = true; n = n.nextElementSibling; }
+      d.hidden = !any; });
+  }); });
+  var ta = document.querySelector('.composer textarea');
+  if (ta) ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ta.form.requestSubmit(); });
+})();
+</script>
 {% endblock %}

@@ -29,6 +29,7 @@ from ..models import (
     OrderStatus,
     Partner,
     PeriodStatus,
+    Role,
     ShiftStatus,
     ShippingLine,
     Trailer,
@@ -1133,6 +1134,29 @@ def my_trips_stmt(user: User, active_only: bool = False):
     if active_only:  # chuyến đã chuyển cho người khác không còn là lệnh đang chạy của mình
         stmt = stmt.where(Trip.status.in_(TripStatus.ACTIVE), Trip.driver_id == driver.id)
     return stmt
+
+
+def post_message(user: User, trip_id: int, text: str) -> TripEvent:
+    """Trao đổi trong chuyến giữa điều độ và tài xế: lưu vào nhật ký chuyến, báo cho bên kia."""
+    text = (text or "").strip()
+    if not text:
+        raise Unprocessable("Nhập nội dung tin nhắn", field_errors={"text": ["Bắt buộc"]})
+    trip = get_trip(user, trip_id)
+    is_driver = has_perm(user, P.ATT_OWN)
+    if not is_driver and not (has_perm(user, P.DISPATCH) or has_perm(user, P.TRIP_APPROVE)):
+        raise Forbidden("Không có quyền nhắn tin trong chuyến")
+    ev = _event(trip, "MESSAGE", user.id, note=text[:500])
+    who = user.full_name or user.username
+    if is_driver:
+        to = notify_service.team_staff(trip.driver_id, (Role.DISPATCHER, Role.SHIFT_LEAD, Role.MANAGER))
+        link = f"/admin/trips/{trip.id}#activity"
+    else:
+        to = [notify_service.driver_user(trip.driver_id)] if trip.driver_id else []
+        link = f"/trips/{trip.id}"
+    notify_service.notify([u for u in to if u and u != user.id], "trip.message", f"{who} · chuyến {trip.code}",
+                          text[:200], link=link)
+    db.session.commit()
+    return ev
 
 
 def events(trip: Trip) -> list[TripEvent]:

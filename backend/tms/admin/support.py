@@ -186,7 +186,7 @@ def check_csrf():
 
 
 # Trang web tài xế được mở (khi bật "Cho phép tài xế dùng web"); mọi trang khác chuyển về cổng tài xế.
-DRIVER_WEB_ENDPOINTS = {"admin.driver_portal", "admin.driver_token", "admin.notifications", "admin.password", "admin.doc_read",
+DRIVER_WEB_ENDPOINTS = {"admin.driver_portal", "admin.driver_token", "admin.notifications", "admin.notification_open", "admin.password", "admin.doc_read",
                         "admin.attachment"}
 
 
@@ -425,6 +425,51 @@ def register_template_helpers(app_or_bp):
     @app_or_bp.app_template_global("item_icon")
     def _item_icon(ep):
         return ITEM_ICON.get(ep, "doc")
+
+    @app_or_bp.app_template_global("notif_icon")
+    def _notif_icon(kind):
+        """(biểu tượng, màu) của thông báo theo loại."""
+        k = kind or ""
+        if k == "trip.message":
+            return "chat", "info"
+        if k.endswith(("overdue", "expiry", "rejected", "cancelled", "returned", "unassigned_soon")):
+            return "warning", "err" if k.endswith(("overdue", "rejected", "cancelled")) else "warn"
+        for prefix, v in (("trip.", ("route", "brand")), ("order.", ("box", "warn")), ("quote.", ("tag", "brand")),
+                          ("advance.", ("cash", "ok")), ("expense.", ("receipt", "brand")), ("settlement.", ("scale", "brand")),
+                          ("leave.", ("sun", "ok")), ("task.", ("tasks", "brand")), ("period.", ("calendar", "warn")),
+                          ("maint.", ("truck", "warn")), ("doc.", ("doc", "warn")), ("hr.", ("users", "brand")),
+                          ("duty.", ("headset", "brand"))):
+            if k.startswith(prefix):
+                return v
+        return "bell", "gray"
+
+    @app_or_bp.app_template_global("recent_notifications")
+    def _recent_notifications(limit=8):
+        user = getattr(g, "user", None)
+        if not user:
+            return []
+        from ..models import Notification
+
+        return db.session.scalars(select(Notification).where(Notification.user_id == user.id)
+                                  .order_by(Notification.id.desc()).limit(limit)).all()
+
+    @app_or_bp.app_template_filter("ago")
+    def _ago(v):
+        """Thời gian tương đối: vừa xong, 5 phút, 3 giờ, hôm qua, 12/12."""
+        if not v:
+            return ""
+        from ..common.timeutil import BUSINESS_TZ, utcnow
+
+        sec = (utcnow() - v).total_seconds()
+        if sec < 60:
+            return "vừa xong"
+        if sec < 3600:
+            return f"{int(sec // 60)} phút trước"
+        if sec < 86400:
+            return f"{int(sec // 3600)} giờ trước"
+        if sec < 172800:
+            return "hôm qua"
+        return v.astimezone(BUSINESS_TZ).strftime("%d/%m")
 
     @app_or_bp.app_template_global("module_on")
     def _module_on(*keys):

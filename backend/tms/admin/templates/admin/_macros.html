@@ -16,3 +16,11 @@
   </div>
   {% else %}<div class="pager muted">{{ data.total }} bản ghi</div>{% endif %}
 {% endmacro %}
+
+{# Tiến độ chặng gọn: ●──●──○ + chặng đang / sắp làm #}
+{% macro legbar(legs) -%}
+{%- set ls = legs|list -%}
+{%- set cur = (ls|selectattr('status', 'in', ['ARRIVED', 'PENDING'])|first) -%}
+<div class="legbar"><div class="dots">{% for lg in ls %}{% if not loop.first %}<span class="bar {{ 'DONE' if lg.status in ('DONE', 'SKIPPED', 'ARRIVED') }}"></span>{% endif %}<span class="dot {{ lg.status }}" title="{{ lg.seq }}. {{ LegType.LABELS.get(lg.leg_type, lg.leg_type) }}{{ ' · ' ~ lg.location.name if lg.location else '' }}"></span>{% endfor %}</div>
+<div class="now">{% if cur %}<b>{{ cur.seq }}/{{ ls|length }}</b> · {{ LegType.LABELS.get(cur.leg_type, cur.leg_type) }}{% if cur.location %}<span class="muted"> · {{ cur.location.name }}</span>{% endif %}{% elif ls %}<span class="muted">Đã xong {{ ls|length }} chặng</span>{% endif %}</div></div>
+{%- endmacro %}

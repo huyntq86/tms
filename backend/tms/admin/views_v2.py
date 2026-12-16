@@ -54,7 +54,16 @@ EVENT_LABELS = {
     "REJECT": "Tài xế từ chối", "ARRIVE": "Đến nơi", "DONE": "Hoàn thành chặng", "SKIP": "Bỏ chặng",
     "INCIDENT": "Sự cố", "CONTAINER": "Cập nhật số cont", "QUICK": "Lệnh điều độ nhanh", "LEG_ORDER": "Cập nhật lệnh hãng tàu", "REASSIGN": "Đổi tài xế", "OUTSOURCE": "Thuê xe ngoài", "CANCEL": "Hủy chuyến",
     "COMPLETE": "Hoàn thành chuyến", "APPROVE": "Duyệt chuyến", "REVOKE": "Thu hồi duyệt", "OVERRIDE": "Đặt tiền tay",
-    "PAY_MANUAL": "Thêm khoản tiền", "UPDATE": "Sửa chuyến", "LOCK": "Khóa theo kỳ lương",
+    "PAY_MANUAL": "Thêm khoản tiền", "UPDATE": "Sửa chuyến", "LOCK": "Khóa theo kỳ lương", "MESSAGE": "Tin nhắn",
+}
+# Nhóm hiển thị nhật ký: (biểu tượng, màu)
+EVENT_KIND = {
+    "MESSAGE": ("chat", "info"), "ARRIVE": ("pin", "info"), "DONE": ("tick", "ok"), "COMPLETE": ("tick", "ok"),
+    "APPROVE": ("filecheck", "ok"), "ACCEPT": ("tick", "ok"), "ASSIGN": ("user", "brand"), "REASSIGN": ("user", "brand"),
+    "UNASSIGN": ("user", "gray"), "OUTSOURCE": ("truck", "brand"), "CREATE": ("plus", "gray"), "QUICK": ("plus", "gray"),
+    "LEG_ORDER": ("doc", "brand"), "CONTAINER": ("box", "gray"), "UPDATE": ("sliders", "gray"),
+    "REJECT": ("warning", "err"), "INCIDENT": ("warning", "err"), "CANCEL": ("warning", "err"), "SKIP": ("warning", "warn"),
+    "REVOKE": ("history", "warn"), "OVERRIDE": ("coins", "warn"), "PAY_MANUAL": ("coins", "warn"), "LOCK": ("lock", "gray"),
 }
 
 
@@ -364,12 +373,24 @@ def trip_detail(trip_id):
             s.add_manual_line(g.user, t.id, f_int("driver_id"), f_decimal("amount", True), f_str("description", True))
         elif act == "note":
             s.update_trip(g.user, t.id, version=ver, dispatch_note=f_str("note"))
+        elif act == "message":
+            s.post_message(g.user, t.id, request.form.get("text", ""))
+            flash("Đã gửi tin nhắn cho tài xế" if t.driver_id else "Đã ghi vào nhật ký chuyến", "success")
+            return redirect(url_for("admin.trip_detail", trip_id=t.id) + "#activity")
         else:
             abort(400)
         flash("Đã lưu lệnh – tài xế đã nhận thông báo" if act == "leg_order" and t.driver_id else "Đã cập nhật chuyến",
               "success")
         return redirect(url_for("admin.trip_detail", trip_id=t.id))
     evs = [(e, attachment_service.list_for("TRIP_EVENT", e.id)) for e in dispatch_service.events(t)]
+    feed: list[tuple[str, list]] = []  # nhật ký mới nhất trước, nhóm theo ngày
+    for e, photos in reversed(evs):
+        day = e.at.astimezone(BUSINESS_TZ).date()
+        label = "Hôm nay" if day == business_date() else (
+            "Hôm qua" if day == business_date() - timedelta(days=1) else day.strftime("%d/%m/%Y"))
+        if not feed or feed[-1][0] != label:
+            feed.append((label, []))
+        feed[-1][1].append((e, photos, EVENT_KIND.get(e.event_type, ("info", "gray"))))
     preview = dispatch_service.preview_pay(t) if t.status == TripStatus.COMPLETED else None
     exps = db.session.scalars(select(cash_service.Expense).where(cash_service.Expense.trip_id == t.id)
                               .order_by(cash_service.Expense.id)).all()
@@ -377,7 +398,7 @@ def trip_detail(trip_id):
     exp_total = sum((e.total for e in exps if e.status != ExpStatus.REJECTED), Decimal(0))
     leg_files = {lg.id: attachment_service.list_for("LEG_ORDER", lg.id) for lg in t.legs
                  if lg.leg_type in LegType.ORDER_LABELS}
-    return render_template("admin/trip_detail.html", t=t, evs=evs, preview=preview, exps=exps, exp_files=exp_files,
+    return render_template("admin/trip_detail.html", t=t, evs=evs, feed=feed, preview=preview, exps=exps, exp_files=exp_files,
                            leg_files=leg_files, locations=db.session.scalars(
                                select(Location).where(Location.active.is_(True)).order_by(Location.name)).all(),
                            exp_total=exp_total, TripStatus=TripStatus,
@@ -737,7 +758,33 @@ def notifications():
         db.session.commit()
         return redirect(url_for("admin.notifications"))
     stmt = select(Notification).where(Notification.user_id == g.user.id).order_by(Notification.id.desc())
-    return render_template("admin/notifications.html", data=paged(stmt, 50))
+    if request.args.get("f") == "unread":
+        stmt = stmt.where(Notification.read_at.is_(None))
+    data = paged(stmt, 50)
+    groups: list[tuple[str, list]] = []
+    today = business_date()
+    for n in data["items"]:
+        d = n.created_at.astimezone(BUSINESS_TZ).date()
+        label = "Hôm nay" if d == today else ("Hôm qua" if d == today - timedelta(days=1) else d.strftime("%d/%m/%Y"))
+        if not groups or groups[-1][0] != label:
+            groups.append((label, []))
+        groups[-1][1].append(n)
+    return render_template("admin/notifications.html", data=data, groups=groups)
+
+
+@bp.get("/notifications/<int:nid>/open")
+@page()
+def notification_open(nid):
+    """Bấm vào thông báo: đánh dấu đã đọc rồi mở đúng trang."""
+    from .support import tenant_link
+
+    n = db.session.get(Notification, nid)
+    if not n or n.user_id != g.user.id:
+        return redirect(url_for("admin.notifications"))
+    if n.read_at is None:
+        n.read_at = utcnow()
+        db.session.commit()
+    return redirect(tenant_link(n.link) if n.link else url_for("admin.notifications"))
 
 
 # ================================================================== báo cáo v2

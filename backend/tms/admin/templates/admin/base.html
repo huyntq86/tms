@@ -42,7 +42,19 @@
       {% if current_menu[2] and not current_menu[3] %}<a class="btn ghost sm tb-back" id="tbBack" href="{{ url_for(current_menu[2]) }}" data-mem title="Quay lại {{ current_menu[1] }}">{{ icon('back', 16) }}<span>Quay lại</span></a>{% endif %}
       <div class="crumb">{% if current_menu[0] %}<span>{{ current_menu[0] }}</span>{{ icon('chev', 12) }}{% if current_menu[3] %}<strong>{{ current_menu[1] }}</strong>{% else %}<a href="{{ url_for(current_menu[2]) }}" data-mem>{{ current_menu[1] }}</a>{{ icon('chev', 12) }}<strong>Chi tiết</strong>{% endif %}{% endif %}</div>{% endif %}
       <div class="tb-right">
-        <a class="iconbtn bell" href="{{ url_for('admin.notifications') }}" title="Thông báo">{{ icon('bell') }}{% if unread %}<b>{{ unread if unread < 100 else '99+' }}</b>{% endif %}</a>
+        <details class="bellmenu">
+          <summary class="iconbtn bell" title="Thông báo">{{ icon('bell') }}{% if unread %}<b>{{ unread if unread < 100 else '99+' }}</b>{% endif %}</summary>
+          <div class="dropdown npanel">
+            <div class="np-h"><strong>Thông báo</strong>{% if unread %}<span class="muted">{{ unread }} chưa đọc</span>{% endif %}</div>
+            <div class="np-list">{% for n in recent_notifications(8) %}{% set ic = notif_icon(n.kind) %}
+              <a class="nl-row k-{{ ic[1] }}{{ ' unread' if not n.read_at }}" href="{{ url_for('admin.notification_open', nid=n.id) }}">
+                <span class="fi-ic">{{ icon(ic[0], 15) }}</span>
+                <span class="nl-b"><span class="nl-t">{{ n.title }}</span>{% if n.body %}<span class="nl-d">{{ n.body }}</span>{% endif %}<time>{{ n.created_at | ago }}</time></span>
+                {% if not n.read_at %}<i class="udot"></i>{% endif %}</a>
+            {% else %}<div class="empty-state sm">{{ icon('bell', 22) }}<span>Chưa có thông báo</span></div>{% endfor %}</div>
+            <a class="np-all" href="{{ url_for('admin.notifications') }}">Xem tất cả thông báo</a>
+          </div>
+        </details>
         <details class="usermenu">
           <summary><span class="avatar">{{ (g.user.full_name or g.user.username)[:1] }}</span><span class="uname">{{ g.user.full_name }}<small>{{ Role.LABELS[g.user.role] }}</small></span></summary>
           <div class="dropdown">
@@ -250,7 +262,7 @@
   cardify();
   // Đóng menu người dùng khi bấm ra ngoài
   document.addEventListener('click', function (e) {
-    document.querySelectorAll('details.usermenu[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+    document.querySelectorAll('details.usermenu[open], details.bellmenu[open], details.act[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
   });
 })();
 </script>
