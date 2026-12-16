@@ -311,7 +311,9 @@ def quick_dispatch(user: User, kind: str, ref_no: str, customer_id: int, contain
                    storage_deadline: date | None = None, loc_a_id: int | None = None, loc_b_id: int | None = None,
                    loc_c_id: int | None = None, planned_start: datetime | None = None, per_container: bool = True,
                    driver_id: int | None = None, vehicle_id: int | None = None, trailer_id: int | None = None,
-                   force: bool = False, distance_km: float | None = None, note: str | None = None) -> dict:
+                   force: bool = False, distance_km: float | None = None, note: str | None = None,
+                   pickup_order: dict | None = None, drop_order: dict | None = None,
+                   pickup_files: list[int] | None = None, drop_files: list[int] | None = None) -> dict:
     """Lệnh điều độ một bước: booking / bill xuất nhập + container + điểm lấy / đóng-rút / hạ-trả + giao tài xế.
 
     containers: [{size_type, qty?, container_no?, seal_no?, weight_kg?}] (qty > 1 khi chưa biết số cont).
@@ -341,6 +343,26 @@ def quick_dispatch(user: User, kind: str, ref_no: str, customer_id: int, contain
         trips = [create_trip(user, order.id, [c.id for c in g], planned_start=planned_start,
                              distance_km=distance_km, commit=False) for g in groups]
         _event(trips[0], "QUICK", user.id, note="Lệnh điều độ nhanh")
+        # lệnh lấy cont / lệnh hạ cont của hãng tàu: ghi vào chặng lấy đầu tiên và chặng hạ cuối cùng mỗi chuyến
+        db.session.flush()
+        for t in trips:
+            pick = next((lg for lg in t.legs if lg.leg_type in LegType.PICKUP_ORDER), None)
+            drop = next((lg for lg in reversed(t.legs) if lg.leg_type in LegType.DROP_ORDER), None)
+            if pick is not None:
+                _apply_leg_order(pick, pickup_order)
+            if drop is not None:
+                _apply_leg_order(drop, drop_order)
+        db.session.commit()
+        for ids, kinds in ((pickup_files, LegType.PICKUP_ORDER), (drop_files, LegType.DROP_ORDER)):
+            if not ids:
+                continue
+            legs = [next((lg for lg in t.legs if lg.leg_type in kinds), None) for t in trips]
+            legs = [lg for lg in legs if lg is not None]
+            if legs:
+                files = attachment_service.claim(user, ids, "LEG_ORDER", legs[0].id)
+                for lg in legs[1:]:  # cùng một lệnh cho mọi chuyến của đơn
+                    for f in files:
+                        attachment_service.copy_to(f, "LEG_ORDER", lg.id)
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -359,6 +381,60 @@ def quick_dispatch(user: User, kind: str, ref_no: str, customer_id: int, contain
                 problems.append(f"{t.code}: {exc.message}")
     return {"order": db.session.get(Order, order.id), "trips": [db.session.get(Trip, t.id) for t in trips],
             "assigned": assigned, "problems": problems}
+
+
+def _apply_leg_order(leg: TripLeg, info: dict | None) -> bool:
+    """Ghi lệnh (số lệnh, PIN, hạn, ghi chú) vào chặng; trả về True nếu có thay đổi."""
+    if not info:
+        return False
+    changed = False
+    for key, col, size in (("no", "order_no", 60), ("pin", "order_pin", 60), ("note", "order_note", 255)):
+        if key in info:
+            val = (str(info[key]).strip() or None) if info[key] is not None else None
+            if val and len(val) > size:
+                raise Unprocessable(f"Quá dài (tối đa {size} ký tự)", field_errors={col: ["Quá dài"]})
+            if getattr(leg, col) != val:
+                setattr(leg, col, val)
+                changed = True
+    if "expires_at" in info and leg.order_expires_at != info["expires_at"]:
+        leg.order_expires_at = info["expires_at"]
+        changed = True
+    return changed
+
+
+def set_leg_order(user: User, trip_id: int, leg_id: int, info: dict, location_id: int | None = None,
+                  attachment_ids: list[int] | None = None) -> TripLeg:
+    """Điều độ nhập / bổ sung lệnh hãng tàu cho một chặng (vd lệnh hạ có sau khi đã giao tài xế); đổi nơi lấy / hạ
+    khi chặng chưa tới. Tài xế đang giữ chuyến nhận thông báo ngay."""
+    require_perm(user, P.DISPATCH)
+    trip = _lock_trip(trip_id)
+    if trip.status in (TripStatus.CANCELLED, TripStatus.APPROVED, TripStatus.LOCKED):
+        raise Conflict("Chuyến đã hủy hoặc đã duyệt, không sửa lệnh được", code="INVALID_STATE")
+    leg = next((lg for lg in trip.legs if lg.id == leg_id), None)
+    if not leg:
+        raise NotFound("Không tìm thấy chặng")
+    changed = _apply_leg_order(leg, info)
+    moved = False
+    if location_id and location_id != leg.location_id:
+        if leg.status != LegStatus.PENDING:
+            raise Conflict("Tài xế đã tới chặng này, không đổi địa điểm được", code="INVALID_STATE")
+        _get(Location, location_id, "địa điểm")
+        leg.location_id = location_id
+        moved = changed = True
+    files = attachment_service.claim(user, attachment_ids, "LEG_ORDER", leg.id) if attachment_ids else []
+    if not changed and not files:
+        return leg
+    label = LegType.ORDER_LABELS.get(leg.leg_type, "Lệnh")
+    _event(trip, "LEG_ORDER", user.id, leg, note=f"{label}: {leg.order_no or '—'}" + (" · đổi địa điểm" if moved else ""))
+    audit("trip.leg_order", "trip", trip.id, after={"leg": leg.seq, "order_no": leg.order_no, "moved": moved})
+    db.session.commit()
+    if trip.driver_id and trip.status in (TripStatus.ASSIGNED, TripStatus.ACCEPTED, TripStatus.IN_PROGRESS):
+        where = f" – nơi mới: {leg.location.name}" if moved and leg.location else ""
+        notify_service.notify([notify_service.driver_user(trip.driver_id)], "trip.leg_order",
+                              f"Chuyến {trip.code}: cập nhật {label.lower()}{where}",
+                              f"Số lệnh {leg.order_no or '—'}" + (f" · PIN {leg.order_pin}" if leg.order_pin else ""),
+                              link=f"/trips/{trip.id}")
+    return leg
 
 
 def update_trip(user: User, trip_id: int, version: int | None = None, legs: list[dict] | None = None,

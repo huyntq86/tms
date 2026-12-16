@@ -70,7 +70,16 @@ def leg_out(lg: TripLeg) -> dict:
             "lat": lg.location.lat if lg.location else None, "lng": lg.location.lng if lg.location else None,
             "status": lg.status, "status_label": LegStatus.LABELS.get(lg.status), "driver_id": lg.driver_id,
             "arrived_at": to_local_iso(lg.arrived_at), "done_at": to_local_iso(lg.done_at),
-            "wait_minutes": lg.wait_minutes, "note": lg.note}
+            "wait_minutes": lg.wait_minutes, "note": lg.note,
+            "order_label": LegType.ORDER_LABELS.get(lg.leg_type), "order_no": lg.order_no, "order_pin": lg.order_pin,
+            "order_expires_at": to_local_iso(lg.order_expires_at), "order_note": lg.order_note,
+            "order_files": [attachment_out(a) for a in _leg_files(lg)] if lg.leg_type in LegType.ORDER_LABELS else []}
+
+
+def _leg_files(lg: TripLeg) -> list[Attachment]:
+    from ..services import attachment_service
+
+    return attachment_service.list_for("LEG_ORDER", lg.id) if lg.id else []
 
 
 def event_out(e: TripEvent, photos: list[Attachment] | None = None) -> dict:

@@ -27,8 +27,27 @@
   </div>
 </div>
 <div class="card"><h2>Chặng</h2><table>
-<thead><tr><th>#</th><th>Việc</th><th>Địa điểm</th><th>Đến</th><th>Xong</th><th>Chờ</th><th>TT</th><th></th></tr></thead>
+<thead><tr><th>#</th><th>Việc</th><th>Địa điểm</th><th>Lệnh hãng tàu / cảng</th><th>Đến</th><th>Xong</th><th>Chờ</th><th>TT</th><th></th></tr></thead>
 {% for lg in t.legs %}<tr><td>{{ lg.seq }}</td><td>{{ LegType.LABELS.get(lg.leg_type) }}</td><td>{{ lg.location.name if lg.location else '—' }}</td>
+<td class="legorder">{% if lg.leg_type in LegType.ORDER_LABELS %}
+  <div class="muted">{{ LegType.ORDER_LABELS[lg.leg_type] }}</div>
+  {% if lg.order_no %}<div>Số <strong class="mono">{{ lg.order_no }}</strong>{% if lg.order_pin %} · PIN <span class="mono">{{ lg.order_pin }}</span>{% endif %}</div>
+    {% if lg.order_expires_at %}<div>Hạn {{ lg.order_expires_at | dt }}</div>{% endif %}
+  {% elif lg.status == 'PENDING' %}<div class="miss">⚠ Chưa có lệnh</div>{% endif %}
+  {% if lg.order_note %}<div class="muted">{{ lg.order_note }}</div>{% endif %}
+  {% for f in leg_files.get(lg.id, []) %}<div><a href="{{ url_for('admin.attachment', att_id=f.id) }}" target="_blank">📎 {{ f.filename }}</a></div>{% endfor %}
+  {% if has_perm(P.DISPATCH) and t.status not in ('CANCELLED', 'APPROVED', 'LOCKED') %}
+  <details class="act"><summary class="btn sm ghost">{{ 'Sửa lệnh' if lg.order_no else 'Nhập lệnh' }}</summary>
+  <form method="post" class="form" enctype="multipart/form-data" style="grid-template-columns:1fr">{{ csrf() }}<input type="hidden" name="action" value="leg_order"><input type="hidden" name="leg_id" value="{{ lg.id }}">
+    <label>Số lệnh<input name="order_no" value="{{ lg.order_no or '' }}" maxlength="60"></label>
+    <label>Mã PIN / mã ePort<input name="order_pin" value="{{ lg.order_pin or '' }}" maxlength="60"></label>
+    <label>Hạn lệnh<input type="datetime-local" name="order_exp" value="{{ (lg.order_expires_at | dtinput) if lg.order_expires_at else '' }}"></label>
+    {% if lg.status == 'PENDING' %}<label>Đổi nơi {{ 'lấy' if lg.leg_type in LegType.PICKUP_ORDER else 'hạ' }} (theo lệnh)<select name="location_id"><option value="">— giữ nguyên —</option>{% for l in locations %}<option value="{{ l.id }}"{{ ' selected' if l.id == lg.location_id }}>{{ l.name }}</option>{% endfor %}</select></label>{% endif %}
+    <label>Ghi chú cho tài xế<input name="order_note" value="{{ lg.order_note or '' }}" maxlength="255"></label>
+    <label>Thêm file lệnh (PDF / ảnh)<input type="file" name="files" accept="image/*,application/pdf" multiple></label>
+    <div><button class="btn sm">Lưu lệnh{{ ' & báo tài xế' if t.driver_id }}</button></div></form></details>
+  {% endif %}
+{% else %}<span class="muted">—</span>{% endif %}</td>
 <td>{{ lg.arrived_at | dt }}</td><td>{{ lg.done_at | dt }}</td><td>{{ (lg.wait_minutes ~ "'") if lg.wait_minutes is not none else '' }}</td><td>{{ badge(lg.status, LegStatus.LABELS.get(lg.status)) }}</td>
 <td>{% if has_perm(P.DISPATCH) and t.status in ('ACCEPTED', 'IN_PROGRESS') and lg.status in ('PENDING', 'ARRIVED') %}
   {% call act('Báo mốc thay', 'milestone') %}<input type="hidden" name="leg_id" value="{{ lg.id }}"><label>Mốc<select name="kind"><option value="ARRIVE">Đến nơi</option><option value="DONE">Hoàn thành</option></select></label><label>Thời điểm thực tế<input type="datetime-local" name="at"></label><label>Ghi chú (bắt buộc ghi lý do)<input name="note" required></label>{% endcall %}

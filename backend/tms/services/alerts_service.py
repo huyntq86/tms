@@ -212,13 +212,45 @@ def purge_locations() -> int:
     return res.rowcount or 0
 
 
+def leg_orders() -> int:
+    """Lệnh hãng tàu: chuyến sắp tới chặng hạ mà chưa có lệnh hạ; lệnh sắp hết hạn (12 giờ) khi chặng chưa xong."""
+    from ..models import LegStatus, LegType, TripLeg
+
+    now = utcnow()
+    n = 0
+    running = (TripStatus.ASSIGNED, TripStatus.ACCEPTED, TripStatus.IN_PROGRESS)
+    for t in db.session.scalars(select(Trip).where(Trip.status.in_(running))):
+        nxt = next((lg for lg in t.legs if lg.status == LegStatus.PENDING), None)
+        if nxt is not None and nxt.leg_type in LegType.DROP_ORDER and not nxt.order_no and t.status == TripStatus.IN_PROGRESS:
+            label = LegType.ORDER_LABELS[nxt.leg_type].lower()
+            n += ns.notify(ns.team_staff(t.driver_id, OPS_ROLES), "trip.leg_order_missing",
+                           f"Chuyến {t.code}: tài xế sắp tới chặng hạ nhưng chưa có {label}",
+                           link=f"/admin/trips/{t.id}", dedup_key=f"legorder:{nxt.id}:missing")
+    soon = now + timedelta(hours=12)
+    for lg in db.session.scalars(select(TripLeg).join(Trip).where(
+            Trip.status.in_(running), TripLeg.status != LegStatus.DONE, TripLeg.order_expires_at.isnot(None),
+            TripLeg.order_expires_at <= soon)):
+        t = lg.trip
+        late = lg.order_expires_at < now
+        users = ns.team_staff(t.driver_id, OPS_ROLES) if t.driver_id else ns.role_users(*OPS_ROLES)
+        if t.driver_id:
+            users.append(ns.driver_user(t.driver_id))
+        label = LegType.ORDER_LABELS.get(lg.leg_type, "Lệnh")
+        local = lg.order_expires_at.astimezone(BUSINESS_TZ)
+        n += ns.notify(users, "trip.leg_order_expiry",
+                       f"Chuyến {t.code}: {label.lower()} {lg.order_no or ''} {'ĐÃ HẾT HẠN' if late else 'sắp hết hạn'}"
+                       f" ({local:%H:%M %d/%m})", link=f"/admin/trips/{t.id}",
+                       dedup_key=f"legorder:{lg.id}:{'late' if late else 'soon'}:{lg.order_expires_at:%Y%m%d%H%M}")
+    return n
+
+
 def run_all() -> dict:
     out = {}
     from . import plan_service
 
     for fn in (document_expiry, maintenance_due, cutoff_soon, trip_watch, trip_plan_watch, container_deadlines,
                shift_watch, advance_overdue, purge_locations, plan_service.task_alerts, plan_service.hr_alerts,
-               plan_service.period_alerts):
+               plan_service.period_alerts, leg_orders):
         out[fn.__name__] = fn()
     db.session.commit()
     return out

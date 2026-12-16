@@ -52,7 +52,7 @@ from .support import a_int, f_date, f_decimal, f_int, f_str, page, paged
 EVENT_LABELS = {
     "CREATE": "Tạo chuyến", "ASSIGN": "Giao lệnh", "UNASSIGN": "Rút lệnh", "ACCEPT": "Tài xế nhận lệnh",
     "REJECT": "Tài xế từ chối", "ARRIVE": "Đến nơi", "DONE": "Hoàn thành chặng", "SKIP": "Bỏ chặng",
-    "INCIDENT": "Sự cố", "CONTAINER": "Cập nhật số cont", "QUICK": "Lệnh điều độ nhanh", "REASSIGN": "Đổi tài xế", "OUTSOURCE": "Thuê xe ngoài", "CANCEL": "Hủy chuyến",
+    "INCIDENT": "Sự cố", "CONTAINER": "Cập nhật số cont", "QUICK": "Lệnh điều độ nhanh", "LEG_ORDER": "Cập nhật lệnh hãng tàu", "REASSIGN": "Đổi tài xế", "OUTSOURCE": "Thuê xe ngoài", "CANCEL": "Hủy chuyến",
     "COMPLETE": "Hoàn thành chuyến", "APPROVE": "Duyệt chuyến", "REVOKE": "Thu hồi duyệt", "OVERRIDE": "Đặt tiền tay",
     "PAY_MANUAL": "Thêm khoản tiền", "UPDATE": "Sửa chuyến", "LOCK": "Khóa theo kỳ lương",
 }
@@ -205,6 +205,15 @@ def dispatch_new():
             conts.append({"size_type": size, "qty": int(qty) if qty else 1, "container_no": no,
                           "weight_kg": int(w) if w else None})
         km = f_str("distance_km")
+
+        def leg_order(prefix):
+            info = {"no": f_str(prefix + "_no"), "pin": f_str(prefix + "_pin"), "expires_at": _dt(prefix + "_exp")}
+            return info if any(info.values()) else None
+
+        def files(name):
+            return [attachment_service.save(g.user, f.read(), f.filename).id
+                    for f in request.files.getlist(name) if f and f.filename]
+
         r = dispatch_service.quick_dispatch(
             g.user, f_str("kind", True), f_str("ref_no", True), f_int("customer_id", True), conts,
             shipping_line_id=f_int("shipping_line_id"), vessel=f_str("vessel"), cutoff_cy=_dt("cutoff_cy"),
@@ -212,7 +221,9 @@ def dispatch_new():
             loc_a_id=f_int("loc_a_id"), loc_b_id=f_int("loc_b_id"), loc_c_id=f_int("loc_c_id"),
             planned_start=_dt("planned_start"), per_container=request.form.get("per_container") != "0",
             driver_id=f_int("driver_id"), vehicle_id=f_int("vehicle_id"), trailer_id=f_int("trailer_id"),
-            force=request.form.get("force") == "1", distance_km=float(km) if km else None, note=f_str("note"))
+            force=request.form.get("force") == "1", distance_km=float(km) if km else None, note=f_str("note"),
+            pickup_order=leg_order("po"), drop_order=leg_order("do"), pickup_files=files("po_file"),
+            drop_files=files("do_file"))
         o = r["order"]
         msg = f"Đã tạo lệnh {o.ref_no}: {len(r['trips'])} chuyến"
         if r["assigned"]:
@@ -311,6 +322,12 @@ def trip_detail(trip_id):
                         client_at=_dt("at"))
         elif act == "skip":
             s.skip_leg(g.user, t.id, f_int("leg_id", True), f_str("reason", True))
+        elif act == "leg_order":
+            ids = [attachment_service.save(g.user, f.read(), f.filename).id
+                   for f in request.files.getlist("files") if f and f.filename]
+            s.set_leg_order(g.user, t.id, f_int("leg_id", True),
+                            {"no": f_str("order_no"), "pin": f_str("order_pin"), "expires_at": _dt("order_exp"),
+                             "note": f_str("order_note")}, location_id=f_int("location_id"), attachment_ids=ids)
         elif act == "reassign":
             s.reassign_remaining(g.user, t.id, f_int("driver_id", True), f_int("vehicle_id"), f_str("reason", True))
         elif act == "cancel":
@@ -328,7 +345,8 @@ def trip_detail(trip_id):
             s.update_trip(g.user, t.id, version=ver, dispatch_note=f_str("note"))
         else:
             abort(400)
-        flash("Đã cập nhật chuyến", "success")
+        flash("Đã lưu lệnh – tài xế đã nhận thông báo" if act == "leg_order" and t.driver_id else "Đã cập nhật chuyến",
+              "success")
         return redirect(url_for("admin.trip_detail", trip_id=t.id))
     evs = [(e, attachment_service.list_for("TRIP_EVENT", e.id)) for e in dispatch_service.events(t)]
     preview = dispatch_service.preview_pay(t) if t.status == TripStatus.COMPLETED else None
@@ -336,7 +354,11 @@ def trip_detail(trip_id):
                               .order_by(cash_service.Expense.id)).all()
     exp_files = {e.id: attachment_service.list_for("EXPENSE", e.id) for e in exps}
     exp_total = sum((e.total for e in exps if e.status != ExpStatus.REJECTED), Decimal(0))
+    leg_files = {lg.id: attachment_service.list_for("LEG_ORDER", lg.id) for lg in t.legs
+                 if lg.leg_type in LegType.ORDER_LABELS}
     return render_template("admin/trip_detail.html", t=t, evs=evs, preview=preview, exps=exps, exp_files=exp_files,
+                           leg_files=leg_files, locations=db.session.scalars(
+                               select(Location).where(Location.active.is_(True)).order_by(Location.name)).all(),
                            exp_total=exp_total, TripStatus=TripStatus,
                            LegType=LegType, drivers=_drivers(),
                            equip=dispatch_service.equipment_board(exclude_trip_id=t.id),

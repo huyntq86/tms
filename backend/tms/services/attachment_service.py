@@ -65,6 +65,14 @@ def claim(user: User, ids: list[int] | None, owner_type: str, owner_id: int) -> 
     return out
 
 
+def copy_to(att: Attachment, owner_type: str, owner_id: int) -> Attachment:
+    """Dùng chung một file cho đối tượng khác (vd file lệnh cho từng chuyến của cùng đơn): bản ghi mới, cùng tệp."""
+    c = Attachment(path=att.path, filename=att.filename, mime=att.mime, size=att.size, sha256=att.sha256,
+                   uploaded_by=att.uploaded_by, owner_type=owner_type, owner_id=owner_id)
+    db.session.add(c)
+    return c
+
+
 def list_for(owner_type: str, owner_id: int) -> list[Attachment]:
     return db.session.scalars(
         select(Attachment).where(Attachment.owner_type == owner_type, Attachment.owner_id == owner_id)
@@ -82,6 +90,11 @@ def _owner_driver_id(att: Attachment) -> int | None:
     if att.owner_type == "SHIFT":
         s = db.session.get(DriverShift, att.owner_id)
         return s.driver_id if s else None
+    if att.owner_type == "LEG_ORDER":
+        from ..models import TripLeg
+
+        lg = db.session.get(TripLeg, att.owner_id)
+        return db.session.get(Trip, lg.trip_id).driver_id if lg else None
     return None
 
 
@@ -92,7 +105,14 @@ def open_for(user: User, att_id: int) -> tuple[Attachment, str]:
     allowed = att.uploaded_by == user.id
     if not allowed:
         driver_id = _owner_driver_id(att)
-        if driver_id is not None:
+        if att.owner_type == "LEG_ORDER" and has_perm(user, P.ATT_OWN):
+            # file lệnh hãng tàu: tài xế đang giữ chuyến xem được để đưa cổng cảng / depot
+            from ..common.rbac import current_driver
+
+            allowed = driver_id is not None and current_driver(user).id == driver_id
+        elif att.owner_type == "LEG_ORDER" and has_perm(user, P.DISPATCH):
+            allowed = True
+        elif driver_id is not None:
             d = db.session.get(Driver, driver_id)
             allowed = d is not None and data_scope(user).allows_driver(d) and not has_perm(user, P.ATT_OWN)
         elif att.owner_type == "DOCUMENT":

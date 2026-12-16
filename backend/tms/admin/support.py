@@ -479,6 +479,7 @@ def register_template_helpers(app_or_bp):
     app_or_bp.add_app_template_filter(vnd, "vnd")
     app_or_bp.add_app_template_filter(dmy, "dmy")
     app_or_bp.add_app_template_filter(dt_local, "dt")
+    app_or_bp.add_app_template_filter(lambda v: (to_local_iso(v) or "")[:16], "dtinput")
     app_or_bp.add_app_template_filter(tenant_link, "tl")
 
 

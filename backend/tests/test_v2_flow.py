@@ -396,3 +396,38 @@ def test_reassign_blocks_leave_and_old_driver_loses_actions(app, api):
     assert r.status_code == 409
     assert not [t for t in api.get("taixe1", "/api/v1/me/trips?active=1").get_json()["items"] if t["id"] == tid]
     assert api.get("taixe2", f"/api/v1/trips/{tid}").get_json()["handed_over"] is False
+
+
+def test_leg_orders_pickup_and_drop(app, api):
+    """Lệnh lấy + lệnh hạ gộp vào 1 chuyến; lệnh hạ bổ sung sau khi giao, tài xế nhận thông báo và xem được."""
+    from tms.extensions import db
+    from tms.models import Notification, User
+    from tms.services import dispatch_service
+
+    with app.app_context():
+        admin = db.session.scalar(db.select(User).where(User.username == "dieudo"))
+        cust = db.session.execute(db.text("select id from customers limit 1")).scalar()
+        r = dispatch_service.quick_dispatch(admin, "EXPORT", "BKLEG001", cust, [{"size_type": "40HC", "qty": 2}],
+                                            driver_id=1, pickup_order={"no": "CR-123", "pin": "PIN9"})
+        trips = [t.id for t in r["trips"]]
+        assert len(trips) == 2
+    t = api.get("taixe1", f"/api/v1/trips/{trips[0]}").get_json()
+    pick, drop = t["legs"][0], t["legs"][-1]
+    assert pick["order_label"] == "Lệnh cấp rỗng" and pick["order_no"] == "CR-123" and pick["order_pin"] == "PIN9"
+    assert drop["order_label"] == "Lệnh hạ hàng" and drop["order_no"] is None
+    with app.app_context():
+        admin = db.session.scalar(db.select(User).where(User.username == "dieudo"))
+        before = db.session.scalar(db.select(db.func.count(Notification.id)))
+        dispatch_service.set_leg_order(admin, trips[0], drop["id"], {"no": "HH-777", "pin": "E55"})
+        assert db.session.scalar(db.select(db.func.count(Notification.id))) == before + 1
+    t = api.get("taixe1", f"/api/v1/trips/{trips[0]}").get_json()
+    assert t["legs"][-1]["order_no"] == "HH-777"
+    assert api.get("taixe1", f"/api/v1/trips/{trips[1]}").get_json()["legs"][0]["order_no"] == "CR-123"
+    # tài xế không sửa lệnh được
+    with app.app_context():
+        drv = db.session.scalar(db.select(User).where(User.username == "taixe1"))
+        import pytest
+
+        from tms.common.errors import Forbidden
+        with pytest.raises(Forbidden):
+            dispatch_service.set_leg_order(drv, trips[0], drop["id"], {"no": "X"})

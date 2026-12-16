@@ -110,6 +110,11 @@ class LegType:
     }
     # Chặng diễn ra tại địa điểm khách: dùng làm "điểm đến" của tuyến khi tính giá theo chuyến
     CUSTOMER_SITE = (STUFFING, DELIVERY, DROP)
+    # Chặng cần lệnh của hãng tàu / cảng: lấy cont (lệnh cấp rỗng, EDO) và hạ cont (lệnh hạ hàng, lệnh hạ rỗng)
+    PICKUP_ORDER = (PICKUP_EMPTY, PICKUP_FULL)
+    DROP_ORDER = (DROP_FULL, RETURN_EMPTY)
+    ORDER_LABELS = {PICKUP_EMPTY: "Lệnh cấp rỗng", PICKUP_FULL: "Lệnh giao hàng / EDO",
+                    DROP_FULL: "Lệnh hạ hàng", RETURN_EMPTY: "Lệnh hạ rỗng"}
 
 
 class TripStatus:
@@ -201,6 +206,12 @@ class TripLeg(Model):
     location_id: Mapped[int | None] = mapped_column(ForeignKey("locations.id"))
     status: Mapped[str] = mapped_column(String(8), default=LegStatus.PENDING)
     driver_id: Mapped[int | None] = mapped_column(ForeignKey("drivers.id"))  # tài xế thực hiện chặng
+    # Lệnh của hãng tàu / cảng cho chặng này (lệnh cấp rỗng, EDO, lệnh hạ hàng, lệnh hạ rỗng) – điều độ nhập tay,
+    # có thể bổ sung sau khi đã giao tài xế (lệnh hạ thường có muộn)
+    order_no: Mapped[str | None] = mapped_column(String(60))
+    order_pin: Mapped[str | None] = mapped_column(String(60))  # mã PIN / mã đăng ký ePort
+    order_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    order_note: Mapped[str | None] = mapped_column(String(255))
     arrived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     note: Mapped[str | None] = mapped_column(String(255))

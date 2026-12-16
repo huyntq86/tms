@@ -379,3 +379,9 @@ label.autofill-low input, label.autofill-low select, input.autofill-low { backgr
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
 button.busy { opacity: .65; cursor: progress; }
 @media (max-width: 700px) { .toasts { top: auto; bottom: 16px; right: 16px; left: 16px; max-width: none; } }
+/* lệnh hãng tàu theo chặng */
+fieldset.legord { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 14px; margin: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; }
+fieldset.legord legend { padding: 0 6px; font-weight: 600; font-size: 13.5px; }
+.legorder { font-size: 12.5px; line-height: 1.5; }
+.legorder .miss { color: #a86500; }

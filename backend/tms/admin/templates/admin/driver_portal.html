@@ -2,6 +2,8 @@
 {% block title %}Cổng tài xế{% endblock %}
 {% block head %}
 <style>
+.dp-order { margin: 6px 0 2px; padding: 8px 10px; border-radius: 8px; background: #f1f6fc; font-size: 13.5px; }
+.dp-order.miss { background: #fff4e0; color: #8a5a00; }
 .dp-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 14px; padding-bottom: 2px; }
 .dp-tabs button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 7px 14px; cursor: pointer; font: inherit; }
 .dp-tabs button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
@@ -38,7 +40,7 @@
   {% if module_on('payroll', 'finance') %}<button data-v="pay">{{ 'Lương & công nợ' if module_on('payroll') and module_on('finance') else ('Lương' if module_on('payroll') else 'Công nợ') }}</button>{% endif %}
 </nav>
 <div id="dpView"><div class="card muted">Đang tải…</div></div>
-<div id="dpCfg" hidden data-off="{{ module_off_list() | join(',') }}" data-api="{{ request.script_root }}/api/v1" data-token="{{ url_for('admin.driver_token') }}"
+<div id="dpCfg" hidden data-att="{{ url_for('admin.attachment', att_id=0) }}" data-off="{{ module_off_list() | join(',') }}" data-api="{{ request.script_root }}/api/v1" data-token="{{ url_for('admin.driver_token') }}"
      data-att="{{ url_for('admin.attachment', att_id=0) }}" data-csrf="{{ csrf_token() }}"></div>
 <script>
 {% raw %}
@@ -142,6 +144,20 @@
   // ---------- điều hướng ----------
   const views = {};
   let current = 'home';
+  // lệnh hãng tàu / cảng của chặng: số lệnh, mã PIN, hạn, file – đưa cổng cảng / depot
+  const ATT_URL = (cfg.att || '').replace(/0$/, '');
+  function legOrder(l) {
+    if (!l.order_label) return '';
+    const done = l.status === 'DONE' || l.status === 'SKIPPED';
+    if (!l.order_no && !(l.order_files || []).length && done) return '';
+    const files = (l.order_files || []).map((f) => `<a href="${ATT_URL}${f.id}" target="_blank">📎 ${esc(f.filename)}</a>`).join(' ');
+    return `<div class="dp-order ${l.order_no ? '' : 'miss'}"><strong>${esc(l.order_label)}</strong>` +
+      (l.order_no ? `<div>Số lệnh: <b class="mono">${esc(l.order_no)}</b>${l.order_pin ? ` · PIN <b class="mono">${esc(l.order_pin)}</b>` : ''}</div>` +
+        (l.order_expires_at ? `<div>Hạn lệnh: ${esc(dmyhm(l.order_expires_at))}</div>` : '')
+        : '<div>Chưa có lệnh – điều độ sẽ gửi, có lệnh sẽ báo</div>') +
+      (l.order_note ? `<div class="muted">${esc(l.order_note)}</div>` : '') + (files ? `<div>${files}</div>` : '') + '</div>';
+  }
+  function dmyhm(iso) { return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}` : ''; }
   let currentKey = '';
   async function show(name, arg) {
     // tải lại đúng màn đang xem (sau khi bấm nút): giữ nguyên vị trí cuộn, không chớp trang trắng
@@ -271,6 +287,7 @@
       ${mine ? `<div><button class="btn ghost" data-csave="${c.id}">Lưu số cont</button></div>` : ''}</div></div>`).join('') || '<div class="card empty">Chưa có container</div>';
     html += '<div class="dp-sec">Các chặng</div><div class="card"><ul class="dp-legs">' + t.legs.map((l) => `<li class="${esc(l.status)} ${l.id === t.next_leg_id ? 'next' : ''}">
       <div class="dp-row"><div><strong>${l.seq}. ${esc(l.label)}</strong> · ${esc(l.location || '—')}<div class="muted">${esc(l.address || '')}</div>
+      ${legOrder(l)}
       <div class="muted">${l.arrived_at ? 'Đến ' + hm(l.arrived_at) : ''}${l.done_at ? ' · Xong ' + hm(l.done_at) : ''}</div></div>${badge(l.status, l.status_label)}</div></li>`).join('') + '</ul>';
     if (running && next) {
       if (next.status !== 'ARRIVED') {

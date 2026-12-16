@@ -5,6 +5,9 @@ import '../../core/device.dart';
 import '../../core/format.dart';
 import '../../core/pending_store.dart';
 import '../../core/session.dart';
+import 'package:flutter/services.dart';
+
+import '../../widgets/attachments.dart';
 import '../../widgets/common.dart';
 import 'money_screen.dart';
 import 'settlement_screen.dart';
@@ -363,6 +366,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             padding: const EdgeInsets.only(left: 32, top: 2),
             child: Text([lg['location'] ?? 'Chưa có địa điểm', if (lg['address'] != null) lg['address']].join(' · ')),
           ),
+          if (lg['order_label'] != null) _orderBoxFor(context, lg),
           if (lg['arrived_at'] != null || lg['done_at'] != null)
             Padding(
               padding: const EdgeInsets.only(left: 32, top: 2),
@@ -382,6 +386,49 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       ),
     );
   }
+}
+
+/// Lệnh hãng tàu / cảng của chặng (số lệnh, mã PIN, hạn, file) để đưa cổng cảng / depot.
+Widget _orderBoxFor(BuildContext context, Map<String, dynamic> lg) {
+  final no = lg['order_no'] as String?;
+  final pin = lg['order_pin'] as String?;
+  final files = (lg['order_files'] as List?) ?? const [];
+  final done = lg['status'] == 'DONE' || lg['status'] == 'SKIPPED';
+  if (no == null && files.isEmpty && done) return const SizedBox.shrink();
+  Widget copyable(String label, String v) => InkWell(
+        onTap: () {
+          Clipboard.setData(ClipboardData(text: v));
+          showOk(context, 'Đã chép $label');
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Text.rich(TextSpan(children: [
+            TextSpan(text: '$label: '),
+            TextSpan(text: v, style: const TextStyle(fontWeight: FontWeight.w700, fontFamily: 'monospace')),
+            const TextSpan(text: '  ⧉', style: TextStyle(color: Colors.grey)),
+          ])),
+        ),
+      );
+  return Container(
+    margin: const EdgeInsets.only(left: 32, top: 6),
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: no == null ? const Color(0xFFFFF4E0) : const Color(0xFFF1F6FC),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${lg['order_label']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+      if (no == null)
+        const Text('Chưa có lệnh – điều độ sẽ gửi, có lệnh app sẽ báo', style: TextStyle(color: Color(0xFF8A5A00)))
+      else ...[
+        copyable('Số lệnh', no),
+        if (pin != null) copyable('Mã PIN', pin),
+        if (lg['order_expires_at'] != null) Text('Hạn lệnh: ${formatDateTime(lg['order_expires_at'] as String?)}'),
+      ],
+      if (lg['order_note'] != null) Text('${lg['order_note']}', style: TextStyle(color: Colors.grey.shade800)),
+      if (files.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: AttachmentStrip(files, size: 56)),
+    ]),
+  );
 }
 
 class _MilestoneSheet extends StatefulWidget {
