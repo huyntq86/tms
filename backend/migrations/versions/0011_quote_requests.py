@@ -24,7 +24,7 @@ def upgrade():
         sa.Column("phone", sa.String(30), nullable=False),
         sa.Column("email", sa.String(120)),
         sa.Column("kind", sa.String(10), nullable=False),
-        sa.Column("containers", sa.JSON),
+        sa.Column("containers", sa.JSON, nullable=False),
         sa.Column("weight_kg", sa.Integer),
         sa.Column("pickup_date", sa.Date),
         sa.Column("note", sa.Text),
