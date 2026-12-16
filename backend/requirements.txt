@@ -4,7 +4,8 @@ Flask-Migrate==4.1.0
 SQLAlchemy==2.1.9
 alembic==1.20.1
 psycopg2-binary==2.9.13
-PyJWT==2.15.0
+PyJWT[crypto]==2.15.0
+cryptography==50.0.1
 argon2-cffi==25.1.0
 pydantic==2.13.5
 openpyxl==3.1.5
