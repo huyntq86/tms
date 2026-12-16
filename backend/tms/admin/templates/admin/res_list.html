@@ -22,13 +22,47 @@
     {% else %}<input name="{{ k }}" value="{{ filters[k] or '' }}">{% endif %}</label>{% endfor %}
     {% if r.search %}<label>Tìm<input name="q" value="{{ request.args.q or '' }}"></label>{% endif %}<button class="btn ghost">Lọc</button></form>
 </div>
+{% if can_edit and r.name in ('locations', 'shipping-lines') %}
+<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+  <div style="flex:1;min-width:260px"><b>Danh mục Việt Nam</b><div class="muted" style="font-size:13px">{{ 'Các hãng tàu container đang khai thác tại Việt Nam' if r.name == 'shipping-lines' else 'Cảng container và depot / ICD lớn ở miền Nam, miền Trung, miền Bắc' }} – chỉ thêm mục chưa có, không sửa dữ liệu đang dùng.</div></div>
+  <form method="post">{{ csrf() }}<input type="hidden" name="action" value="vn_seed"><button class="btn ghost">Nạp danh mục Việt Nam</button></form>
+  {% if r.name == 'locations' %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="geocode"><button class="btn ghost" title="Tra tên + địa chỉ trên bản đồ OpenStreetMap">Tìm tọa độ cho điểm chưa có</button></form>{% endif %}
+</div>
+{% endif %}
 {% if can_edit %}
 <form class="card form" method="post">
   {{ csrf() }}<h2 class="wide">{{ 'Sửa #' ~ edit.id if edit else 'Thêm mới' }}</h2>
   {% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}
   {% for f in r.fields %}<label>{{ f.label }}{% if f.required %} *{% endif %}{{ input(f, edit[f.name] if edit else ((filters.get(f.name)|int) if f.kind == 'fk' and filters.get(f.name) else (filters.get(f.name) or none))) }}</label>{% endfor %}
+  {% if r.name == 'locations' %}<div class="wide"><div class="muted" style="font-size:12.5px;margin-bottom:6px">Bấm lên bản đồ để đặt vị trí cổng bãi (vòng tròn = bán kính chấp nhận khi tài xế báo mốc)</div>
+    <div id="locMap" style="height:320px;border-radius:12px;border:1px solid var(--line)"></div></div>{% endif %}
   <div class="actions"><button class="btn">Lưu</button>{% if edit %}<a href="{{ url_for('admin.res_list', name=r.name) }}">Hủy</a>{% endif %}</div>
 </form>
+{% if r.name == 'locations' %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  var el = document.getElementById('locMap'); if (!el || !window.L) return;
+  var f = el.closest('form'), la = f.querySelector('[name=lat]'), ln = f.querySelector('[name=lng]'), rad = f.querySelector('[name=radius_m]');
+  var has = la.value && ln.value, map = L.map(el).setView(has ? [+la.value, +ln.value] : [16.0, 106.5], has ? 16 : 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  var mk = null, circle = null;
+  function draw() {
+    if (!(la.value && ln.value)) return;
+    var p = [+la.value, +ln.value], r = +(rad && rad.value) || 300;
+    if (!mk) { mk = L.marker(p, { draggable: true }).addTo(map); mk.on('dragend', function () { var q = mk.getLatLng(); la.value = q.lat.toFixed(6); ln.value = q.lng.toFixed(6); draw(); }); }
+    else mk.setLatLng(p);
+    if (!circle) circle = L.circle(p, { radius: r, color: getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#0f5c4c' }).addTo(map);
+    else { circle.setLatLng(p); circle.setRadius(r); }
+  }
+  map.on('click', function (e) { la.value = e.latlng.lat.toFixed(6); ln.value = e.latlng.lng.toFixed(6); draw(); });
+  [la, ln, rad].forEach(function (i) { if (i) i.addEventListener('change', draw); });
+  draw();
+  // form đang thu gọn: vẽ lại bản đồ khi mở
+  new MutationObserver(function () { setTimeout(function () { map.invalidateSize(); }, 50); }).observe(f, { attributes: true, attributeFilter: ['hidden'] });
+})();
+</script>
+{% endif %}
 {% endif %}
 <div class="card">
   <table>

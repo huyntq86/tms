@@ -75,6 +75,40 @@ def geocode(q: str, limit: int = 6, public: bool = True) -> list[dict]:
     return out[:limit + 2]
 
 
+def geocode_missing(limit: int = 12) -> tuple[int, int]:
+    """Tìm tọa độ cho cảng / depot / kho chưa có (tra tên + địa chỉ trên OpenStreetMap, 1 lần / giây theo quy định
+    Nominatim). Trả về (tìm được, đã thử)."""
+    import time as _t
+
+    base = current_app.config.get("GEOCODE_URL")
+    if not base:
+        return 0, 0
+    locs = db.session.scalars(select(Location).where(Location.active.is_(True), Location.lat.is_(None))
+                              .order_by(func.random()).limit(limit)).all()
+    found = 0
+    for i, loc in enumerate(locs):
+        if i:
+            _t.sleep(1.1)
+        hit = None
+        for q in (f"{loc.name}, {loc.address}" if loc.address else loc.name, loc.name):
+            url = f"{base.rstrip('/')}/search?" + urllib.parse.urlencode(
+                {"q": q, "format": "jsonv2", "countrycodes": "vn", "limit": 1})
+            try:
+                res = _http_json(url)
+            except Exception as e:  # noqa: BLE001
+                current_app.logger.warning("geocode_failed", extra={"error": str(e)[:200]})
+                res = []
+            if res:
+                hit = res[0]
+                break
+            _t.sleep(1.1)
+        if hit:
+            loc.lat, loc.lng = round(float(hit["lat"]), 6), round(float(hit["lon"]), 6)
+            found += 1
+    db.session.commit()
+    return found, len(locs)
+
+
 def _haversine_km(a: tuple[float, float], b: tuple[float, float]) -> float:
     lat1, lng1, lat2, lng2 = map(math.radians, (a[0], a[1], b[0], b[1]))
     h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2

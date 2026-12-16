@@ -7,6 +7,7 @@ from decimal import Decimal
 from flask import Response, abort, flash, g, jsonify, redirect, render_template, request, send_file, url_for
 from sqlalchemy import func, select, update
 
+from ..common.audit import audit
 from ..common.errors import AppError
 from ..common.rbac import P, data_scope, has_perm
 from ..common.timeutil import BUSINESS_TZ, business_date, utcnow
@@ -141,6 +142,26 @@ def res_list(name):
             resources.delete(r, g.user, f_int("id", True))
             flash("Đã xóa", "success")
             return redirect(url_for("admin.res_list", name=name))
+        if request.form.get("action") == "vn_seed" and name in ("locations", "shipping-lines"):
+            if not has_perm(g.user, r.edit_perm):
+                abort(403)
+            from ..services import vn_catalog
+
+            n_sl, n_loc = vn_catalog.seed(db.session.connection())
+            db.session.commit()
+            audit("catalog.vn_seed", "catalog", None, after={"shipping_lines": n_sl, "locations": n_loc})
+            db.session.commit()
+            flash(f"Đã thêm {n_sl} hãng tàu, {n_loc} cảng / depot (mục đã có được giữ nguyên)", "success")
+            return redirect(url_for("admin.res_list", name=name))
+        if request.form.get("action") == "geocode" and name == "locations":
+            if not has_perm(g.user, r.edit_perm):
+                abort(403)
+            from ..services import quote_service
+
+            found, tried = quote_service.geocode_missing(limit=12)
+            flash(f"Tìm được tọa độ cho {found}/{tried} địa điểm (mỗi lần tối đa 12 điểm; kiểm tra lại trên bản đồ "
+                  "và chỉnh bán kính cho đúng cổng bãi)", "success" if found else "error")
+            return redirect(url_for("admin.res_list", name=name, **{k: v for k, v in request.args.items()}))
         data = {}
         for f in r.fields:
             if f.kind == "bool":
