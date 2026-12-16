@@ -710,3 +710,9 @@ main td.thumbs { min-width: 60px; }
 table.kv td, table.kv th, table.plain td { min-width: 0 !important; }
 .toc-wrap > * { min-width: 0; }
 td.mono, td .mono { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .crumb > span, .crumb > a, .crumb > .ico { display: none; }
+  .crumb { flex: 1; min-width: 0; } .crumb strong { display: block; }
+  .sec-h.pad { padding: 4px 4px 8px; }
+  .workspace { gap: 12px; }
+}
